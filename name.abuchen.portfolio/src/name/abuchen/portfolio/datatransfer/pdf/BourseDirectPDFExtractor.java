@@ -122,7 +122,7 @@ public class BourseDirectPDFExtractor extends AbstractPDFExtractor
                         //  QUANTITE :  -45
                         // @formatter:on
                         .section("shares") //
-                        .match("^.*QUANTITE :[\\s]{1,}[\\-|\\+](?<shares>[\\d\\s]+(,[\\d]{2})?)$") //
+                        .match("^.*QUANTITE :[\\s]{1,}[\\-\\+](?<shares>[\\d\\s]+(,[\\d]{2})?)$") //
                         .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
 
                         // @formatter:off
@@ -148,12 +148,23 @@ public class BourseDirectPDFExtractor extends AbstractPDFExtractor
                             t.setCurrencyCode(v.get("currency"));
                             t.setAmount(asAmount(v.get("amount")));
 
+                            // The financial transaction tax (TTF) is only
+                            // charged on purchases.
+                            if (t.getPortfolioTransaction().getType() != PortfolioTransaction.Type.BUY)
+                                return;
+
                             var taxAmountTransactionHelper = type.getCurrentContext().getType(TaxAmountTransactionHelper.class).orElseGet(TaxAmountTransactionHelper::new);
                             var item = taxAmountTransactionHelper.findItem(v.getStartLineNumber(), t.getPortfolioTransaction().getDateTime(), t.getPortfolioTransaction().getSecurity().getIsin());
 
                             if (item.isPresent())
                             {
+                                // Each tax line belongs to one purchase only
+                                taxAmountTransactionHelper.items.remove(item.get());
+
+                                // The tax is debited in a separate line and is
+                                // not included in the amount of the purchase.
                                 var tax = Money.of(item.get().currency, item.get().tax);
+                                t.setMonetaryAmount(t.getPortfolioTransaction().getMonetaryAmount().add(tax));
                                 checkAndSetTax(tax, t, type.getCurrentContext());
                             }
                         })
@@ -165,7 +176,7 @@ public class BourseDirectPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("termCurrency", "baseCurrency", "exchangeRate", "gross") //
-                                                        .match("^.*COURS :[\\s]{1,}\\+[\\.,\\d]+[\\s]{1,}BRUT :[\\s]{1,}\\+(?<gross>[\\.,\\d]+).*$") //
+                                                        .match("^.*COURS :[\\s]{1,}\\+[\\.,\\d]+[\\s]{1,}BRUT :[\\s]{1,}\\+(?<gross>[\\d\\s]+,[\\d]{2})$") //
                                                         .match("^.*COURS EN [A-Z]{3} :[\\s]{1,}\\+[\\.,\\d]+[\\s]{1,}TX (?<termCurrency>[A-Z]{3})\\/(?<baseCurrency>[A-Z]{3}) :[\\s]{1,}\\+(?<exchangeRate>[\\.,\\d]+).*$") //
                                                         .assign((t, v) -> {
                                                             var rate = asExchangeRate(v);
@@ -281,7 +292,7 @@ public class BourseDirectPDFExtractor extends AbstractPDFExtractor
 
         this.addDocumentTyp(type);
 
-        var depositBlock = new Block("^.*[\\d]{2}\\/[\\d]{2}\\/[\\d]{4}[\\s]{1,}VIREMENT ESPECES.*$");
+        var depositBlock = new Block("^.*[\\d]{2}\\/[\\d]{2}\\/[\\d]{4}[\\s]{1,}(VIREMENT|INVESTISSEMENT) ESPECES.*$");
         type.addBlock(depositBlock);
         depositBlock.set(new Transaction<AccountTransaction>()
 
@@ -289,10 +300,11 @@ public class BourseDirectPDFExtractor extends AbstractPDFExtractor
 
                         // @formatter:off
                         //  24/02/2021  VIREMENT ESPECES  VIRT M. ET/OU MME  2 400,00
+                        //  05/08/2025  INVESTISSEMENT ESPECES  VIRT M XXX XXX  1 240,00
                         // @formatter:on
                         .section("date", "amount") //
                         .documentContext("currency") //
-                        .match("^.*(?<date>[\\d]{2}\\/[\\d]{2}\\/[\\d]{4})[\\s]{1,}VIREMENT ESPECES.*[\\s]{2,}(?<amount>[\\d\\s]+,[\\d]{2})$") //
+                        .match("^.*(?<date>[\\d]{2}\\/[\\d]{2}\\/[\\d]{4})[\\s]{1,}(VIREMENT|INVESTISSEMENT) ESPECES.*[\\s]{2,}(?<amount>[\\d\\s]+,[\\d]{2})$") //
                         .assign((t, v) -> {
                             t.setDateTime(asDate(v.get("date")));
                             t.setCurrencyCode(v.get("currency"));
