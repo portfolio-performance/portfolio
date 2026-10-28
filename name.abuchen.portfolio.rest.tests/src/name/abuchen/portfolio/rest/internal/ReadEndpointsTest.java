@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -199,6 +200,53 @@ public class ReadEndpointsTest
         {
             assertThat(e.getErrors().get(0).field(), is("cursor"));
         }
+    }
+
+    /** a uuid is case-insensitive on input: one upper-cased on its way still finds its instrument */
+    @Test
+    public void testAnInstrumentIsFoundByItsUuidInCapitals()
+    {
+        var client = new Client();
+        new SecurityBuilder().addTo(client);
+        var wanted = new SecurityBuilder().addTo(client);
+
+        var json = SecuritiesHandler.get(client, wanted.getUUID().toUpperCase(Locale.ROOT)).getAsJsonObject();
+        assertThat(json.get("uuid").getAsString(), is(wanted.getUUID()));
+    }
+
+    /** a blank value is no value: omitted on instruments and accounts as an unset one is */
+    @Test
+    public void testABlankNoteIsOmitted()
+    {
+        var client = new Client();
+        var blank = new SecurityBuilder().addTo(client);
+        blank.setNote("  ");
+        var set = new SecurityBuilder().addTo(client);
+        set.setNote("kept");
+
+        var items = SecuritiesHandler.list(client, null).getAsJsonObject().get("items").getAsJsonArray();
+        assertThat(items.get(0).getAsJsonObject().has("note"), is(false));
+        assertThat(items.get(1).getAsJsonObject().get("note").getAsString(), is("kept"));
+
+        // the codes as well, while a set value goes out as stored
+        var codes = new SecurityBuilder().addTo(client);
+        codes.setIsin("");
+        codes.setWkn(" ");
+        codes.setTickerSymbol("");
+        var spaced = new SecurityBuilder().addTo(client);
+        spaced.setWkn("A19PCG ");
+        items = SecuritiesHandler.list(client, null).getAsJsonObject().get("items").getAsJsonArray();
+        var blankCodes = items.get(2).getAsJsonObject();
+        assertThat(blankCodes.has("isin"), is(false));
+        assertThat(blankCodes.has("wkn"), is(false));
+        assertThat(blankCodes.has("tickerSymbol"), is(false));
+        assertThat(items.get(3).getAsJsonObject().get("wkn").getAsString(), is("A19PCG "));
+
+        var account = new name.abuchen.portfolio.model.Account();
+        account.setName("Giro");
+        account.setCurrencyCode("EUR");
+        account.setNote("");
+        assertThat(EntityJson.toJson(account).has("note"), is(false));
     }
 
     /**
