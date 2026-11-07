@@ -98,11 +98,15 @@ public class ChartToolsManager
     }
 
     public static final int PADDING = 5;
+
+    private static final int REPAINT_DELAY = 16; // msec, about one frame
+
     private ChartTools activeTool = ChartTools.NONE;
     private ChartTool currentTool = null;
     private Color color = Colors.BLACK;
     private TimelineChart chart;
     private ArrayList<Pair<ChartTools, IAction>> buttons = new ArrayList<>();
+    private boolean repaintPending = false;
 
     public ChartToolsManager(TimelineChart chart)
     {
@@ -144,6 +148,31 @@ public class ChartToolsManager
             return;
 
         currentTool.paintControl(e);
+    }
+
+    /**
+     * Repaints the plot area with the next frame. Chart#redraw would also
+     * repaint title, legend and axes, which is too slow on every mouse move.
+     */
+    void requestRepaint()
+    {
+        if (repaintPending)
+            return;
+
+        repaintPending = true;
+        chart.getDisplay().timerExec(REPAINT_DELAY, this::repaintPlotArea);
+    }
+
+    private void repaintPlotArea()
+    {
+        repaintPending = false;
+
+        if (chart.isDisposed())
+            return;
+
+        var control = chart.getPlotArea().getControl();
+        if (!control.isDisposed())
+            control.redraw();
     }
 
     public Color getColor()
