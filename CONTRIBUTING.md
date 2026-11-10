@@ -416,8 +416,13 @@ Test regular expressions at [regex101.com](https://regex101.com/).
 | Amount | 751,68 | `[\\.,\\d]+` or `[\\.\\d]+,[\\d]{2}` |
 | Amount | 74'120.00 | `[\\.'\\d]+` |
 | Amount | 20 120.00 | `[\\.\\d\\s]+` |
+| Amount directly after free text (e.g. a security name) | AVENIR RENDEMENT (PART I) 472,70 | `[\\d]{1,3}(\\s[\\d]{3})*,[\\d]{2}` |
 | Currency | EUR | `[A-Z]{3}` |
 | Currency Symbol | € or $ | `\\p{Sc}` |
+
+**Amounts directly after free text:** When a security name is directly followed by an amount with space grouping, use the strict pattern `[\\d]{1,3}(\\s[\\d]{3})*,[\\d]{2}` instead of `[\\.\\d\\s]+`. This keeps a number with four or more digits at the end of the name (e.g. a year) out of the amount. A number with one to three digits remains ambiguous, because `500 472,70` is also a valid amount. See [NatixisInterepargnePDFExtractor](https://github.com/portfolio-performance/portfolio/blob/master/name.abuchen.portfolio/src/name/abuchen/portfolio/datatransfer/pdf/NatixisInterepargnePDFExtractor.java).
+
+**Securities without identifier:** If a document contains neither ISIN, WKN nor ticker symbol, create the security with name and currency only. Existing securities are then matched by the exact name. The import dialog marks new securities without identifier with a warning and does not select them or their transactions by default.
 
 ### Color Code Reference
 
