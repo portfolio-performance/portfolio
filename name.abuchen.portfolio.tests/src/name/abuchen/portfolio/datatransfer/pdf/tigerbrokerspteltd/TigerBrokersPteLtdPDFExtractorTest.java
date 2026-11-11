@@ -1,6 +1,8 @@
 package name.abuchen.portfolio.datatransfer.pdf.tigerbrokerspteltd;
 
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.deposit;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.dividend;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.feeRefund;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
@@ -10,12 +12,19 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasGrossValu
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasIsin;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasName;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasNote;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasSecurity;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasShares;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasSource;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTaxes;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTicker;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasWkn;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.inboundCash;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.inboundDelivery;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.interest;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.outboundCash;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.removal;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.sale;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.skippedItem;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.taxRefund;
@@ -1393,5 +1402,349 @@ public class TigerBrokersPteLtdPDFExtractorTest
                                         hasNote("Dividend Accruals"), //
                                         hasAmount("USD", 31.85), hasGrossValue("USD", 37.47), //
                                         hasTaxes("USD", 5.62), hasFees("USD", 0.00)))));
+    }
+
+    @Test
+    public void testAccountStatement13()
+    {
+        var extractor = new TigerBrokersPteLtdPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement13.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(15L));
+        assertThat(countBuySell(results), is(52L));
+        assertThat(countAccountTransactions(results), is(57L));
+        assertThat(countAccountTransfers(results), is(5L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(9L));
+        assertThat(results.size(), is(138));
+        new AssertImportActions().check(results, "SGD", "USD");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker("U11.SI"), //
+                        hasName("UOB"), //
+                        hasCurrencyCode("SGD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker("O"), //
+                        hasName("Realty Income"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker("D05.SI"), //
+                        hasName("DBS"), //
+                        hasCurrencyCode("SGD"))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-10-16T13:16:02"), hasShares(100.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 3453.46), hasGrossValue("SGD", 3450.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", (1.38 + 1.04 + 1.04)))));
+
+        // check purchase transaction (complete trade date above the page break)
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-08-07T12:58:58"), hasShares(100.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 275.10), hasGrossValue("SGD", 273.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", (0.11 + 0.99 + 1.00)))));
+
+        // check purchase transaction (trade date split into "2025-08" and "-07")
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-08-07T14:54:22"), hasShares(700.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasSecurity(hasTicker("A17U.SI"), hasName("CapLand Ascendas REIT")), //
+                        hasAmount("SGD", 1920.75), hasGrossValue("SGD", 1918.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", (0.76 + 0.99 + 1.00)))));
+
+        // check purchase transaction (trade date split into "2025-" and "08-08")
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-08-08T14:10:30"), hasShares(1100.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 2995.18), hasGrossValue("SGD", 2992.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", (1.19 + 0.99 + 1.00)))));
+
+        // check purchase transaction (trade date split into "20" and "25-08-25")
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-08-25T14:44:30"), hasShares(600.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 1634.64), hasGrossValue("SGD", 1632.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", (0.65 + 0.99 + 1.00)))));
+
+        // check purchase transaction (trade date split into "2" and "025-08-07")
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-08-07T14:32:45"), hasShares(200.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 404.15), hasGrossValue("SGD", 402.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", (0.16 + 0.99 + 1.00)))));
+
+        // check purchase transaction (trade date split into "20" and "25-12-01")
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-12-01T16:59:08"), hasShares(1000.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 2032.80), hasGrossValue("SGD", 2030.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", (0.81 + 0.99 + 1.00)))));
+
+        // check purchase transaction (trade date split into "2025-09" and "-09")
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-09-09T13:53:58"), hasShares(115.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 3873.24), hasGrossValue("USD", 3870.90), //
+                        hasTaxes("USD", 0.00), hasFees("USD", (0.35 + 0.99 + 1.00)))));
+
+        // check purchase transaction (ticker symbol and trade data in one line)
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-08-06T15:27:55"), hasShares(100.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 134.04), hasGrossValue("SGD", 132.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", (0.05 + 0.99 + 1.00)))));
+
+        // check sale transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2025-08-25T14:42:32"), hasShares(100.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 1675.33), hasGrossValue("SGD", 1678.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", (0.68 + 0.99 + 1.00)))));
+
+        // check sale transaction (trading activity fee in a line of its own, audit trail fee)
+        assertThat(results, hasItem(sale( //
+                        hasDate("2025-10-23T10:21:30"), hasShares(250.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 14996.70), hasGrossValue("USD", 15000.00), //
+                        hasTaxes("USD", 0.00), hasFees("USD", (0.75 + 0.04 + 1.25 + 1.25 + 0.01)))));
+
+        // check sale transaction (trading activity fee behind the ticker symbol)
+        assertThat(results, hasItem(sale( //
+                        hasDate("2025-10-24T08:30:56"), hasShares(200.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 12097.36), hasGrossValue("USD", 12100.00), //
+                        hasTaxes("USD", 0.00), hasFees("USD", (0.60 + 0.04 + 1.00 + 1.00)))));
+
+        // check sale transaction (trading activity fee within the trade data line)
+        assertThat(results, hasItem(sale( //
+                        hasDate("2025-12-30T22:02:07"), hasShares(133.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 6438.28), hasGrossValue("USD", 6440.72), //
+                        hasTaxes("USD", 0.00), hasFees("USD", (0.40 + 0.05 + 0.99 + 1.00)))));
+
+        // check deposit and removal transaction
+        assertThat(results, hasItem(deposit(hasDate("2025-08-06"), hasAmount("SGD", 432.18), //
+                        hasSource("AccountStatement13.txt"), hasNote(null))));
+
+        assertThat(results, hasItem(removal(hasDate("2025-08-07"), hasAmount("SGD", 10.00), //
+                        hasSource("AccountStatement13.txt"), hasNote(null))));
+
+        assertThat(results, hasItem(deposit(hasDate("2025-11-05"), hasAmount("SGD", 20000.00), //
+                        hasSource("AccountStatement13.txt"), hasNote(null))));
+
+        // check dividend transaction without withholding tax
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2025-09-04"), hasExDate(null), //
+                        hasShares(2200.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 2.05), hasGrossValue("SGD", 2.05), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", 0.00))));
+
+        // check dividend transaction (day and amount in one line below the page break)
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2025-09-04"), hasExDate(null), //
+                        hasShares(2200.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 19.91), hasGrossValue("SGD", 19.91), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", 0.00))));
+
+        // check dividend transaction (gross rate above the page break)
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2025-11-24"), hasExDate(null), //
+                        hasShares(200.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("SGD", 120.00), hasGrossValue("SGD", 120.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", 0.00))));
+
+        // check dividend transaction with withholding tax
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2025-12-15"), hasExDate(null), //
+                        hasShares(652.7321), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 158.31), hasGrossValue("USD", 175.91), //
+                        hasTaxes("USD", 17.60), hasFees("USD", 0.00))));
+
+        // check fee refund transaction
+        assertThat(results, hasItem(feeRefund( //
+                        hasDate("2025-10-16"), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote("Coupon Rebate"), //
+                        hasAmount("USD", 0.99), hasGrossValue("USD", 0.99), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 0.00))));
+
+        // check interest transaction (order rebate is a bonus)
+        assertThat(results, hasItem(interest( //
+                        hasDate("2025-10-06"), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote("Order Rebate"), //
+                        hasAmount("SGD", 50.00), hasGrossValue("SGD", 50.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", 0.00))));
+
+        // check currency transfer transaction
+        // "Buy USD.SGD" --> SGD is sold, USD is bought
+        assertThat(results, hasItem(outboundCash( //
+                        hasDate("2025-09-09T13:52:45"), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote("USD/SGD 1.28688"), //
+                        hasAmount("SGD", 5000.00))));
+
+        assertThat(results, hasItem(inboundCash( //
+                        hasDate("2025-09-09T13:52:45"), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote("USD/SGD 1.28688"), //
+                        hasAmount("USD", 3885.36))));
+
+        // "Sell USD.SGD" --> USD is sold, SGD is bought
+        assertThat(results, hasItem(outboundCash( //
+                        hasDate("2025-10-16T01:14:03"), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote("USD/SGD 1.29103"), //
+                        hasAmount("USD", 5000.00))));
+
+        assertThat(results, hasItem(inboundCash( //
+                        hasDate("2025-10-16T01:14:03"), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote("USD/SGD 1.29103"), //
+                        hasAmount("SGD", 6455.15))));
+
+        // check inbound delivery transaction
+        assertThat(results, hasItem(inboundDelivery( //
+                        hasDate("2025-09-01T15:38:02"), hasShares(200.00), //
+                        hasSource("AccountStatement13.txt"), //
+                        hasNote("EXTERNAL IN"), //
+                        hasAmount("SGD", 6842.00), hasGrossValue("SGD", 6842.00), //
+                        hasTaxes("SGD", 0.00), hasFees("SGD", 0.00))));
+
+        // check skipped item
+        // "Dividend Accruals" are announced but not paid out yet
+        assertThat(results, hasItem(skippedItem( //
+                        Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
+                        dividend( //
+                                        hasDate("2025-10-31"), hasExDate(null), //
+                                        hasShares(3000.00), //
+                                        hasSource("AccountStatement13.txt"), //
+                                        hasNote("Dividend Accruals"), //
+                                        hasAmount("SGD", 167.55), hasGrossValue("SGD", 167.55), //
+                                        hasTaxes("SGD", 0.00), hasFees("SGD", 0.00)))));
+    }
+
+    @Test
+    public void testAccountStatement14()
+    {
+        var extractor = new TigerBrokersPteLtdPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement14.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(3L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(8L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(2L));
+        assertThat(results.size(), is(13));
+        new AssertImportActions().check(results, "USD");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker("VT"), //
+                        hasName("Vanguard Total World Stock ETF"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker("QQQ"), //
+                        hasName("Invesco QQQ"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker("VOO"), //
+                        hasName("Vanguard S&P 500 ETF"), //
+                        hasCurrencyCode("USD"))));
+
+        // check dividend transaction (with record date and payment date)
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-06-23"), hasExDate(null), //
+                        hasShares(76.00), //
+                        hasSource("AccountStatement14.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 36.36), hasGrossValue("USD", 42.77), //
+                        hasTaxes("USD", 6.41), hasFees("USD", 0.00))));
+
+        // check dividend transaction (ticker symbol in the line of the tax)
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-07-10"), hasExDate(null), //
+                        hasShares(54.00), //
+                        hasSource("AccountStatement14.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 37.34), hasGrossValue("USD", 43.93), //
+                        hasTaxes("USD", 6.59), hasFees("USD", 0.00))));
+
+        // check dividend transaction (without record date and payment date)
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-09-22"), hasExDate(null), //
+                        hasShares(76.00), //
+                        hasSource("AccountStatement14.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 26.38), hasGrossValue("USD", 31.04), //
+                        hasTaxes("USD", 4.66), hasFees("USD", 0.00))));
+
+        // check dividend transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-12-23"), hasExDate(null), //
+                        hasShares(25.00), //
+                        hasSource("AccountStatement14.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 43.44), hasGrossValue("USD", 51.10), //
+                        hasTaxes("USD", 7.66), hasFees("USD", 0.00))));
+
+        // check skipped item
+        // "Dividend Accruals" are announced but not paid out yet
+        assertThat(results, hasItem(skippedItem( //
+                        Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
+                        dividend( //
+                                        hasDate("2026-12-21"), hasExDate(null), //
+                                        hasShares(54.00), //
+                                        hasSource("AccountStatement14.txt"), //
+                                        hasNote("Dividend Accruals"), //
+                                        hasAmount("USD", 36.45), hasGrossValue("USD", 42.88), //
+                                        hasTaxes("USD", 6.43), hasFees("USD", 0.00)))));
+
+        assertThat(results, hasItem(skippedItem( //
+                        Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
+                        dividend( //
+                                        hasDate("2026-12-21"), hasExDate(null), //
+                                        hasShares(54.00), //
+                                        hasSource("AccountStatement14.txt"), //
+                                        hasNote("Dividend Accruals"), //
+                                        hasAmount("USD", 54.22), hasGrossValue("USD", 63.79), //
+                                        hasTaxes("USD", 9.57), hasFees("USD", 0.00)))));
     }
 }
