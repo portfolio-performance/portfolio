@@ -107,10 +107,11 @@ public class ImportIBHandler
             Dialog dialog = new ImportWizardDialog(Display.getDefault().getActiveShell(), wizard);
             dialog.open();
         }
-        catch (IllegalArgumentException e)
+        catch (RuntimeException e)
         {
             PortfolioPlugin.log(e);
-            MessageDialog.openError(shell, Messages.LabelError, e.getMessage());
+            String message = e.getMessage() != null ? e.getMessage() : e.getClass().getName();
+            MessageDialog.openError(shell, Messages.LabelError, message);
         }
     }
 }
