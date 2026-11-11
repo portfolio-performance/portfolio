@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.datatransfer.pdf.selfwealth;
 
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.check;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
@@ -36,6 +37,7 @@ import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
 import name.abuchen.portfolio.datatransfer.pdf.PDFInputFile;
 import name.abuchen.portfolio.datatransfer.pdf.SelfWealthPDFExtractor;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Transaction.Unit;
 
 @SuppressWarnings("nls")
 public class SelfWealthPDFExtractorTest
@@ -139,7 +141,9 @@ public class SelfWealthPDFExtractorTest
                         hasSource("Buy04.txt"), //
                         hasNote("433059"), //
                         hasAmount("AUD", 692.60), hasGrossValue("AUD", 683.10), //
-                        hasTaxes("AUD", 0.00), hasFees("AUD", 9.50))));
+                        hasTaxes("AUD", 0.00), hasFees("AUD", 9.50), //
+                        check(tx -> assertThat(tx.getUnits().filter(u -> u.getType() == Unit.Type.FEE).count(),
+                                        is(3L))))));
     }
 
     @Test
