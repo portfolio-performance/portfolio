@@ -40,11 +40,19 @@ public class SberbankEuropeAGPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         .section("year") //
                                         .match("^.* Kontoauszug Nr\\.[\\s]+[\\d]+\\/(?<year>[\\d]{4})$") //
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year"))));
+                                        .assign((ctx, v) -> ctx.put("year", v.get("year")))
+
+                                        // @formatter:off
+                                        //  neuer Kontostand vom 30.07.2021 123.456,78 H
+                                        // @formatter:on
+                                        .section("referenceDate").optional() //
+                                        .match("^.*neuer Kontostand vom (?<referenceDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .*$") //
+                                        .assign((ctx, v) -> ctx.put("referenceDate", v.get("referenceDate"))));
 
         this.addDocumentTyp(type);
 
         // @formatter:off
+        // Bu-Tag Wert Vorgang
         // 01.07. 01.07. Überweisungsgutschr. 123.456,78 H
         // @formatter:on
         var depositRemovalBlock = new Block("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. " //
@@ -56,9 +64,10 @@ public class SberbankEuropeAGPDFExtractor extends AbstractPDFExtractor
 
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
 
-                        .section("date", "note", "amount", "type") //
+                        .section("bookingDate", "date", "note", "amount", "type") //
                         .documentContext("currency", "year") //
-                        .match("^[\\d]{2}\\.[\\d]{2}\\. " //
+                        .documentContextOptionally("referenceDate") //
+                        .match("^(?<bookingDate>[\\d]{2}\\.[\\d]{2}\\.) " //
                                         + "(?<date>[\\d]{2}\\.[\\d]{2}\\.) " //
                                         + "(?<note>.berweisungsgutschr\\.) " //
                                         + "(?<amount>[\\.,\\d]+) " //
@@ -70,8 +79,9 @@ public class SberbankEuropeAGPDFExtractor extends AbstractPDFExtractor
                             if ("S".equals(v.get("type")))
                                 t.setType(AccountTransaction.Type.REMOVAL);
 
-                            // create a long date from the year in the context
-                            t.setDateTime(asDate(v.get("date") + v.get("year")));
+                            var year = getYear(v.get("date"), v.get("bookingDate"), v.get("referenceDate"),
+                                            v.get("year"));
+                            t.setDateTime(asDate(v.get("date") + year));
 
                             t.setAmount(asAmount(v.get("amount")));
                             t.setCurrencyCode(v.get("currency"));
@@ -84,5 +94,36 @@ public class SberbankEuropeAGPDFExtractor extends AbstractPDFExtractor
                         })
 
                         .wrap(TransactionItem::new));
+    }
+
+    /**
+     * Returns the year of a value date without year (dd.MM.). The year of the
+     * booking date is taken from the date of the new balance. If the booking
+     * month is after the month of the new balance, the booking belongs to the
+     * previous year (statement across the turn of the year). Without the date
+     * of the new balance, the year of the statement number is used. The value
+     * date is usually close to the booking date, but can be in the following
+     * month and therefore after the date of the new balance. If the months are
+     * more than half a year apart, the turn of the year is between them.
+     */
+    private int getYear(String date, String bookingDate, String referenceDate, String statementYear)
+    {
+        var month = Integer.parseInt(date.substring(3, 5));
+        var bookingMonth = Integer.parseInt(bookingDate.substring(3, 5));
+        var year = Integer.parseInt(statementYear);
+
+        if (referenceDate != null)
+        {
+            var reference = asDate(referenceDate);
+            year = bookingMonth > reference.getMonthValue() ? reference.getYear() - 1 : reference.getYear();
+        }
+
+        if (bookingMonth - month > 6)
+            return year + 1;
+
+        if (month - bookingMonth > 6)
+            return year - 1;
+
+        return year;
     }
 }
