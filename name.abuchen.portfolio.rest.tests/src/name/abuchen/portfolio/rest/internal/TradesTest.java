@@ -25,6 +25,7 @@ import name.abuchen.portfolio.junit.SecurityBuilder;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
@@ -831,9 +832,110 @@ public class TradesTest
     }
 
     /**
-     * The ordinal of a key is written with ASCII digits whatever the default
-     * locale: with native digits the cursor would not read back, and paging
-     * would stop after the first page.
+     * Reported in review: two lots that agree in every paging field - the same
+     * instrument, portfolio, start, shares and amount - were told apart only by
+     * their order, so removing one renumbered the other under a cursor that had
+     * passed it. They are now told apart by the id of the transaction that
+     * opens them: the remaining one is still on the next page, exactly once.
+     */
+    @Test
+    public void testIdenticalLotsKeepTheirPlaceWhenASiblingIsRemoved()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addPrice("2026-01-02", Values.Quote.factorize(100)).addTo(client);
+        security.setName("ACME");
+        var account = new AccountBuilder().deposit_("2026-01-01", Values.Amount.factorize(20000)).addTo(client);
+        new PortfolioBuilder(account) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .addTo(client);
+        var portfolio = client.getPortfolios().get(0);
+
+        var first = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, "", "1").getAsJsonObject();
+        assertThat(first.get("items").getAsJsonArray().size(), is(1));
+        var cursor = first.getAsJsonObject("page").get("nextCursor").getAsString();
+
+        // the two keys are equal apart from the id of the opening transaction,
+        // so the first page holds the lot with the smaller id - and that is the
+        // one removed here, the case the old order-number tail renumbered
+        var gone = portfolio.getTransactions().stream() //
+                        .filter(t -> t.getSecurity() == security)
+                        .min(Comparator.comparing(Transaction::getUUID)) //
+                        .orElseThrow();
+        portfolio.deleteTransaction(gone, client);
+
+        var next = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, cursor, "1").getAsJsonObject();
+        var items = next.get("items").getAsJsonArray();
+        assertThat(items.size(), is(1));
+        assertThat(items.get(0).getAsJsonObject().get("status").getAsString(), is("open"));
+    }
+
+    /**
+     * A lot transferred whole to another securities account is no copy of the
+     * collector: its opening transaction is still the purchase written in the
+     * account it came from, and its key ends with that purchase's id like any
+     * other lot's. Two alike lots, both transferred: removing the one on the
+     * first page leaves the other on the next page, exactly once - with an
+     * order-number tail the other would take over the number already passed.
+     */
+    @Test
+    public void testALotTransferredWholeKeepsItsPlaceWhenASiblingIsRemoved()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addPrice("2026-01-02", Values.Quote.factorize(100)).addTo(client);
+        security.setName("ACME");
+        var account = new AccountBuilder().deposit_("2026-01-01", Values.Amount.factorize(20000)).addTo(client);
+        var source = new PortfolioBuilder(account) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .addTo(client);
+        var target = new PortfolioBuilder(account).addTo(client);
+
+        // one transfer per lot, each moving a whole lot
+        var transfers = new ArrayList<PortfolioTransferEntry>();
+        for (var ii = 0; ii < 2; ii++)
+        {
+            var transfer = new PortfolioTransferEntry(source, target);
+            transfer.setSecurity(security);
+            transfer.setDate(LocalDateTime.parse("2026-01-03T00:00"));
+            transfer.setShares(Values.Share.factorize(10));
+            transfer.setAmount(Values.Amount.factorize(1000));
+            transfer.setCurrencyCode(security.getCurrencyCode());
+            transfer.insert();
+            transfers.add(transfer);
+        }
+
+        var first = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, "", "1").getAsJsonObject();
+        var firstItems = first.get("items").getAsJsonArray();
+        assertThat(firstItems.size(), is(1));
+        assertThat(firstItems.get(0).getAsJsonObject().getAsJsonObject("investmentAccount").get("uuid").getAsString(),
+                        is(target.getUUID()));
+        var cursor = first.getAsJsonObject("page").get("nextCursor").getAsString();
+
+        // the first page holds the lot of the purchase with the smaller id: that
+        // purchase is removed, and with it one transfer, so that the other lot
+        // is still transferred whole
+        var gone = source.getTransactions().stream() //
+                        .filter(t -> t.getType() == PortfolioTransaction.Type.BUY)
+                        .min(Comparator.comparing(Transaction::getUUID)) //
+                        .orElseThrow();
+        source.deleteTransaction(gone, client);
+        source.deleteTransaction(transfers.get(0).getSourceTransaction(), client);
+
+        var next = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, cursor, "1").getAsJsonObject();
+        var items = next.get("items").getAsJsonArray();
+        assertThat(items.size(), is(1));
+        assertThat(items.get(0).getAsJsonObject().get("status").getAsString(), is("open"));
+    }
+
+    /**
+     * A key is written with ASCII digits whatever the default locale: with
+     * native digits the cursor would not read back, and paging would stop
+     * after the first page.
      */
     @Test
     public void testPagingWorksWhateverTheDefaultLocale()

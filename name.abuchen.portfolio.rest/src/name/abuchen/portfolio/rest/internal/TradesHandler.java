@@ -5,6 +5,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +20,7 @@ import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.TaxesAndFees;
+import name.abuchen.portfolio.model.TransactionOwner;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.snapshot.security.SnapshotCache;
@@ -292,29 +294,47 @@ public final class TradesHandler
 
     /**
      * What the trades are paged by: instrument, start, investment account, the
-     * real transaction that closes it, and the shares and native amount of the
-     * transaction that opens it - none of which an edit elsewhere in the file
-     * changes. The collector splits a lot sold in parts into copies with fresh
-     * ids, so the opening transaction's id cannot be part of the key, but its
-     * shares and amount can. Only lots that agree on all of it are numbered,
-     * in the collector's order, which is the same for the same file; removing
-     * one of those renumbers the ones after it.
+     * real transaction that closes it, and the shares, native amount and
+     * identity of the transaction that opens it - none of which an edit
+     * elsewhere in the file changes. A transaction written in the file is
+     * identified by its id, so removing one of several alike lots cannot
+     * renumber the others away from a cursor that has passed them. The
+     * collector splits a lot sold in parts into copies that are no transaction
+     * of the file and get a fresh random id every run: only those - and only
+     * among copies that agree on everything else - are still numbered by order,
+     * which renumbers the ones after a copy that was removed. A lot transferred
+     * whole to another securities account is no copy: its opening transaction
+     * is still the one written in the account it came from, and it is looked up
+     * there.
      */
     /* package */ static Map<Trade, String> keys(List<Trade> trades)
     {
         var keys = new IdentityHashMap<Trade, String>();
         var seen = new HashMap<String, Integer>();
+        var written = new HashMap<TransactionOwner<?>, Set<String>>();
+
         for (var trade : trades)
         {
             var closing = trade.getRealClosingTransaction().map(PortfolioTransaction::getUUID).orElse(""); //$NON-NLS-1$
-            var opening = trade.getTransactions().get(0).getTransaction();
+            var openingPair = trade.getTransactions().get(0);
+            var opening = openingPair.getTransaction();
             var amount = opening.getMonetaryAmount();
             var base = trade.getSecurity().getUUID() + '|' + SORTABLE.format(trade.getStart()) + '|'
                             + trade.getPortfolio().getUUID() + '|' + closing + '|' + opening.getShares() + '|'
                             + amount.getCurrencyCode() + ' ' + amount.getAmount();
-            var ordinal = seen.merge(base, 1, Integer::sum);
-            // Locale.ROOT: digits that sort and parse the same everywhere
-            keys.put(trade, base + '|' + String.format(Locale.ROOT, "%04d", ordinal)); //$NON-NLS-1$
+
+            // the account that books the opening transaction - after a transfer
+            // of the whole lot not the trade's, which holds the lot now
+            var ids = written.computeIfAbsent(openingPair.getOwner(), p -> {
+                var uuids = new HashSet<String>();
+                p.getTransactions().forEach(t -> uuids.add(t.getUUID()));
+                return uuids;
+            });
+
+            var tail = ids.contains(opening.getUUID()) ? opening.getUUID()
+                            // Locale.ROOT: digits that sort and parse the same everywhere
+                            : String.format(Locale.ROOT, "%04d", seen.merge(base, 1, Integer::sum)); //$NON-NLS-1$
+            keys.put(trade, base + '|' + tail);
         }
         return keys;
     }
