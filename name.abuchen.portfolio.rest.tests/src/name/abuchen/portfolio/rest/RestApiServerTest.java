@@ -813,4 +813,36 @@ public class RestApiServerTest
             Thread.sleep(20);
         }
     }
+
+    /**
+     * A request carries the client its token belongs to: a write is approved
+     * for that client only, so the routes have to know which one asked.
+     */
+    @Test
+    public void testRequestCarriesTheClientOfItsToken() throws Exception
+    {
+        var directory = java.nio.file.Files.createTempDirectory("rest-clients");
+        var clients = new ClientStore(directory);
+        var token = clients.addSessionClient("Agent A");
+
+        var router = new Router();
+        router.add("GET", "/v1/who", request -> Response.json(200, JsonParser.parseString(
+                        "{\"name\":\"" + request.caller().name() + "\",\"id\":\"" + request.caller().id() + "\"}")));
+        var named = new RestApiServer(0, clients, router);
+        named.start();
+        try
+        {
+            var uri = URI.create("http://127.0.0.1:" + named.getPort() + "/v1/who");
+            var response = http.send(HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + token).GET().build(),
+                            HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode(), is(200));
+            var body = JsonParser.parseString(response.body()).getAsJsonObject();
+            assertThat(body.get("name").getAsString(), is("Agent A"));
+            assertThat(body.get("id").getAsString(), is(clients.listClients().get(0).id()));
+        }
+        finally
+        {
+            named.stop();
+        }
+    }
 }

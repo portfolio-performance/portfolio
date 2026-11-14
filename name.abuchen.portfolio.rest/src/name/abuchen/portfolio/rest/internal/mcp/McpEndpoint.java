@@ -624,7 +624,7 @@ public final class McpEndpoint
 
         try
         {
-            var response = McpDispatch.call(router, tool, arguments, request.progress());
+            var response = McpDispatch.call(router, tool, arguments, request.progress(), request.caller());
             // a PATCH says whether a stored value changed, which decides whether
             // the user has anything to save
             var changed = response.headers().get(ApiRoutes.CHANGED_HEADER);
