@@ -1533,6 +1533,9 @@ paths:
         The list is named in the body, not addressed by uuid, because it has no
         uuid; a name the file does not have is refused as `409` with the reason
         `no-such-watchlist`, and the refusal names the lists the file does have.
+        A name two lists share - a hand-edited file can hold such a pair - is
+        refused as `409 ambiguous-watchlist` rather than resolved to one of them.
+        The same uuid under both `add` and `remove` is refused as well.
 
         At least one of `add` or `remove` must be given. A uuid the file does not
         have refuses the whole request. A uuid under `remove` that the list does
@@ -1591,6 +1594,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WatchlistChange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+    delete:
+      operationId: deleteWatchlist
+      tags: [Watchlists]
+      summary: Take a watchlist out of the file
+      description: |
+        The list is named in the body as it is for creating and changing one -
+        a list has no uuid, its name is the only address, and free text can hold
+        a slash a path segment cannot survive.
+
+        A name the file does not have is refused as `409 no-such-watchlist`,
+        a name two lists share as `409 ambiguous-watchlist`,
+        naming the lists the file does have: sending this twice fails the second
+        time, and there is no undo - making the list again with `POST` under the
+        very name and with the very instruments is the way back.
+
+        What was watched stays: a watchlist only points at instruments. Removing
+        a list takes away a selection, never a security, and changes nothing
+        about the holdings, the bookings, or the other lists the same names
+        appear in.
+
+        The user is asked before the list goes, naming it: `403
+        write-declined`, `423 write-unanswered`, `429 write-pending`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  description: |
+                    Which list to remove, spelled as `GET /v1/files/{file}/watchlists`
+                    names it.
+      responses:
+        "200":
+          description: |
+            The list as it last stood - its name, and how many instruments it
+            held - with `deleted: true`. The instruments themselves are in the
+            file as they were.
+          headers:
+            X-Portfolio-Changed:
+              description: |
+                Always `true`: a list that was there and is not now is a change,
+                and the file then has unsaved changes.
+              schema:
+                type: string
+                enum: ["true"]
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  deleted:
+                    type: boolean
+                  hasIdentifier:
+                    type: boolean
+                  instrumentCountBefore:
+                    type: integer
+                  created:
+                    type: boolean
+                  added:
+                    type: integer
+                  removed:
+                    type: integer
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -4976,8 +5067,9 @@ components:
             **409** kinds each call for a different response:
             `file-not-open` (a human must open the file), `ambiguous-alias` (retry
             with the `id`), `delete-blocked` (give up — the instrument is referenced),
-            and the two of a watchlist: `name-taken` (that name exists and could not
-            be addressed twice) or `no-such-watchlist` (no list of that name).
+            and the three of a watchlist: `name-taken` (that name exists and could not
+            be addressed twice), `no-such-watchlist` (no list of that name) or
+            `ambiguous-watchlist` (two lists share the name - rename one in the app).
             `method-not-allowed` (405) is returned for any method a path does not
             list; what v1 can bring into being is a watchlist and an instrument, both
             by `POST`.
@@ -5096,8 +5188,9 @@ components:
         `ambiguous-alias` (the alias matches several records — use the `id`), on
         delete `delete-blocked` (the instrument is referenced by transactions or
         plans), and for a watchlist `name-taken` (a list of that name exists and a
-        second one could not be addressed) or `no-such-watchlist` (no list of that
-        name; the violation lists the names the file does have).
+        second one could not be addressed), `no-such-watchlist` (no list of that
+        name; the violation lists the names the file does have) or
+        `ambiguous-watchlist` (two lists of the file share that name).
       content:
         application/problem+json:
           schema:
