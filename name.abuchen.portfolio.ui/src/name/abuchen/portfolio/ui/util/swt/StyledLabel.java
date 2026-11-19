@@ -271,8 +271,21 @@ public class StyledLabel extends Canvas // NOSONAR
         return new Point(bounds.width + 4, bounds.height + 1);
     }
 
+    // computeSize leaves the text layout at its last width hint, which can differ
+    // from the actual width
+    private void updateWrapWidth()
+    {
+        if ((getStyle() & SWT.WRAP) == 0)
+            return;
+
+        int width = getClientArea().width;
+        if (width > 0)
+            this.textLayout.setWidth(Math.max(width - 4, 1));
+    }
+
     private void handlePaint(Event e)
     {
+        updateWrapWidth();
         this.textLayout.draw(e.gc, 0, 0);
     }
 
@@ -301,6 +314,8 @@ public class StyledLabel extends Canvas // NOSONAR
 
     private String getLinkUrlAtMousePointer(Event event)
     {
+        updateWrapWidth();
+
         int offset = this.textLayout.getOffset(event.x, event.y, null);
         if (offset == -1)
             return null;
