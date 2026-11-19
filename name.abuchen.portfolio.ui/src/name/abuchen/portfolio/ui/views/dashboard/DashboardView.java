@@ -632,10 +632,12 @@ public class DashboardView extends AbstractHistoricView
         columnWidth.add(new SimpleAction(Messages.MenuDashboardColumnWidthIncrease, a -> {
             column.increaseWeight();
             container.layout(true);
+            updateScrolledCompositeMinSize();
         }));
         columnWidth.add(new SimpleAction(Messages.MenuDashboardColumnWidthDecrease, a -> {
             column.decreaseWeight();
             container.layout(true);
+            updateScrolledCompositeMinSize();
         }));
 
         MenuManager applyToAll = new MenuManager(Messages.MenuApplyToAllWidgets);
