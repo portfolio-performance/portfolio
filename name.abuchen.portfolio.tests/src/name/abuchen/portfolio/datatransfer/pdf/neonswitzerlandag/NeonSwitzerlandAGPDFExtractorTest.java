@@ -89,6 +89,7 @@ public class NeonSwitzerlandAGPDFExtractorTest
         assertThat(results, hasItem(purchase( //
                         hasDate("2025-11-24"), hasShares(2.657624), //
                         hasSource("Buy01.txt"), //
+                        hasNote(null), //
                         hasAmount("CHF", 480.00), hasGrossValue("CHF", 480.00), //
                         hasTaxes("CHF", 0.00), hasFees("CHF", 0.00))));
 
@@ -399,8 +400,12 @@ public class NeonSwitzerlandAGPDFExtractorTest
         assertThat(results.size(), is(1));
         new AssertImportActions().check(results, "CHF");
 
-        // assert transaction
-        assertThat(results, hasItem(fee(hasDate("2025-12-03"), hasAmount("CHF", 0.47), //
-                        hasSource("Fees01.txt"), hasNote("Assessment from 24.11.25 - 31.12.25"))));
+        // check fee transaction
+        assertThat(results, hasItem(fee( //
+                        hasDate("2025-12-03"), //
+                        hasSource("Fees01.txt"), //
+                        hasNote("Assessment from 24.11.25 - 31.12.25"), //
+                        hasAmount("CHF", 0.47), hasGrossValue("CHF", 0.47), //
+                        hasTaxes("CHF", 0.00), hasFees("CHF", 0.00))));
     }
 }
