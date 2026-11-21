@@ -94,6 +94,60 @@ public class ColorConversionTest
     }
 
     @Test
+    public void testEnsureVisibleKeepsSaturatedColors()
+    {
+        RGB rgb = new RGB(18, 52, 86);
+        assertEquals(rgb, ColorConversion.ensureVisible(rgb));
+    }
+
+    @Test
+    public void testEnsureVisibleFixesNearWhiteColors()
+    {
+        // pale pink (#FFE6E6)
+        RGB visible = ColorConversion.ensureVisible(new RGB(255, 230, 230));
+        float[] hsb = visible.getHSB();
+        assertTrue(hsb[1] >= 0.3f);
+        assertTrue(hsb[2] <= 0.85f);
+        assertEquals(0f, hsb[0], 0.5f); // the hue (red) is preserved
+    }
+
+    @Test
+    public void testEnsureVisibleKeepsWhiteGray()
+    {
+        // white gets a visible gray, not a hue (hue 0 would be red)
+        RGB visible = ColorConversion.ensureVisible(new RGB(255, 255, 255));
+        assertTrue(visible.red == visible.green && visible.green == visible.blue);
+        assertTrue(visible.getHSB()[2] <= 0.85f);
+    }
+
+    @Test
+    public void testEnsureVisibleKeepsBlackGray()
+    {
+        RGB visible = ColorConversion.ensureVisible(new RGB(10, 10, 10));
+        assertTrue(visible.red == visible.green && visible.green == visible.blue);
+        assertTrue(visible.getHSB()[2] >= 0.35f);
+    }
+
+    @Test
+    public void testEnsureVisibleKeepsMediumGray()
+    {
+        RGB rgb = new RGB(179, 179, 179);
+        assertEquals(rgb, ColorConversion.ensureVisible(rgb));
+    }
+
+    @Test
+    public void testEnsureVisibleFixesDarkSaturatedColors()
+    {
+        // nearly black red (#010000) is saturated but invisible on a dark
+        // background (issue #2829)
+        RGB visible = ColorConversion.ensureVisible(new RGB(1, 0, 0));
+        float[] hsb = visible.getHSB();
+        assertTrue(hsb[2] >= 0.35f);
+        assertTrue(hsb[1] >= 0.3f);
+        assertEquals(0f, hsb[0], 0.5f); // the hue (red) is preserved
+    }
+
+    @Test
     public void testBrighterRGB()
     {
         RGB rgb = new RGB(1, 2, 3);
@@ -101,6 +155,15 @@ public class ColorConversionTest
         float[] brightness1 = rgb.getHSB();
         float[] brightness2 = colour2.getHSB();
         assertTrue(brightness2[2] > brightness1[2]);
+    }
+
+    @Test
+    public void testBrighterKeepsGrayGray()
+    {
+        RGB gray = new RGB(179, 179, 179);
+        RGB brighter = ColorConversion.brighter(gray);
+        assertTrue(brighter.red == brighter.green && brighter.green == brighter.blue);
+        assertTrue(brighter.getHSB()[2] > gray.getHSB()[2]);
     }
 
     @Test
