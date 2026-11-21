@@ -18,6 +18,7 @@ import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.util.EmbeddedBrowser;
 import name.abuchen.portfolio.ui.util.EmbeddedBrowser.ItemSelectedFunction;
 import name.abuchen.portfolio.ui.views.IPieChart;
+import name.abuchen.portfolio.util.ColorConversion;
 
 public class TaxonomyDonutBrowser implements IPieChart
 {
@@ -76,7 +77,9 @@ public class TaxonomyDonutBrowser implements IPieChart
                 long total = getModel().getChartRenderingRootNode().getActual().getAmount();
 
                 builder.computeNodeList(getModel()).forEach(
-                                pair -> addAssignment(joiner, pair.getRight(), pair.getLeft().getColor(), total));
+                                pair -> addAssignment(joiner, pair.getRight(), ColorConversion.toHex(
+                                                ColorConversion.ensureVisible(ColorConversion.hex2RGB(pair.getLeft().getColor()))),
+                                                total));
 
                 return joiner.toString();
             }
