@@ -2,6 +2,7 @@ package name.abuchen.portfolio.ui.wizards.datatransfer;
 
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -67,6 +68,7 @@ public class ExtractedItemsTable
     private Runnable onEntriesChanged;
     private Consumer<List<ExtractedEntry>> onDelete;
     private Consumer<ExtractedEntry> onEdit;
+    private BiPredicate<Security, Security> existingSecurityFilter = (newSecurity, existing) -> true;
 
     public ExtractedItemsTable(Composite parent, Client client, List<ExtractedEntry> entries)
     {
@@ -108,6 +110,11 @@ public class ExtractedItemsTable
     public void setOnEdit(Consumer<ExtractedEntry> onEdit)
     {
         this.onEdit = onEdit;
+    }
+
+    public void setExistingSecurityFilter(BiPredicate<Security, Security> existingSecurityFilter)
+    {
+        this.existingSecurityFilter = existingSecurityFilter;
     }
 
     public void refresh()
@@ -415,7 +422,10 @@ public class ExtractedItemsTable
         showApplyToAllItemsMenu(manager, Messages.ColumnOffsetPortfolio, client::getPortfolios,
                         Item::setPortfolioSecondary);
 
-        if (onEdit != null && selection.size() == 1)
+        var canEdit = onEdit != null && selection.size() == 1
+                        && selection.getFirstElement() instanceof ExtractedEntry entry
+                        && !(entry.getItem() instanceof Extractor.SecurityItem);
+        if (canEdit)
         {
             manager.add(new Separator());
             manager.add(new SimpleAction(Messages.PDFImportWizardManualEntryEditTransaction,
@@ -424,7 +434,7 @@ public class ExtractedItemsTable
 
         if (onDelete != null)
         {
-            if (onEdit == null || selection.size() != 1)
+            if (!canEdit)
                 manager.add(new Separator());
             manager.add(new SimpleAction(Messages.PDFImportWizardManualEntryDeleteTransaction, a -> {
                 @SuppressWarnings("unchecked")
@@ -463,7 +473,9 @@ public class ExtractedItemsTable
         dialog.setMultiSelection(false);
 
         dialog.setElements(client.getSecurities().stream().filter(s -> s.getCurrencyCode() != null)
-                        .filter(s -> !s.isExchangeRate()).sorted(new Security.ByName()).toList());
+                        .filter(s -> !s.isExchangeRate())
+                        .filter(s -> existingSecurityFilter.test(entry.getItem().getSecurity(), s))
+                        .sorted(new Security.ByName()).toList());
 
         if (dialog.open() == Window.OK)
         {
