@@ -96,12 +96,19 @@ public class SecurityPosition
 
     public Money calculateValue()
     {
-        long marketValue = BigDecimal.valueOf(shares) //
+        return Money.of(investment.getCurrencyCode(), calculateValue(shares, price));
+    }
+
+    /**
+     * Returns the value as {@link Values#Amount} in the currency of the price.
+     */
+    public static long calculateValue(long shares, SecurityPrice price)
+    {
+        return BigDecimal.valueOf(shares) //
                         .movePointLeft(Values.Share.precision())
                         .multiply(BigDecimal.valueOf(price.getValue()), Values.MC)
                         .movePointLeft(Values.Quote.precisionDeltaToMoney()) //
                         .setScale(0, RoundingMode.HALF_UP).longValue();
-        return Money.of(investment.getCurrencyCode(), marketValue);
     }
 
     public static SecurityPosition split(SecurityPosition position, int weight)
