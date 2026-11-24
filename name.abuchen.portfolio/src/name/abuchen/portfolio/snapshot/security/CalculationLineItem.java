@@ -87,6 +87,7 @@ public interface CalculationLineItem
         private long totalShares;
         private Money fifoCost;
         private Money movingAverageCost;
+        private Money grossValueInTermCurrency;
 
         private DividendPayment(TransactionPair<?> transaction)
         {
@@ -145,7 +146,7 @@ public interface CalculationLineItem
             if (tx().getShares() > 0)
                 cost = fifoCost.getAmount() * (tx().getShares() / (double) totalShares);
 
-            return getGrossValueAmount() / cost;
+            return getGrossValueAmountInTermCurrency() / cost;
         }
 
         public double getPersonalDividendYieldMovingAverage()
@@ -158,7 +159,17 @@ public interface CalculationLineItem
             if (tx().getShares() > 0)
                 cost = movingAverageCost.getAmount() * (tx().getShares() / (double) totalShares);
 
-            return getGrossValueAmount() / cost;
+            return getGrossValueAmountInTermCurrency() / cost;
+        }
+
+        /* package */ void setGrossValueInTermCurrency(Money grossValueInTermCurrency)
+        {
+            this.grossValueInTermCurrency = grossValueInTermCurrency;
+        }
+
+        private long getGrossValueAmountInTermCurrency()
+        {
+            return grossValueInTermCurrency != null ? grossValueInTermCurrency.getAmount() : getGrossValueAmount();
         }
 
         static long amountFractionPerShare(long amount, long shares)
