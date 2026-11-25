@@ -3,6 +3,7 @@ package name.abuchen.portfolio.model;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -18,6 +19,8 @@ import name.abuchen.portfolio.model.ConfigurationSet.WellKnownConfigurationSets;
 
 public class ClientSettings
 {
+    private static final String PARTIAL_EXEMPTION_ATTRIBUTE_ID = "partialExemption"; //$NON-NLS-1$
+
     private List<Bookmark> bookmarks;
     private List<AttributeType> attributeTypes;
     private Map<String, ConfigurationSet> configurationSets;
@@ -40,6 +43,9 @@ public class ClientSettings
             this.attributeTypes = new ArrayList<>();
             addDefaultAttributeTypes();
         }
+
+        // existing files lack it and users cannot create it themselves
+        addPartialExemptionAttributeIfRelevant();
 
         if (configurationSets == null)
             configurationSets = new HashMap<>();
@@ -149,6 +155,32 @@ public class ClientSettings
         managementFee.setType(Double.class);
         managementFee.setConverter(PercentConverter.class);
         attributeTypes.add(managementFee);
+    }
+
+    private void addPartialExemptionAttributeIfRelevant()
+    {
+        if (!PartialExemption.isRelevantFor(Locale.getDefault())
+                        || getOptionalPartialExemptionAttributeType().isPresent())
+            return;
+
+        AttributeType partialExemption = new AttributeType(PARTIAL_EXEMPTION_ATTRIBUTE_ID);
+        partialExemption.setName(Messages.AttributesPartialExemptionName);
+        partialExemption.setColumnLabel(Messages.AttributesPartialExemptionColumn);
+        partialExemption.setTarget(Security.class);
+        partialExemption.setType(Double.class);
+        partialExemption.setConverter(PercentConverter.class);
+        attributeTypes.add(partialExemption);
+    }
+
+    public Optional<AttributeType> getOptionalPartialExemptionAttributeType()
+    {
+        return getAttributeTypes().filter(t -> PARTIAL_EXEMPTION_ATTRIBUTE_ID.equals(t.getId()))
+                        .filter(t -> t.supports(Security.class)).findFirst();
+    }
+
+    public static boolean isPartialExemption(AttributeType attribute)
+    {
+        return PARTIAL_EXEMPTION_ATTRIBUTE_ID.equals(attribute.getId());
     }
 
     public List<Bookmark> getBookmarks()
