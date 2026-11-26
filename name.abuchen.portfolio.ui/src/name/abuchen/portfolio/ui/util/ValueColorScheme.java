@@ -1,10 +1,17 @@
 package name.abuchen.portfolio.ui.util;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.RGBA;
+import org.eclipse.swt.widgets.Display;
 
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
@@ -18,8 +25,10 @@ import name.abuchen.portfolio.util.ColorConversion;
 public final class ValueColorScheme
 {
     public static final String STANDARD_SCHEME = "standard"; //$NON-NLS-1$
+    public static final String CUSTOM_SCHEME = "custom"; //$NON-NLS-1$
 
     private static final List<ValueColorScheme> schemes;
+    private static final ValueColorScheme customScheme;
     private static ValueColorScheme currentScheme;
 
     static
@@ -50,7 +59,13 @@ public final class ValueColorScheme
         vivid.setUpArrow("scheme/vivid/light/up_arrow.svg"); //$NON-NLS-1$
         vivid.setDownArrow("scheme/vivid/light/down_arrow.svg"); //$NON-NLS-1$
 
-        schemes = List.of(standard, blueOrange, asia, vivid);
+        customScheme = new ValueColorScheme(CUSTOM_SCHEME, Messages.ValueColorSchemeCustom);
+        customScheme.setPositiveForeground(ColorConversion.hex2RGBA("#007A00")); //$NON-NLS-1$
+        customScheme.setNegativeForeground(ColorConversion.hex2RGBA("#C62828")); //$NON-NLS-1$
+        customScheme.defaultPositiveForeground = customScheme.positiveForeground;
+        customScheme.defaultNegativeForeground = customScheme.negativeForeground;
+
+        schemes = List.of(standard, blueOrange, asia, vivid, customScheme);
         currentScheme = standard;
     }
 
@@ -59,8 +74,14 @@ public final class ValueColorScheme
 
     private Color positiveForeground;
     private Color negativeForeground;
+    private Color defaultPositiveForeground;
+    private Color defaultNegativeForeground;
     private Image upArrow;
     private Image downArrow;
+    private final Map<RGB, Image> customUpArrows = new HashMap<>();
+    private final Map<RGB, Image> customDownArrows = new HashMap<>();
+    private boolean hasCustomPositive;
+    private boolean hasCustomNegative;
 
     private ValueColorScheme(String identifier, String name)
     {
@@ -78,14 +99,36 @@ public final class ValueColorScheme
         return name;
     }
 
+    public boolean hasCustomPositive()
+    {
+        return hasCustomPositive;
+    }
+
+    public boolean hasCustomNegative()
+    {
+        return hasCustomNegative;
+    }
+
     public Color positiveForeground()
     {
         return positiveForeground;
     }
 
+    public Color defaultPositiveForeground()
+    {
+        return defaultPositiveForeground != null ? defaultPositiveForeground : positiveForeground;
+    }
+
+    public void setDefaultPositiveForeground(RGBA color)
+    {
+        this.defaultPositiveForeground = Colors.getColor(color.rgb);
+    }
+
     public void setPositiveForeground(RGBA color)
     {
         this.positiveForeground = Colors.getColor(color.rgb);
+        if (CUSTOM_SCHEME.equals(identifier))
+            this.upArrow = getOrCreateArrow(customUpArrows, positiveForeground, true);
     }
 
     public Color negativeForeground()
@@ -93,9 +136,21 @@ public final class ValueColorScheme
         return negativeForeground;
     }
 
+    public Color defaultNegativeForeground()
+    {
+        return defaultNegativeForeground != null ? defaultNegativeForeground : negativeForeground;
+    }
+
+    public void setDefaultNegativeForeground(RGBA color)
+    {
+        this.defaultNegativeForeground = Colors.getColor(color.rgb);
+    }
+
     public void setNegativeForeground(RGBA color)
     {
         this.negativeForeground = Colors.getColor(color.rgb);
+        if (CUSTOM_SCHEME.equals(identifier))
+            this.downArrow = getOrCreateArrow(customDownArrows, negativeForeground, false);
     }
 
     public Image upArrow()
@@ -126,6 +181,84 @@ public final class ValueColorScheme
     public static List<ValueColorScheme> getAvailableSchemes()
     {
         return schemes;
+    }
+
+    public static ValueColorScheme getCustomScheme()
+    {
+        return customScheme;
+    }
+
+    public static void setCustomPositiveColor(String hex)
+    {
+        if (isValidHexColor(hex))
+        {
+            customScheme.hasCustomPositive = true;
+            customScheme.setPositiveForeground(ColorConversion.hex2RGBA(hex));
+        }
+        else
+        {
+            customScheme.hasCustomPositive = false;
+            if (customScheme.defaultPositiveForeground != null && !customScheme.defaultPositiveForeground.isDisposed())
+                customScheme.setPositiveForeground(customScheme.defaultPositiveForeground.getRGBA());
+        }
+    }
+
+    public static void setCustomNegativeColor(String hex)
+    {
+        if (isValidHexColor(hex))
+        {
+            customScheme.hasCustomNegative = true;
+            customScheme.setNegativeForeground(ColorConversion.hex2RGBA(hex));
+        }
+        else
+        {
+            customScheme.hasCustomNegative = false;
+            if (customScheme.defaultNegativeForeground != null && !customScheme.defaultNegativeForeground.isDisposed())
+                customScheme.setNegativeForeground(customScheme.defaultNegativeForeground.getRGBA());
+        }
+    }
+
+    private static boolean isValidHexColor(String hex)
+    {
+        return hex != null && hex.matches("#[0-9a-fA-F]{6}"); //$NON-NLS-1$
+    }
+
+    private Image getOrCreateArrow(Map<RGB, Image> cache, Color color, boolean up)
+    {
+        if (color == null || color.isDisposed())
+            return null;
+
+        var rgb = color.getRGB();
+        var cached = cache.get(rgb);
+        if (cached != null && !cached.isDisposed())
+            return cached;
+
+        var created = createArrowImage(color, up);
+        if (created != null)
+            cache.put(rgb, created);
+        return created;
+    }
+
+    public static Image createArrowImage(Color color, boolean up)
+    {
+        var display = Display.getCurrent() != null ? Display.getCurrent() : Display.getDefault();
+        if (display == null || color == null || color.isDisposed())
+            return null;
+
+        String hex = ColorConversion.toHex(color.getRGB());
+        String path = up ? "M12 3l12 18h-24z" : "M12 21l-12-18h24z"; //$NON-NLS-1$ //$NON-NLS-2$
+        String svg = String.format(
+                        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-6 -6 36 36\" width=\"16\" height=\"16\" fill=\"%s\"><path d=\"%s\"/></svg>", //$NON-NLS-1$
+                        hex, path);
+
+        try (var in = new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)))
+        {
+            return new Image(display, in);
+        }
+        catch (IOException e)
+        {
+            return null;
+        }
     }
 
     public static void initialize(String schemeId)
