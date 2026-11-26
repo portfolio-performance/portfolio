@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import org.eclipse.core.databinding.DataBindingContext;
@@ -126,10 +127,14 @@ public class CSVImportDefinitionPage extends AbstractWizardPage
 
     /**
      * The label of any selected configuration. It is used (a) as indicator that
-     * the number of columns should not be re-created and (b) as a proposal when
-     * saving the configuration.
+     * the number of columns should not be re-created, (b) as a proposal when
+     * saving the configuration, and (c) to remember the target account and
+     * portfolio per configuration.
      */
     private String currentConfigLabel;
+
+    private Consumer<String> configSavedListener = previousLabel -> {
+    };
 
     private CSVConfigManager configManager;
     private final boolean onlySecurityPrices;
@@ -168,6 +173,18 @@ public class CSVImportDefinitionPage extends AbstractWizardPage
     {
         currentConfigLabel = Objects.requireNonNull(config).getLabel();
         config.writeTo(importer);
+    }
+
+    /** null if the columns are mapped without a configuration */
+    public String getCurrentConfigLabel()
+    {
+        return currentConfigLabel;
+    }
+
+    /** receives the previous label, which is null without a configuration */
+    public void setConfigSavedListener(Consumer<String> configSavedListener)
+    {
+        this.configSavedListener = Objects.requireNonNull(configSavedListener);
     }
 
     @Override
@@ -463,7 +480,10 @@ public class CSVImportDefinitionPage extends AbstractWizardPage
         config.readFrom(importer);
 
         configManager.addUserSpecificConfiguration(config);
+
+        var previousLabel = currentConfigLabel;
         this.currentConfigLabel = config.getLabel();
+        configSavedListener.accept(previousLabel);
     }
 
     private void onConfigExport()

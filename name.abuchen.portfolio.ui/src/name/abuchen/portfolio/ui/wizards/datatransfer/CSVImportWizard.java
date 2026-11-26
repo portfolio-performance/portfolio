@@ -186,6 +186,9 @@ public class CSVImportWizard extends Wizard
             reviewPage.setAccount(account);
         if (portfolio != null)
             reviewPage.setPortfolio(portfolio);
+        // a CSV configuration usually belongs to one bank or broker
+        reviewPage.setTargetPreferenceQualifier(definitionPage::getCurrentConfigLabel);
+        definitionPage.setConfigSavedListener(reviewPage::keepTargetSelection);
         reviewPage.setDoExtractBeforeEveryPageDisplay(true);
         addPage(reviewPage);
 
