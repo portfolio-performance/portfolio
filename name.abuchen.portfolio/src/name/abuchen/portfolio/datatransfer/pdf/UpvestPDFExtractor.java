@@ -81,20 +81,32 @@ public class UpvestPDFExtractor extends AbstractPDFExtractor
                             t.setAmount(asAmount(v.get("amount")));
                         })
 
-                        // @formatter:off
-                        // Handelsdatum, Uhrzeit: 02.02.2026 15:05:46
-                        // @formatter:on
-                        .section("date", "time") //
-                        .match("^Handelsdatum, Uhrzeit: (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})\\s+(?<time>[\\d]{2}:[\\d]{2}:[\\d]{2}).*$") //
-                        .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time"))))
+                        .oneOf( //
+                                        // @formatter:off
+                                        // Handelsdatum, Uhrzeit: 02.02.2026 15:05:46
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("date", "time") //
+                                                        .match("^Handelsdatum, Uhrzeit: (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})\\s+(?<time>[\\d]{2}:[\\d]{2}:[\\d]{2}).*$") //
+                                                        .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time")))),
+                                        // @formatter:off
+                                        // Handelsdatum: 01.11.2026
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("date") //
+                                                        .match("^Handelsdatum: (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                                                        .assign((t, v) -> t.setDate(asDate(v.get("date")))))
 
                         // @formatter:off
                         // Abrechnungsnummer
                         // fTZdS kenyWfNqm hZmvir 47ca082b-7818-45d4-9dda-8cb2d1174086
+                        //
+                        // AqVLXBt uopvr Abrechnungsnummer
+                        // Xxxxx-Xxxx-Xxx. 17 73G92755-3uh1-47Y1-bBA8-912t9B0B0S8v
                         // @formatter:on
                         .section("note").optional() //
-                        .match("^Abrechnungsnummer.*$") //
-                        .match("^.*\\s+(?<note>[a-z0-9\\-]+)\\s*$") //
+                        .match("^.*Abrechnungsnummer.*$") //
+                        .match("^.*\\s+(?<note>[A-Za-z0-9]{8}(\\-[A-Za-z0-9]{4}){3}\\-[A-Za-z0-9]{12})\\s*$") //
                         .assign((t, v) -> t.setNote("Abr.-Nr.: " + trim(v.get("note"))))
 
                         .wrap(BuySellEntryItem::new);
