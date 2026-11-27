@@ -96,6 +96,12 @@ public final class DefaultLabels
         dashboard.getConfiguration().remove(KEY);
     }
 
+    public static void reset(WidgetDelegate<?> delegate)
+    {
+        markAsDefault(delegate.getWidget());
+        update(delegate);
+    }
+
     public static void update(WidgetDelegate<?> delegate)
     {
         update(delegate.getWidget(), typeLabel(delegate), delegate.getDefaultLabelSuffix());
