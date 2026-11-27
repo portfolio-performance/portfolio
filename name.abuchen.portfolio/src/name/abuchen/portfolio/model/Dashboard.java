@@ -19,7 +19,10 @@ public final class Dashboard
         /** collapsed state (true/false) of widgets */
         COLLAPSED,
         FLAG_COLORED_VALUE,
-        /** marks a label or dashboard name that follows the UI language */
+        /**
+         * marks a label or dashboard name that follows the UI language or was
+         * edited by the user
+         */
         DEFAULT_LABEL;
     }
 
