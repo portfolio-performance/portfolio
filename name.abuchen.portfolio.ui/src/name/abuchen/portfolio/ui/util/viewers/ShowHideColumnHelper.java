@@ -962,6 +962,11 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             int oldCount = policy.getColumnCount();
 
+            // without filler column, GTK stretched the last column and that
+            // width has been stored. Use the default width instead.
+            ColumnConfiguration.Item stretchedItem = FillerColumn.isRequired()
+                            && configuration.hasStretchedLastColumn() ? configuration.getLastItem() : null;
+
             configuration.getItems().forEach(item -> {
                 // index
                 Column col = id2column.get(item.getId());
@@ -978,7 +983,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                         return;
                 }
 
-                Item viewerColumn = policy.create(col, option, item.getSortDirection(), item.getWidth());
+                int width = item == stretchedItem ? col.getDefaultWidth() : item.getWidth();
+                Item viewerColumn = policy.create(col, option, item.getSortDirection(), width);
 
                 if (item.getLabel() != null)
                 {
