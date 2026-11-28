@@ -92,6 +92,9 @@ public class ExtractedEntry
     {
         this.status.clear();
         this.maxCode = Status.Code.OK;
+
+        // set by DetectDuplicatesAction, but the security may have changed
+        this.item.setInvestmentPlanItem(false);
     }
 
     public ExtractedEntry getSecurityDependency()
