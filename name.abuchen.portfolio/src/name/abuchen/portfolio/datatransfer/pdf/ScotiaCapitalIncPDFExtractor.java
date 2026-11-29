@@ -76,8 +76,9 @@ import name.abuchen.portfolio.money.Values;
  *
  *           Stock splits ("EXCHANGE", "STK SPLIT ON") are not supported.
  *
- *           If an activity continues on the next page, the security name is continued after the column
- *           header of the next page.
+ *           The security name consists of the activity line and up to three description lines.
+ *           If the description continues on the next page, the security name is continued with the line
+ *           after the column header of the next page.
  * @formatter:on
  */
 @SuppressWarnings("nls")
@@ -89,7 +90,8 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
      */
     private static final Pattern NO_NAME_CONTINUATION = Pattern.compile("^(" //
                     + "(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} .*" //
-                    + "|(STP|UNSOLICITED|CASH DIV|DIST|REINV(EST)?|FUNDS HELD|DIVIDEND|REC|BROKERAGE|Page|Closing|SWSTM|EXCHANGE RATE|WE ARE ACTING)\\b.*" //
+                    + "|(STP|UNSOLICITED|CASH DIV|DIST|REINV(EST)?|FUNDS HELD|DIVIDEND|REC|BROKERAGE|Page|Closing|SWSTM|EXCHANGE RATE|WE ARE ACTING|BOOK VALUE|STK SPLIT)\\b.*" //
+                    + "|U\\$ \\- C\\$" //
                     + ")$");
 
     /**
@@ -104,6 +106,8 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
     private static final Pattern PAGE_LINE = Pattern.compile("^Page [\\d]+ of [\\d]+$");
 
     private static final String EXCHANGE_RATE = "exchangeRate";
+    private static final String NAME2 = "name2";
+    private static final String NAME3 = "name3";
     private static final String NAME_AFTER_PAGE_BREAK = "nameAfterPageBreak";
     private static final String NORBERTS_GAMBIT = "norbertsGambit";
     private static final String NORBERTS_GAMBIT_TRADE = "trade";
@@ -156,7 +160,7 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         + "(BUY .* \\-[\\.,\\d]+" //
                         + "|SELL .* \\-[\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+)$", null));
         type.addBlock(tradeScanBlock);
-        tradeScanBlock.set(addNameAfterPageBreakSection(new Transaction<DocumentContext>()
+        tradeScanBlock.set(addNameContinuationSections(new Transaction<DocumentContext>()
 
                         .subject(type::getCurrentContext))
 
@@ -191,7 +195,7 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         var transferBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} TRANSFER .* (\\-)?[\\.,\\d]+$", //
                         "^U\\$ \\- C\\$$"));
         type.addBlock(transferBlock);
-        transferBlock.set(addNameAfterPageBreakSection(new Transaction<DocumentContext>()
+        transferBlock.set(addNameContinuationSections(new Transaction<DocumentContext>()
 
                         .subject(type::getCurrentContext))
 
@@ -220,7 +224,7 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         + "((BUY|PURCHASE) .* \\-[\\.,\\d]+" //
                         + "|SELL .* \\-[\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+)$", null));
         type.addBlock(buySellBlock);
-        buySellBlock.set(addNameAfterPageBreakSection(new Transaction<BuySellEntry>()
+        buySellBlock.set(addNameContinuationSections(new Transaction<BuySellEntry>()
 
                         .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY)))
 
@@ -352,7 +356,7 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         var dividendBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (?!(BUY|SELL|PURCHASE|REINVEST|CONVERT|DEPOSIT|RECEIVED|TRANSFER|EXCHANGE) ).* [\\.\\d]+ [\\.,\\d]+$", //
                         "^REC [\\d]{2}\\/[\\d]{2}\\/[\\d]{2} PAY [\\d]{2}\\/[\\d]{2}\\/[\\d]{2}$"));
         type.addBlock(dividendBlock);
-        dividendBlock.set(addNameAfterPageBreakSection(new Transaction<AccountTransaction>()
+        dividendBlock.set(addNameContinuationSections(new Transaction<AccountTransaction>()
 
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS)))
 
@@ -478,7 +482,7 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         var splitBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} EXCHANGE .* [\\.,\\d]+$", //
                         "^STK SPLIT ON [\\.,\\d]+ SHS$"));
         type.addBlock(splitBlock);
-        splitBlock.set(addNameAfterPageBreakSection(new Transaction<PortfolioTransaction>()
+        splitBlock.set(addNameContinuationSections(new Transaction<PortfolioTransaction>()
 
                         .subject(() -> new PortfolioTransaction(PortfolioTransaction.Type.DELIVERY_INBOUND)))
 
@@ -598,13 +602,35 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
     }
 
     /**
+     * The security name can be continued in up to three lines after the
+     * activity line. The first one is read by each transaction itself, the
+     * second and third one are kept in the transaction context.
+     * <p/>
      * If an activity continues on the next page, the line after the activity
      * is the page footer. The continuation of the security name then follows
      * the column header of the next page.
      */
-    private static <T> Transaction<T> addNameAfterPageBreakSection(Transaction<T> transaction)
+    private static <T> Transaction<T> addNameContinuationSections(Transaction<T> transaction)
     {
         return transaction
+
+                        // @formatter:off
+                        // Jul. 13 BUY KINIKSA PHARMACEUTICALS 16 63.4059 -1,024.48
+                        // INTERNATIONAL PLC CLASS A
+                        // ORDINARY SHARES
+                        // @formatter:on
+                        .section("name2").optional() //
+                        .match(ACTIVITY_LINE.pattern()) //
+                        .match("^.*$") //
+                        .match("^(?<name2>.*)$") //
+                        .assign((t, v) -> v.getTransactionContext().putString(NAME2, v.get("name2")))
+
+                        .section("name3").optional() //
+                        .match(ACTIVITY_LINE.pattern()) //
+                        .match("^.*$") //
+                        .match("^.*$") //
+                        .match("^(?<name3>.*)$") //
+                        .assign((t, v) -> v.getTransactionContext().putString(NAME3, v.get("name3")))
 
                         // @formatter:off
                         // Date Activity Description Quantity Price Credit/Debit(-)
@@ -691,19 +717,36 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
 
     private String buildName(ParsedData v)
     {
-        var name = trim(v.get("name"));
-        var name1 = trim(v.get("name1"));
+        var context = v.getTransactionContext();
+        var name = new StringBuilder(trim(v.get("name")));
 
-        if (PAGE_LINE.matcher(name1).matches())
+        var continuation = new ArrayList<String>();
+        continuation.add(v.get("name1"));
+        continuation.add(context.getString(NAME2));
+        continuation.add(context.getString(NAME3));
+
+        for (var line : continuation)
         {
-            var nameAfterPageBreak = v.getTransactionContext().getString(NAME_AFTER_PAGE_BREAK);
-            name1 = nameAfterPageBreak != null ? trim(nameAfterPageBreak) : "";
+            var text = line != null ? trim(line) : "";
+
+            // The name continues after the column header of the next page
+            if (PAGE_LINE.matcher(text).matches())
+            {
+                var nameAfterPageBreak = context.getString(NAME_AFTER_PAGE_BREAK);
+                text = nameAfterPageBreak != null ? trim(nameAfterPageBreak) : "";
+
+                if (!text.isEmpty() && !NO_NAME_CONTINUATION.matcher(text).matches())
+                    name.append(" ").append(text);
+                break;
+            }
+
+            if (text.isEmpty() || NO_NAME_CONTINUATION.matcher(text).matches())
+                break;
+
+            name.append(" ").append(text);
         }
 
-        if (name1.isEmpty() || NO_NAME_CONTINUATION.matcher(name1).matches())
-            return name;
-
-        return name + " " + name1;
+        return name.toString();
     }
 
     private LocalDateTime buildDate(Map<String, String> v)

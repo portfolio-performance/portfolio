@@ -210,7 +210,7 @@ public class ScotiaCapitalIncPDFExtractorTest
 
         assertThat(results, hasItem(security( //
                         hasIsin(null), hasWkn(null), hasTicker(null), //
-                        hasName("CROWDSTRIKE HLDGS INC CDR CIBC CDN DEPOSITARY RCPTS"), //
+                        hasName("CROWDSTRIKE HLDGS INC CDR CIBC CDN DEPOSITARY RCPTS (CAD HEDGED) REG S"), //
                         hasCurrencyCode("CAD"))));
 
         assertThat(results, hasItem(security( //
@@ -357,7 +357,7 @@ public class ScotiaCapitalIncPDFExtractorTest
 
         assertThat(results, hasItem(security( //
                         hasIsin(null), hasWkn(null), hasTicker(null), //
-                        hasName("KINIKSA PHARMACEUTICALS INTERNATIONAL PLC CLASS A"), //
+                        hasName("KINIKSA PHARMACEUTICALS INTERNATIONAL PLC CLASS A ORDINARY SHARES"), //
                         hasCurrencyCode("USD"))));
 
         assertThat(results, hasItem(security( //
