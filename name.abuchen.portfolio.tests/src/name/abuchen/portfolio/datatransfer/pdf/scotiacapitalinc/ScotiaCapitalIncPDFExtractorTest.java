@@ -11,6 +11,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasGrossValu
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasIsin;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasName;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasNote;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasSecurity;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasShares;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasSource;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTaxes;
@@ -18,6 +19,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTicker;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasWkn;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.removal;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.sale;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransactions;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransfers;
@@ -170,5 +172,137 @@ public class ScotiaCapitalIncPDFExtractorTest
 
         assertThat(results, hasItem(deposit(hasDate("2019-03-15"), hasAmount("USD", 10000.00), //
                         hasSource("AccountStatement01.txt"), hasNote("conf#34Q7K | C$ - U$ @ 1.3505"))));
+    }
+
+    @Test
+    public void testAccountStatement02()
+    {
+        var extractor = new ScotiaCapitalIncPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement02.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(8L));
+        assertThat(countBuySell(results), is(3L));
+        assertThat(countAccountTransactions(results), is(8L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(19));
+        new AssertImportActions().check(results, "CAD");
+
+        // check securities
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("AMENTUM HOLDINGS INC COMMON STOCK"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("TRADE DESK INC (THE) CLASS A COMMON STOCK"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("CROWDSTRIKE HLDGS INC CDR CIBC CDN DEPOSITARY RCPTS"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("BMO EQUAL WEIGHT BANKS INDX ETF CAD UNITS"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("BMO COVERED CALL US BKS ETF CAD UNITS"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("DOLLARAMA INC"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("APPLE INC"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("MASTERCARD CDR CAD HEDGED CIBC DEPOSITARY RECEIPTS REG S"), //
+                        hasCurrencyCode("CAD"))));
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-08-05"), hasExDate(null), hasShares(40.00), //
+                        hasSource("AccountStatement02.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 5.92), hasGrossValue("CAD", 5.92), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00), //
+                        hasSecurity(hasName("BMO EQUAL WEIGHT BANKS INDX ETF CAD UNITS")))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-08-05"), hasExDate(null), hasShares(40.00), //
+                        hasSource("AccountStatement02.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 6.40), hasGrossValue("CAD", 6.40), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00), //
+                        hasSecurity(hasName("BMO COVERED CALL US BKS ETF CAD UNITS")))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-08-07"), hasExDate(null), hasShares(5.00), //
+                        hasSource("AccountStatement02.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 0.60), hasGrossValue("CAD", 0.60), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-08-13"), hasExDate(null), hasShares(5.00), //
+                        hasSource("AccountStatement02.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 1.59), hasGrossValue("CAD", 1.87), //
+                        hasTaxes("CAD", 0.28), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-08-14"), hasExDate(null), hasShares(25.00), //
+                        hasSource("AccountStatement02.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 1.10), hasGrossValue("CAD", 1.29), //
+                        hasTaxes("CAD", 0.19), hasFees("CAD", 0.00))));
+
+        // check buy sell transaction (exchange rate 1.4075 and 1.3675)
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-08-19"), hasShares(18.00), //
+                        hasSource("AccountStatement02.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 536.69), hasGrossValue("CAD", 522.63), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 14.06))));
+
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-08-19"), hasShares(30.00), //
+                        hasSource("AccountStatement02.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 536.47), hasGrossValue("CAD", 550.15), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 13.68))));
+
+        // check buy sell transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-08-28"), hasShares(4.00), //
+                        hasSource("AccountStatement02.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 265.65), hasGrossValue("CAD", 275.64), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 9.99))));
+
+        // check deposits (RESP contributions and grant)
+        assertThat(results, hasItem(deposit(hasDate("2026-08-04"), hasAmount("CAD", 50.00), //
+                        hasSource("AccountStatement02.txt"), hasNote("RESP CONTRIBUTION"))));
+
+        assertThat(results, hasItem(deposit(hasDate("2026-08-14"), hasAmount("CAD", 50.00), //
+                        hasSource("AccountStatement02.txt"), hasNote("RESP CONTRIBUTION"))));
+
+        assertThat(results, hasItem(deposit(hasDate("2026-08-31"), hasAmount("CAD", 20.00), //
+                        hasSource("AccountStatement02.txt"), hasNote("GRANT RECEIVED FOR YEAR:2026"))));
     }
 }

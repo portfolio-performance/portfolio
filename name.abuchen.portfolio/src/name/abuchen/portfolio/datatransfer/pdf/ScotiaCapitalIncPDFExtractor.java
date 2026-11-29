@@ -1,11 +1,13 @@
 package name.abuchen.portfolio.datatransfer.pdf;
 
 import static name.abuchen.portfolio.datatransfer.ExtractorUtils.checkAndSetFee;
+import static name.abuchen.portfolio.datatransfer.ExtractorUtils.checkAndSetTax;
 import static name.abuchen.portfolio.util.TextUtil.trim;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -13,6 +15,9 @@ import java.util.regex.Pattern;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.LineSpan;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.ParsedData;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.SplittingStrategy;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
@@ -34,7 +39,9 @@ import name.abuchen.portfolio.money.Values;
  *           supported by the date formatter.
  *
  *           The statement does not show the commission of a trade. It is calculated as the difference
- *           between the debit amount and quantity times price.
+ *           between the amount and quantity times price. If the security is traded in a foreign currency,
+ *           the statement shows the exchange rate of the trade ("EXCHANGE RATE 1.40750000") and the price
+ *           is converted with it. The security is created in the currency of the account section.
  *
  *           Dividend reinvestments (DRIP) are shown as dividend, two internal "REINVEST" bookings
  *           (funds held and released) which cancel each other out, and a "PURCHASE" of the new shares.
@@ -42,6 +49,13 @@ import name.abuchen.portfolio.money.Values;
  *
  *           Currency conversions ("CONVERT") are imported as removal in the source currency
  *           and as deposit in the target currency.
+ *
+ *           The credit of a dividend is the net amount. The withholding tax ("NON-RES TAX WITHHELD")
+ *           is shown after the dividend and is not booked separately in the cash balance.
+ *
+ *           Each activity ends before the next activity line or the closing cash balance.
+ *
+ *           RESP contributions ("DEPOSIT") and grants ("RECEIVED AS OF") are imported as deposits.
  * @formatter:on
  */
 @SuppressWarnings("nls")
@@ -53,8 +67,19 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
      */
     private static final Pattern NO_NAME_CONTINUATION = Pattern.compile("^(" //
                     + "(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} .*" //
-                    + "|(STP|UNSOLICITED|CASH DIV|DIST|REINV(EST)?|FUNDS HELD|DIVIDEND|REC|BROKERAGE|Page|Closing|SWSTM)\\b.*" //
+                    + "|(STP|UNSOLICITED|CASH DIV|DIST|REINV(EST)?|FUNDS HELD|DIVIDEND|REC|BROKERAGE|Page|Closing|SWSTM|EXCHANGE RATE|WE ARE ACTING)\\b.*" //
                     + ")$");
+
+    /**
+     * Every activity starts with the date. The last activity is followed by
+     * the closing cash balance. The month is matched by name, because the
+     * page footer ("Page 7 of 10") has the same structure.
+     */
+    private static final Pattern ACTIVITY_LINE = Pattern
+                    .compile("^(## )?(Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)\\.? [\\d]{1,2} .*$");
+    private static final Pattern CLOSING_LINE = Pattern.compile("^Closing Cash Balance .*$");
+
+    private static final String EXCHANGE_RATE = "exchangeRate";
 
     public ScotiaCapitalIncPDFExtractor(Client client)
     {
@@ -95,12 +120,22 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         // @formatter:off
         // Mar. 14 BUY TWILIO INC 31 123.2999 -3,832.29
         // Mar. 20 PURCHASE CHORUS AVIATION INC 2 -13.90
+        // Aug. 19 SELL TRADE DESK INC (THE) -30 13.4100 536.47
         // @formatter:on
-        var buyBlock = new Block("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (BUY|PURCHASE) .* \\-[\\.,\\d]+$");
-        type.addBlock(buyBlock);
-        buyBlock.set(new Transaction<BuySellEntry>()
+        var buySellBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} " //
+                        + "((BUY|PURCHASE) .* \\-[\\.,\\d]+" //
+                        + "|SELL .* \\-[\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+)$", null));
+        type.addBlock(buySellBlock);
+        buySellBlock.set(new Transaction<BuySellEntry>()
 
                         .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY))
+
+                        // @formatter:off
+                        // EXCHANGE RATE 1.40750000
+                        // @formatter:on
+                        .section("exchangeRate").optional() //
+                        .match("^EXCHANGE RATE (?<exchangeRate>[\\.,\\d]+)$") //
+                        .assign((t, v) -> v.getTransactionContext().putString(EXCHANGE_RATE, v.get("exchangeRate")))
 
                         .oneOf( //
                                         // @formatter:off
@@ -126,14 +161,41 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
 
-                                                            // The commission is not shown in the statement
-                                                            var grossValue = asBigDecimal(v.get("price")) //
-                                                                            .multiply(asBigDecimal(v.get("shares"))) //
-                                                                            .setScale(2, RoundingMode.HALF_UP) //
-                                                                            .multiply(BigDecimal.valueOf(Values.Amount.factor())) //
-                                                                            .longValue();
-
+                                                            var grossValue = calculateGrossValue(v);
                                                             var fee = Money.of(v.get("currency"), t.getPortfolioTransaction().getAmount() - grossValue);
+                                                            if (fee.isPositive())
+                                                                checkAndSetFee(fee, t, type.getCurrentContext());
+                                                        }),
+                                        // @formatter:off
+                                        // Aug. 19 SELL TRADE DESK INC (THE) -30 13.4100 536.47
+                                        // CLASS A COMMON STOCK
+                                        // WE ARE ACTING AS PRINCIPAL
+                                        // STP PET
+                                        // EXCHANGE RATE 1.36750000
+                                        //
+                                        // Aug. 28 SELL CROWDSTRIKE HLDGS INC CDR -4 68.9100 265.65
+                                        // CIBC CDN DEPOSITARY RCPTS
+                                        // (CAD HEDGED) REG S
+                                        // STP PET
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("month", "day", "name", "name1", "shares", "price", "amount") //
+                                                        .documentRange("currency", "year") //
+                                                        .match("^(## )?(?<month>[A-Z][a-z]{2,3})\\.? (?<day>[\\d]{1,2}) SELL (?<name>.*) \\-(?<shares>[\\.,\\d]+) (?<price>[\\.,\\d]+) (?<amount>[\\.,\\d]+)$") //
+                                                        .match("^(## )?(?<name1>.*)$") //
+                                                        .assign((t, v) -> {
+                                                            t.setType(PortfolioTransaction.Type.SELL);
+
+                                                            v.put("name", buildName(v));
+
+                                                            t.setDate(buildDate(v));
+                                                            t.setSecurity(getOrCreateSecurity(v));
+                                                            t.setShares(asShares(v.get("shares")));
+                                                            t.setCurrencyCode(v.get("currency"));
+                                                            t.setAmount(asAmount(v.get("amount")));
+
+                                                            var grossValue = calculateGrossValue(v);
+                                                            var fee = Money.of(v.get("currency"), grossValue - t.getPortfolioTransaction().getAmount());
                                                             if (fee.isPositive())
                                                                 checkAndSetFee(fee, t, type.getCurrentContext());
                                                         }),
@@ -168,8 +230,8 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         // Mar. 14 RICHARDS PACKAGING INCOME 0.1100 16.50
         // Mar. 18 DIVIDEND CHORUS AVIATION INC 0.0400 15.20
         // @formatter:on
-        var dividendBlock = new Block("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (?!(BUY|SELL|PURCHASE|REINVEST|CONVERT) ).* [\\.\\d]+ [\\.,\\d]+$", //
-                        "^REC [\\d]{2}\\/[\\d]{2}\\/[\\d]{2} PAY [\\d]{2}\\/[\\d]{2}\\/[\\d]{2}$");
+        var dividendBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (?!(BUY|SELL|PURCHASE|REINVEST|CONVERT|DEPOSIT|RECEIVED) ).* [\\.\\d]+ [\\.,\\d]+$", //
+                        "^REC [\\d]{2}\\/[\\d]{2}\\/[\\d]{2} PAY [\\d]{2}\\/[\\d]{2}\\/[\\d]{2}$"));
         type.addBlock(dividendBlock);
         dividendBlock.set(new Transaction<AccountTransaction>()
 
@@ -202,6 +264,49 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         .section("shares") //
                         .match("^(DIST|CASH DIV) ON (?<shares>[\\.,\\d]+) SHS$") //
                         .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
+
+                        // @formatter:off
+                        // NON-RES TAX WITHHELD
+                        // Amount Withheld -.28
+                        // @formatter:on
+                        .section("withHoldingTax").optional() //
+                        .documentRange("currency") //
+                        .match("^NON\\-RES TAX WITHHELD$") //
+                        .match("^Amount Withheld \\-(?<withHoldingTax>[\\.,\\d]+)$") //
+                        .assign((t, v) -> {
+                            // The credit of the dividend is already the net amount
+                            var tax = Money.of(v.get("currency"), asAmount(v.get("withHoldingTax")));
+                            checkAndSetTax(tax, t, type.getCurrentContext());
+                        })
+
+                        .wrap(TransactionItem::new));
+
+        // @formatter:off
+        // Aug. 04 DEPOSIT BENE: 01 yjcz, AxOagM 50.00
+        // Aug. 31 RECEIVED AS OF 08/31/2026 BENE: 01 20.00
+        // @formatter:on
+        var depositBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (DEPOSIT|RECEIVED AS OF) .* [\\.,\\d]+$", null));
+        type.addBlock(depositBlock);
+        depositBlock.set(new Transaction<AccountTransaction>()
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
+
+                        .section("month", "day", "amount") //
+                        .documentRange("currency", "year") //
+                        .match("^(## )?(?<month>[A-Z][a-z]{2,3})\\.? (?<day>[\\d]{1,2}) (DEPOSIT|RECEIVED AS OF) .* (?<amount>[\\.,\\d]+)$") //
+                        .assign((t, v) -> {
+                            t.setDateTime(buildDate(v));
+                            t.setCurrencyCode(v.get("currency"));
+                            t.setAmount(asAmount(v.get("amount")));
+                        })
+
+                        // @formatter:off
+                        // RESP CONTRIBUTION
+                        // GRANT RECEIVED FOR YEAR:2026
+                        // @formatter:on
+                        .section("note").optional() //
+                        .match("^(?<note>(RESP CONTRIBUTION|GRANT RECEIVED FOR YEAR:[\\d]{4}))$") //
+                        .assign((t, v) -> t.setNote(trim(v.get("note"))))
 
                         .wrap(TransactionItem::new));
 
@@ -238,6 +343,63 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> t.setNote(trim(v.get("note1")) + " | " + trim(v.get("note2"))))
 
                         .wrap(TransactionItem::new));
+    }
+
+    /**
+     * Splits the statement into activities. An activity starts with a line
+     * matching the given pattern and ends before the next activity line or
+     * the closing cash balance. If a pattern for a required line is given,
+     * activities without such a line are ignored.
+     */
+    private static SplittingStrategy activityBlocks(String startsWith, String requiredLine)
+    {
+        var startPattern = Pattern.compile(startsWith);
+        var requiredPattern = requiredLine != null ? Pattern.compile(requiredLine) : null;
+
+        return lines -> {
+            var spans = new ArrayList<LineSpan>();
+
+            for (var ii = 0; ii < lines.length; ii++)
+            {
+                if (!startPattern.matcher(lines[ii]).matches())
+                    continue;
+
+                var endLine = ii;
+                var hasRequiredLine = requiredPattern == null;
+
+                while (endLine + 1 < lines.length && !ACTIVITY_LINE.matcher(lines[endLine + 1]).matches()
+                                && !CLOSING_LINE.matcher(lines[endLine + 1]).matches())
+                {
+                    endLine++;
+
+                    if (!hasRequiredLine && requiredPattern.matcher(lines[endLine]).matches())
+                        hasRequiredLine = true;
+                }
+
+                if (hasRequiredLine)
+                    spans.add(new LineSpan(ii, endLine));
+            }
+
+            return spans;
+        };
+    }
+
+    /**
+     * The commission is not shown in the statement. The gross value is
+     * quantity times price, converted with the exchange rate of the trade if
+     * the security is traded in a foreign currency.
+     */
+    private long calculateGrossValue(ParsedData v)
+    {
+        var grossValue = asBigDecimal(v.get("price")).multiply(asBigDecimal(v.get("shares")));
+
+        var exchangeRate = v.getTransactionContext().getString(EXCHANGE_RATE);
+        if (exchangeRate != null)
+            grossValue = grossValue.multiply(asExchangeRate(exchangeRate));
+
+        return grossValue.setScale(2, RoundingMode.HALF_UP) //
+                        .multiply(BigDecimal.valueOf(Values.Amount.factor())) //
+                        .longValue();
     }
 
     private String buildName(Map<String, String> v)
