@@ -2,6 +2,7 @@ package name.abuchen.portfolio.datatransfer.pdf.scotiacapitalinc;
 
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.deposit;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.dividend;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.fee;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
@@ -17,10 +18,12 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasSource;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTaxes;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTicker;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasWkn;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.inboundDelivery;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.removal;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.sale;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.withFailureMessage;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransactions;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransfers;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countBuySell;
@@ -37,6 +40,7 @@ import java.util.List;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
 import name.abuchen.portfolio.datatransfer.pdf.PDFInputFile;
 import name.abuchen.portfolio.datatransfer.pdf.ScotiaCapitalIncPDFExtractor;
@@ -304,5 +308,254 @@ public class ScotiaCapitalIncPDFExtractorTest
 
         assertThat(results, hasItem(deposit(hasDate("2026-08-31"), hasAmount("CAD", 20.00), //
                         hasSource("AccountStatement02.txt"), hasNote("GRANT RECEIVED FOR YEAR:2026"))));
+    }
+
+    @Test
+    public void testAccountStatement03()
+    {
+        var extractor = new ScotiaCapitalIncPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement03.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(14L));
+        assertThat(countBuySell(results), is(9L));
+        assertThat(countAccountTransactions(results), is(17L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(1L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(40));
+        new AssertImportActions().check(results, "CAD", "USD");
+
+        // check securities
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("NATIONAL BANK OF CANADA"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("SHOPIFY INC CL A"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("RICHARDS GROUP INC COM"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("ALPHABET INC CLASS A COMMON STOCK"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("CELESTICA INC COM"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("KINIKSA PHARMACEUTICALS INTERNATIONAL PLC CLASS A"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("MODERNA INC COMMON STOCK"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("SYMBOTIC INC CLASS A COMMON STOCK"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("NVIDIA CORP"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("BWX TECHNOLOGIES INC COM"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("INVESCO QQQ TR UNIT SER 1"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("NINTENDO CO LTD-ADR NEW"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("EMCOR GROUP INC"), //
+                        hasCurrencyCode("USD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("CROWDSTRIKE HOLDINGS INC CLASS A COMMON STOCK"), //
+                        hasCurrencyCode("USD"))));
+
+        // check buy sell transaction (CAD)
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-07-08"), hasShares(42.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 9472.35), hasGrossValue("CAD", 9482.34), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 9.99))));
+
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-07-08"), hasShares(20.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 3480.81), hasGrossValue("CAD", 3490.80), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 9.99))));
+
+        // check buy sell transaction (USD)
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-07-13"), hasShares(10.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 3555.20), hasGrossValue("USD", 3565.27), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 10.07))));
+
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-07-13"), hasShares(10.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 3558.98), hasGrossValue("USD", 3569.05), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 10.07))));
+
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-07-13"), hasShares(16.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 1024.48), hasGrossValue("USD", 1014.49), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 9.99))));
+
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-07-13"), hasShares(66.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 4536.27), hasGrossValue("USD", 4526.28), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 9.99))));
+
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-07-13"), hasShares(23.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 1013.48), hasGrossValue("USD", 1003.49), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 9.99))));
+
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-07-28"), hasShares(26.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 5101.11), hasGrossValue("USD", 5111.21), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 10.10))));
+
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-07-29"), hasShares(15.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 2553.09), hasGrossValue("USD", 2543.10), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 9.99))));
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-07-14"), hasExDate(null), hasShares(154.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 16.94), hasGrossValue("CAD", 16.94), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-07-10"), hasExDate(null), hasShares(16.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 13.02), hasGrossValue("USD", 13.02), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 0.00))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-07-20"), hasExDate(null), hasShares(175.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 29.92), hasGrossValue("USD", 35.33), //
+                        hasTaxes("USD", 5.41), hasFees("USD", 0.00))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-07-31"), hasExDate(null), hasShares(15.00), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote(null), //
+                        hasAmount("USD", 6.00), hasGrossValue("USD", 6.00), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 0.00))));
+
+        // check Norbert's gambit (removal USD / deposit CAD)
+        assertThat(results, hasItem(removal(hasDate("2026-07-08"), hasAmount("USD", 5504.39), //
+                        hasSource("AccountStatement03.txt"), hasNote("Norbert's gambit: GLOBAL X US DLR CURRENCY ETF UNIT CL A"))));
+
+        assertThat(results, hasItem(deposit(hasDate("2026-07-08"), hasAmount("CAD", 7785.53), //
+                        hasSource("AccountStatement03.txt"), hasNote("Norbert's gambit: GLOBAL X US DLR CURRENCY ETF UNIT CL A"))));
+
+        assertThat(results, hasItem(removal(hasDate("2026-07-29"), hasAmount("USD", 4057.99), //
+                        hasSource("AccountStatement03.txt"), hasNote("Norbert's gambit: GLOBAL X US DLR CURRENCY ETF UNIT CL A"))));
+
+        assertThat(results, hasItem(deposit(hasDate("2026-07-29"), hasAmount("CAD", 5694.01), //
+                        hasSource("AccountStatement03.txt"), hasNote("Norbert's gambit: GLOBAL X US DLR CURRENCY ETF UNIT CL A"))));
+
+        // check withdrawals with fees and withheld tax
+        assertThat(results, hasItem(removal(hasDate("2026-07-09"), hasAmount("CAD", 14520.45), //
+                        hasSource("AccountStatement03.txt"), hasNote("conf#30933370 | WITHDRAWAL"))));
+
+        assertThat(results, hasItem(fee( //
+                        hasDate("2026-07-09"), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote("conf#30933370 | FEE CHARGE"), //
+                        hasAmount("CAD", 50.00), hasGrossValue("CAD", 50.00), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(fee( //
+                        hasDate("2026-07-09"), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote("conf#30933370 | HST# R104752415"), //
+                        hasAmount("CAD", 6.50), hasGrossValue("CAD", 6.50), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(removal(hasDate("2026-07-09"), hasAmount("CAD", 6223.05), //
+                        hasSource("AccountStatement03.txt"), hasNote("conf#30933370 | FEDERAL TAX"))));
+
+        assertThat(results, hasItem(removal(hasDate("2026-07-30"), hasAmount("CAD", 3950.45), //
+                        hasSource("AccountStatement03.txt"), hasNote("conf#83689984 | WITHDRAWAL"))));
+
+        assertThat(results, hasItem(fee( //
+                        hasDate("2026-07-30"), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote("conf#83689984 | FEE CHARGE"), //
+                        hasAmount("CAD", 50.00), hasGrossValue("CAD", 50.00), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(fee( //
+                        hasDate("2026-07-30"), //
+                        hasSource("AccountStatement03.txt"), //
+                        hasNote("conf#83689984 | HST# R104752415"), //
+                        hasAmount("CAD", 6.50), hasGrossValue("CAD", 6.50), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(removal(hasDate("2026-07-30"), hasAmount("CAD", 1693.05), //
+                        hasSource("AccountStatement03.txt"), hasNote("conf#83689984 | FEDERAL TAX"))));
+
+        // check failure message (stock split)
+        assertThat(results, hasItem(withFailureMessage( //
+                        Messages.MsgErrorTransactionSplitUnsupported, //
+                        inboundDelivery( //
+                                        hasDate("2026-07-03"), hasShares(30.00), //
+                                        hasSource("AccountStatement03.txt"), //
+                                        hasNote(null), //
+                                        hasAmount("USD", 0.00), hasGrossValue("USD", 0.00), //
+                                        hasTaxes("USD", 0.00), hasFees("USD", 0.00)))));
     }
 }
