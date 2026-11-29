@@ -12,6 +12,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import name.abuchen.portfolio.Messages;
+import name.abuchen.portfolio.datatransfer.DocumentContext;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
@@ -56,6 +58,26 @@ import name.abuchen.portfolio.money.Values;
  *           Each activity ends before the next activity line or the closing cash balance.
  *
  *           RESP contributions ("DEPOSIT") and grants ("RECEIVED AS OF") are imported as deposits.
+ *
+ *           Withdrawals from a registered account ("WITHDRAW") are imported as removal. The fee ("FEE")
+ *           and the sales tax on the fee ("HST") are imported as fees. The tax withheld on the withdrawal
+ *           ("TAX", "FEDERAL TAX") is income tax on the withdrawal and not a tax on the investment,
+ *           therefore it is imported as removal as well.
+ *
+ *           Norbert's gambit: US dollars are converted by buying an interlisted ETF (e.g. Global X US
+ *           Dollar Currency ETF) in the USD section, journaling the shares to the CAD section ("TRANSFER",
+ *           "U$ - C$") and selling them there. The purchase and the sale of such a journaled ETF are imported
+ *           as removal in USD and deposit in CAD, like a currency conversion. The transfers are not imported.
+ *           Both sides must be in the same statement: the purchase and the transfer out of one currency section
+ *           ("-544"), and the transfer into and the sale in the other currency section ("544"), with the same
+ *           security name and quantity, regardless of the date. Otherwise, for example if the sale is only in
+ *           the next monthly statement, the purchase and the sale are imported as regular trades. The sale of
+ *           the USD security in the CAD section is then flagged by the currency check of the import.
+ *
+ *           Stock splits ("EXCHANGE", "STK SPLIT ON") are not supported.
+ *
+ *           If an activity continues on the next page, the security name is continued after the column
+ *           header of the next page.
  * @formatter:on
  */
 @SuppressWarnings("nls")
@@ -79,7 +101,16 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                     .compile("^(## )?(Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)\\.? [\\d]{1,2} .*$");
     private static final Pattern CLOSING_LINE = Pattern.compile("^Closing Cash Balance .*$");
 
+    private static final Pattern PAGE_LINE = Pattern.compile("^Page [\\d]+ of [\\d]+$");
+
     private static final String EXCHANGE_RATE = "exchangeRate";
+    private static final String NAME_AFTER_PAGE_BREAK = "nameAfterPageBreak";
+    private static final String NORBERTS_GAMBIT = "norbertsGambit";
+    private static final String NORBERTS_GAMBIT_TRADE = "trade";
+    private static final String NORBERTS_GAMBIT_TRANSFER = "transfer";
+    private static final String NORBERTS_GAMBIT_USED = "used";
+    private static final String SIDE_BUY = "BUY";
+    private static final String SIDE_SELL = "SELL";
 
     public ScotiaCapitalIncPDFExtractor(Client client)
     {
@@ -118,6 +149,69 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         this.addDocumentTyp(type);
 
         // @formatter:off
+        // Jul. 08 BUY GLOBAL X US DLR CURRENCY 544 10.1000 -5,504.39
+        // Jul. 08 SELL GLOBAL X US DLR CURRENCY -544 14.3300 7,785.53
+        // @formatter:on
+        var tradeScanBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} " //
+                        + "(BUY .* \\-[\\.,\\d]+" //
+                        + "|SELL .* \\-[\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+)$", null));
+        type.addBlock(tradeScanBlock);
+        tradeScanBlock.set(addNameAfterPageBreakSection(new Transaction<DocumentContext>()
+
+                        .subject(type::getCurrentContext))
+
+                        // The purchases and sales are counted before they are
+                        // imported, so that Norbert's gambit is only recognized
+                        // if both sides are in the statement
+                        .oneOf( //
+                                        section -> section //
+                                                        .attributes("name", "name1", "shares") //
+                                                        .documentRange("currency") //
+                                                        .match("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} BUY (?<name>.*) (?<shares>[\\.,\\d]+) [\\.,\\d]+ \\-[\\.,\\d]+$") //
+                                                        .match("^(## )?(?<name1>.*)$") //
+                                                        .assign((t, v) -> countNorbertsGambit(t, NORBERTS_GAMBIT_TRADE, SIDE_BUY, v)),
+                                        section -> section //
+                                                        .attributes("name", "name1", "shares") //
+                                                        .documentRange("currency") //
+                                                        .match("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} SELL (?<name>.*) \\-(?<shares>[\\.,\\d]+) [\\.,\\d]+ [\\.,\\d]+$") //
+                                                        .match("^(## )?(?<name1>.*)$") //
+                                                        .assign((t, v) -> countNorbertsGambit(t, NORBERTS_GAMBIT_TRADE, SIDE_SELL, v)))
+
+                        .wrap(t -> null));
+
+        // @formatter:off
+        // Jul. 08 TRANSFER GLOBAL X US DLR CURRENCY 544
+        // ETF UNIT CL A
+        // U$ - C$
+        //
+        // Jul. 08 TRANSFER GLOBAL X US DLR CURRENCY -544
+        // ETF UNIT CL A
+        // U$ - C$
+        // @formatter:on
+        var transferBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} TRANSFER .* (\\-)?[\\.,\\d]+$", //
+                        "^U\\$ \\- C\\$$"));
+        type.addBlock(transferBlock);
+        transferBlock.set(addNameAfterPageBreakSection(new Transaction<DocumentContext>()
+
+                        .subject(type::getCurrentContext))
+
+                        // The transfer is not imported. It marks the purchase
+                        // and the sale of the ETF as Norbert's gambit.
+                        .section("name", "name1", "sign", "shares") //
+                        .documentRange("currency") //
+                        .match("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} TRANSFER (?<name>.*) (?<sign>(\\-)?)(?<shares>[\\.,\\d]+)$") //
+                        .match("^(## )?(?<name1>.*)$") //
+                        .assign((t, v) -> {
+                            // The shares are transferred out of the section in
+                            // which they were bought (-544) and into the section
+                            // in which they are sold (544)
+                            var side = "-".equals(v.get("sign")) ? SIDE_BUY : SIDE_SELL;
+                            countNorbertsGambit(t, NORBERTS_GAMBIT_TRANSFER, side, v);
+                        })
+
+                        .wrap(t -> null));
+
+        // @formatter:off
         // Mar. 14 BUY TWILIO INC 31 123.2999 -3,832.29
         // Mar. 20 PURCHASE CHORUS AVIATION INC 2 -13.90
         // Aug. 19 SELL TRADE DESK INC (THE) -30 13.4100 536.47
@@ -126,9 +220,9 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         + "((BUY|PURCHASE) .* \\-[\\.,\\d]+" //
                         + "|SELL .* \\-[\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+)$", null));
         type.addBlock(buySellBlock);
-        buySellBlock.set(new Transaction<BuySellEntry>()
+        buySellBlock.set(addNameAfterPageBreakSection(new Transaction<BuySellEntry>()
 
-                        .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY))
+                        .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY)))
 
                         // @formatter:off
                         // EXCHANGE RATE 1.40750000
@@ -156,10 +250,14 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                                                             v.put("name", buildName(v));
 
                                                             t.setDate(buildDate(v));
-                                                            t.setSecurity(getOrCreateSecurity(v));
                                                             t.setShares(asShares(v.get("shares")));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
+
+                                                            if (isNorbertsGambit(v, SIDE_BUY, type.getCurrentContext()))
+                                                                return;
+
+                                                            t.setSecurity(getOrCreateSecurity(v));
 
                                                             var grossValue = calculateGrossValue(v);
                                                             var fee = Money.of(v.get("currency"), t.getPortfolioTransaction().getAmount() - grossValue);
@@ -189,10 +287,14 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                                                             v.put("name", buildName(v));
 
                                                             t.setDate(buildDate(v));
-                                                            t.setSecurity(getOrCreateSecurity(v));
                                                             t.setShares(asShares(v.get("shares")));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
+
+                                                            if (isNorbertsGambit(v, SIDE_SELL, type.getCurrentContext()))
+                                                                return;
+
+                                                            t.setSecurity(getOrCreateSecurity(v));
 
                                                             var grossValue = calculateGrossValue(v);
                                                             var fee = Money.of(v.get("currency"), grossValue - t.getPortfolioTransaction().getAmount());
@@ -224,18 +326,35 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                                                             t.setAmount(asAmount(v.get("amount")));
                                                         }))
 
-                        .wrap(BuySellEntryItem::new));
+                        .wrap((t, ctx) -> {
+                            var name = ctx.getString(NORBERTS_GAMBIT);
+                            if (name == null)
+                                return new BuySellEntryItem(t);
+
+                            // Norbert's gambit: import the purchase as removal
+                            // and the sale as deposit
+                            var tx = t.getPortfolioTransaction();
+                            var accountTransaction = new AccountTransaction(
+                                            tx.getType() == PortfolioTransaction.Type.BUY ? AccountTransaction.Type.REMOVAL
+                                                            : AccountTransaction.Type.DEPOSIT);
+                            accountTransaction.setDateTime(tx.getDateTime());
+                            accountTransaction.setCurrencyCode(tx.getCurrencyCode());
+                            accountTransaction.setAmount(tx.getAmount());
+                            accountTransaction.setNote("Norbert's gambit: " + name);
+
+                            return new TransactionItem(accountTransaction);
+                        }));
 
         // @formatter:off
         // Mar. 14 RICHARDS PACKAGING INCOME 0.1100 16.50
         // Mar. 18 DIVIDEND CHORUS AVIATION INC 0.0400 15.20
         // @formatter:on
-        var dividendBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (?!(BUY|SELL|PURCHASE|REINVEST|CONVERT|DEPOSIT|RECEIVED) ).* [\\.\\d]+ [\\.,\\d]+$", //
+        var dividendBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (?!(BUY|SELL|PURCHASE|REINVEST|CONVERT|DEPOSIT|RECEIVED|TRANSFER|EXCHANGE) ).* [\\.\\d]+ [\\.,\\d]+$", //
                         "^REC [\\d]{2}\\/[\\d]{2}\\/[\\d]{2} PAY [\\d]{2}\\/[\\d]{2}\\/[\\d]{2}$"));
         type.addBlock(dividendBlock);
-        dividendBlock.set(new Transaction<AccountTransaction>()
+        dividendBlock.set(addNameAfterPageBreakSection(new Transaction<AccountTransaction>()
 
-                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS))
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS)))
 
                         // @formatter:off
                         // Mar. 14 RICHARDS PACKAGING INCOME 0.1100 16.50
@@ -307,6 +426,82 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         .section("note").optional() //
                         .match("^(?<note>(RESP CONTRIBUTION|GRANT RECEIVED FOR YEAR:[\\d]{4}))$") //
                         .assign((t, v) -> t.setNote(trim(v.get("note"))))
+
+                        .wrap(TransactionItem::new));
+
+        // @formatter:off
+        // Jul. 09 WITHDRAW conf#30933370 Scotia Online -14,520.45
+        // Jul. 09 FEE conf#30933370 Scotia Online -50.00
+        // Jul. 09 HST conf#30933370 Scotia Online -6.50
+        // Jul. 09 TAX conf#30933370 Scotia Online -6,223.05
+        // @formatter:on
+        var withdrawalBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (WITHDRAW|FEE|HST|TAX) conf#[\\w]+ .* \\-[\\.,\\d]+$", null));
+        type.addBlock(withdrawalBlock);
+        withdrawalBlock.set(new Transaction<AccountTransaction>()
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.REMOVAL))
+
+                        // @formatter:off
+                        // Jul. 09 WITHDRAW conf#30933370 Scotia Online -14,520.45
+                        // WITHDRAWAL
+                        //
+                        // Jul. 09 FEE conf#30933370 Scotia Online -50.00
+                        // FEE CHARGE
+                        //
+                        // Jul. 09 HST conf#30933370 Scotia Online -6.50
+                        // HST# R104752415
+                        //
+                        // Jul. 09 TAX conf#30933370 Scotia Online -6,223.05
+                        // FEDERAL TAX
+                        // @formatter:on
+                        .section("month", "day", "type", "note1", "amount", "note2") //
+                        .documentRange("currency", "year") //
+                        .match("^(## )?(?<month>[A-Z][a-z]{2,3})\\.? (?<day>[\\d]{1,2}) (?<type>(WITHDRAW|FEE|HST|TAX)) (?<note1>conf#[\\w]+) .* \\-(?<amount>[\\.,\\d]+)$") //
+                        .match("^(?<note2>.*)$") //
+                        .assign((t, v) -> {
+                            // The fee and the sales tax on the fee are fees,
+                            // the tax withheld on the withdrawal is income tax
+                            if ("FEE".equals(v.get("type")) || "HST".equals(v.get("type")))
+                                t.setType(AccountTransaction.Type.FEES);
+
+                            t.setDateTime(buildDate(v));
+                            t.setCurrencyCode(v.get("currency"));
+                            t.setAmount(asAmount(v.get("amount")));
+                            t.setNote(trim(v.get("note1")) + " | " + trim(v.get("note2")));
+                        })
+
+                        .wrap(TransactionItem::new));
+
+        // @formatter:off
+        // Jul. 03 EXCHANGE CROWDSTRIKE HOLDINGS INC 30
+        // @formatter:on
+        var splitBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} EXCHANGE .* [\\.,\\d]+$", //
+                        "^STK SPLIT ON [\\.,\\d]+ SHS$"));
+        type.addBlock(splitBlock);
+        splitBlock.set(addNameAfterPageBreakSection(new Transaction<PortfolioTransaction>()
+
+                        .subject(() -> new PortfolioTransaction(PortfolioTransaction.Type.DELIVERY_INBOUND)))
+
+                        // @formatter:off
+                        // Jul. 03 EXCHANGE CROWDSTRIKE HOLDINGS INC 30
+                        // CLASS A COMMON STOCK
+                        // STK SPLIT ON 10 SHS
+                        // @formatter:on
+                        .section("month", "day", "name", "name1", "shares") //
+                        .documentRange("currency", "year") //
+                        .match("^(## )?(?<month>[A-Z][a-z]{2,3})\\.? (?<day>[\\d]{1,2}) EXCHANGE (?<name>.*) (?<shares>[\\.,\\d]+)$") //
+                        .match("^(## )?(?<name1>.*)$") //
+                        .assign((t, v) -> {
+                            v.put("name", buildName(v));
+
+                            t.setDateTime(buildDate(v));
+                            t.setSecurity(getOrCreateSecurity(v));
+                            t.setShares(asShares(v.get("shares")));
+                            t.setCurrencyCode(v.get("currency"));
+                            t.setAmount(0L);
+
+                            v.markAsFailure(Messages.MsgErrorTransactionSplitUnsupported);
+                        })
 
                         .wrap(TransactionItem::new));
 
@@ -402,10 +597,108 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         .longValue();
     }
 
-    private String buildName(Map<String, String> v)
+    /**
+     * If an activity continues on the next page, the line after the activity
+     * is the page footer. The continuation of the security name then follows
+     * the column header of the next page.
+     */
+    private static <T> Transaction<T> addNameAfterPageBreakSection(Transaction<T> transaction)
+    {
+        return transaction
+
+                        // @formatter:off
+                        // Date Activity Description Quantity Price Credit/Debit(-)
+                        // -
+                        // CLASS A COMMON STOCK
+                        // @formatter:on
+                        .section("nameAfterPageBreak").optional() //
+                        .match("^Date Activity Description Quantity Price Credit\\/Debit\\(\\-\\)$") //
+                        .match("^\\-$") //
+                        .match("^(?<nameAfterPageBreak>.*)$") //
+                        .assign((t, v) -> v.getTransactionContext().putString(NAME_AFTER_PAGE_BREAK, v.get("nameAfterPageBreak")));
+    }
+
+    /**
+     * The transfer and the trades of the ETF can be on different dates,
+     * therefore the date is not part of the key.
+     */
+    private static String buildNorbertsGambitKey(String kind, String currency, String side, String name, long shares)
+    {
+        return String.join("|", NORBERTS_GAMBIT, kind, currency, side, name, String.valueOf(shares));
+    }
+
+    private static int getCount(DocumentContext context, String key)
+    {
+        var count = context.get(key);
+        return count != null ? Integer.parseInt(count) : 0;
+    }
+
+    /**
+     * Counts the purchases, sales and transfers of the ETF per currency
+     * section, side, security name and quantity.
+     */
+    private void countNorbertsGambit(DocumentContext context, String kind, String side, ParsedData v)
+    {
+        v.put("name", buildName(v));
+
+        var key = buildNorbertsGambitKey(kind, v.get("currency"), side, v.get("name"), asShares(v.get("shares")));
+        context.put(key, String.valueOf(getCount(context, key) + 1));
+    }
+
+    /**
+     * Checks if the purchase or sale is one side of Norbert's gambit. Both
+     * sides must be in the statement: in this currency section the trade and
+     * its transfer, in another currency section the opposite trade and its
+     * transfer, with the same security name and quantity. Each pair is used
+     * once.
+     */
+    private boolean isNorbertsGambit(ParsedData v, String side, DocumentContext context)
+    {
+        var currency = v.get("currency");
+        var name = v.get("name");
+        var shares = asShares(v.get("shares"));
+        var otherSide = SIDE_BUY.equals(side) ? SIDE_SELL : SIDE_BUY;
+
+        var thisSection = Math.min(
+                        getCount(context, buildNorbertsGambitKey(NORBERTS_GAMBIT_TRANSFER, currency, side, name, shares)),
+                        getCount(context, buildNorbertsGambitKey(NORBERTS_GAMBIT_TRADE, currency, side, name, shares)));
+
+        var otherSection = 0;
+        var transferPrefix = NORBERTS_GAMBIT + "|" + NORBERTS_GAMBIT_TRANSFER + "|";
+        for (var key : context.keySet())
+        {
+            if (!key.startsWith(transferPrefix))
+                continue;
+
+            var otherCurrency = key.substring(transferPrefix.length()).split("\\|")[0];
+            if (otherCurrency.equals(currency))
+                continue;
+
+            otherSection = Math.max(otherSection, Math.min(
+                            getCount(context, buildNorbertsGambitKey(NORBERTS_GAMBIT_TRANSFER, otherCurrency, otherSide, name, shares)),
+                            getCount(context, buildNorbertsGambitKey(NORBERTS_GAMBIT_TRADE, otherCurrency, otherSide, name, shares))));
+        }
+
+        var usedKey = buildNorbertsGambitKey(NORBERTS_GAMBIT_USED, currency, side, name, shares);
+        var used = getCount(context, usedKey);
+        if (used >= Math.min(thisSection, otherSection))
+            return false;
+
+        context.put(usedKey, String.valueOf(used + 1));
+        v.getTransactionContext().putString(NORBERTS_GAMBIT, name);
+        return true;
+    }
+
+    private String buildName(ParsedData v)
     {
         var name = trim(v.get("name"));
         var name1 = trim(v.get("name1"));
+
+        if (PAGE_LINE.matcher(name1).matches())
+        {
+            var nameAfterPageBreak = v.getTransactionContext().getString(NAME_AFTER_PAGE_BREAK);
+            name1 = nameAfterPageBreak != null ? trim(nameAfterPageBreak) : "";
+        }
 
         if (name1.isEmpty() || NO_NAME_CONTINUATION.matcher(name1).matches())
             return name;
