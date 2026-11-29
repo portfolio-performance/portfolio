@@ -285,6 +285,7 @@ public class Messages extends NLS
     public static String MsgErrorIllegalForexUnit;
     public static String MsgErrorInvalidURL;
     public static String MsgErrorInvalidWKN;
+    public static String MsgErrorInvestmentPlanAccountsMustHaveSameCurrency;
     public static String MsgErrorInvestmentPlanMissingSecurityPricesToGenerateTransaction;
     public static String MsgErrorLeewayAPIKeyMissing;
     public static String MsgErrorMissingAPIKey;
