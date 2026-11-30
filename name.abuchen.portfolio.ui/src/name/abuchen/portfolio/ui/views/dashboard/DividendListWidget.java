@@ -31,6 +31,7 @@ import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
+import name.abuchen.portfolio.ui.util.DividendAmountFormat;
 import name.abuchen.portfolio.ui.util.FormDataFactory;
 import name.abuchen.portfolio.ui.util.LogoManager;
 import name.abuchen.portfolio.ui.views.dashboard.lists.AbstractSecurityListWidget;
@@ -343,7 +344,8 @@ public class DividendListWidget extends AbstractSecurityListWidget<DividendListW
         var image = LogoManager.instance().getDefaultColumnImage(security, getClient().getSettings());
         var logo = createLabel(composite, image);
         var name = createLabel(composite, security.getName());
-        var amount = createLabel(composite, buildAmountLabel(item), SWT.RIGHT);
+        // no SWT.RIGHT: on Windows, such a label wraps and hides the last word
+        var amount = createLabel(composite, buildAmountLabel(item));
 
         addListener(mouseUpAdapter, composite, name, amount);
 
@@ -361,7 +363,10 @@ public class DividendListWidget extends AbstractSecurityListWidget<DividendListW
         if (item.types.contains(DateType.PAYMENT_DATE))
             label.append(INDICATOR_PAY_DATE);
         label.append(" "); //$NON-NLS-1$
-        label.append(Values.Money.formatAlwaysVisible(item.dividendEvent.getAmount(), getClient().getBaseCurrency()));
+        var amount = DividendAmountFormat.format(item.dividendEvent,
+                        getDashboardData().getExchangeRateProviderFactory(), getClient().getBaseCurrency());
+        if (amount != null)
+            label.append(amount);
         return label.toString();
     }
 
