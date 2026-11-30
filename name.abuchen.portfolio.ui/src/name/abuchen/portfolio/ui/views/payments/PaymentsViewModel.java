@@ -192,6 +192,7 @@ public class PaymentsViewModel
     private List<Line> expectedLines = new ArrayList<>();
     private Line expectedSum = new Line(null, false, 0);
     private Map<InvestmentVehicle, Line> vehicle2expected = new HashMap<>();
+    private List<Line> expectedOnlyLines = new ArrayList<>();
 
     private Mode mode = Mode.ALL;
     private boolean useGrossValue = true;
@@ -418,6 +419,7 @@ public class PaymentsViewModel
         if (!hideTotalsAtTheTop)
             answer.add(new Line(sum, true));
         answer.addAll(lines);
+        answer.addAll(expectedOnlyLines);
         if (useConsolidateRetired)
             answer.add(sumRetired);
         if (!hideTotalsAtTheBottom)
@@ -677,6 +679,7 @@ public class PaymentsViewModel
         this.expectedLines = new ArrayList<>();
         this.expectedSum = new Line(null, false, 0);
         this.vehicle2expected = new HashMap<>();
+        this.expectedOnlyLines = new ArrayList<>();
 
         if (!showsExpectedDividends())
             return;
@@ -727,6 +730,17 @@ public class PaymentsViewModel
         this.expectedLines = new ArrayList<>(vehicle2line.values());
         this.expectedSum = total;
         this.vehicle2expected = vehicle2line;
+
+        // securities with expected but without booked payments get an empty
+        // line so that the tables can show their expected payments
+        Set<InvestmentVehicle> booked = new HashSet<>();
+        lines.forEach(l -> booked.add(l.getVehicle()));
+        for (InvestmentVehicle vehicle : vehicle2line.keySet())
+        {
+            boolean isConsolidated = useConsolidateRetired && vehicle.isRetired();
+            if (!booked.contains(vehicle) && !isConsolidated)
+                expectedOnlyLines.add(new Line(vehicle, false, noOfmonths));
+        }
     }
 
     public void addUpdateListener(UpdateListener listener)
