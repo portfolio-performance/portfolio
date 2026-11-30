@@ -5,6 +5,8 @@ import static org.hamcrest.Matchers.is;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -22,6 +24,9 @@ import name.abuchen.portfolio.model.SecurityEvent.DividendEvent;
 import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.util.TabularDataSource;
+import name.abuchen.portfolio.ui.views.payments.PaymentsTooltipTable.Period;
 import name.abuchen.portfolio.ui.views.payments.PaymentsViewModel.Mode;
 
 @SuppressWarnings("nls")
@@ -207,6 +212,22 @@ public class PaymentsViewModelExpectedDividendsTest
     }
 
     @Test
+    public void testPeriodSumsAndChecksTheMonthsOfTheLine()
+    {
+        var line = new PaymentsViewModel.Line(security, false, 3);
+        addEvent(TODAY.plusDays(5), TODAY.plusDays(20), eur(1));
+        configure(Mode.DIVIDENDS, true);
+        var expected = model.getExpectedSum();
+        int index = indexOf(TODAY.plusDays(20));
+
+        assertThat(new Period("x", null, index, index + 1).valueOf(expected), is(Values.Amount.factorize(10)));
+        assertThat(new Period("x", null, index, index + 1).hasValue(expected), is(true));
+        // months beyond the line count as zero
+        assertThat(new Period("x", null, index + 1, index + 13).valueOf(expected), is(0L));
+        assertThat(new Period("x", null, 0, 12).hasValue(line), is(false));
+    }
+
+    @Test
     public void testExpectedPaymentsOfRetiredSecuritiesAreConsolidated()
     {
         security.setRetired(true);
@@ -218,5 +239,33 @@ public class PaymentsViewModelExpectedDividendsTest
         assertThat(model.getAllLines().stream().anyMatch(l -> l.getVehicle() == security), is(false));
         assertThat(model.getExpectedValue(model.getSumRetired(), 0, 100), is(Values.Amount.factorize(10)));
         assertThat(model.getExpectedValue(model.getSum(), 0, 100), is(Values.Amount.factorize(10)));
+    }
+
+    @Test
+    public void testTooltipConsolidatesExpectedPaymentsOfRetiredSecurities()
+    {
+        security.setRetired(true);
+        addEvent(TODAY.plusDays(5), TODAY.plusDays(20), eur(1));
+
+        List<Object[]> rows = new ArrayList<>();
+        var builder = new TabularDataSource.Builder()
+        {
+            @Override
+            public void addRow(Object... cells)
+            {
+                super.addRow(cells);
+                rows.add(cells);
+            }
+        };
+
+        model.setIncludeExpectedDividends(true);
+        model.configure(TODAY.getYear() - 1, Mode.DIVIDENDS, true, true, CostMethod.FIFO);
+
+        int index = indexOf(TODAY.plusDays(20));
+        PaymentsTooltipTable.build(model, builder, List.of(), List.of(new Period("x", null, index, index + 1)));
+
+        assertThat(rows.size(), is(1));
+        assertThat(rows.get(0)[0], is(Messages.LabelPaymentsConsolidateRetired));
+        assertThat(rows.get(0)[1], is(Values.Amount.factorize(10)));
     }
 }
