@@ -364,3 +364,4 @@ assertThat(results, hasItem(interest( //
 - The fees and taxes could consist of multiple values, do not merge or consolidate them for better understanding
 - Always use `0.00` (double literal) for zero amounts, never the integer `0`
 - Every `dividend(...)` assertion must include `hasExDate(...)`. The correct value comes from the JUnit test failure message: look for `dividend with exDate = <value>` in the mismatch output. Use that date, written in the shortest form (see `hasDate` above). If the extractor does not extract an ex-date, the actual value will be `null`.
+- Name test documents in German or English only (`Kauf01.txt`, `Dividende01.txt`, `Buy01.txt`). A document in another language gets the English name with the ISO 639-1 language code before the number: `BuyFR01.txt`, `SavingsPlanES01.txt`, `DividendPT01.txt`. The test method follows the file name (`testBuyFR01`). Existing documents with other names are renamed when the importer is changed anyway.
