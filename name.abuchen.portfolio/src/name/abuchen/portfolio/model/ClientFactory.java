@@ -1,7 +1,6 @@
 package name.abuchen.portfolio.model;
 
 import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -723,10 +722,13 @@ public class ClientFactory
     {
         PortfolioLog.info(String.format("Saving %s with %s", file.getName(), flags.toString())); //$NON-NLS-1$
 
-        // open an output stream for the file using a 64 KB buffer to speed up
-        // writing
-        try (FileOutputStream stream = new FileOutputStream(file);
-                        BufferedOutputStream output = new BufferedOutputStream(stream, 65536))
+        // serialize first because opening the file truncates it
+        var buffer = new ByteArrayOutputStream(initialBufferSize(file));
+
+        ClientPersister persister = buildPersister(flags, password);
+        persister.save(client, buffer);
+
+        try (FileOutputStream stream = new FileOutputStream(file))
         {
             // lock file while writing (apparently network-attache storage is
             // garbling up the files if it already starts syncing while the file
@@ -750,10 +752,7 @@ public class ClientFactory
                                 file.getAbsolutePath(), e.getMessage()));
             }
 
-            ClientPersister persister = buildPersister(flags, password);
-            persister.save(client, output);
-
-            output.flush();
+            buffer.writeTo(stream);
 
             if (lock != null && lock.isValid())
                 lock.release();
@@ -764,6 +763,16 @@ public class ClientFactory
                 client.getSaveFlags().addAll(flags);
             }
         }
+    }
+
+    private static int initialBufferSize(File file)
+    {
+        long length = file.length();
+        if (length <= 0)
+            return 65536;
+        // a buffer that grows doubles and exists twice while it is copied
+        long reserve = Math.max(65536, length / 8);
+        return (int) Math.min(length + reserve, Integer.MAX_VALUE - 8L);
     }
 
     private static ClientPersister buildPersister(Set<SaveFlag> flags, char[] password)
