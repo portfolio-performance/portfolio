@@ -75,8 +75,10 @@ import name.abuchen.portfolio.money.Values;
  *           security name and quantity, regardless of the date. Both transfers are in the statement of the
  *           journaling day, but the purchase or the sale can be in the previous or next monthly statement.
  *           Sides without counterpart in their statement are therefore matched again over all statements
- *           that are imported together (postProcessing). A purchase or sale whose counterpart is not in the
- *           imported statements is imported as regular trade with a note.
+ *           that are imported together (postProcessing). A purchase or sale with a transfer whose counterpart
+ *           is not in the imported statements is imported as regular trade with a note. A trade without a
+ *           transfer in the imported statements (e.g. the sale in August imported without the statement of July)
+ *           cannot be recognized as Norbert's gambit and is imported as regular trade without a note.
  *
  *           Stock splits ("EXCHANGE", "STK SPLIT ON") are not supported. Stock mergers ("MERGER",
  *           "STOCK MERGER") and the cash in lieu of fractional shares ("CASH-LIEU") are reported as
@@ -949,6 +951,10 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         accountTransaction.setCurrencyCode(tx.getCurrencyCode());
         accountTransaction.setAmount(tx.getAmount());
         accountTransaction.setNote("Norbert's gambit: " + name);
+
+        // In postProcessing, the source of the file is already set on the
+        // trade and must be kept
+        accountTransaction.setSource(tx.getSource());
         return accountTransaction;
     }
 
