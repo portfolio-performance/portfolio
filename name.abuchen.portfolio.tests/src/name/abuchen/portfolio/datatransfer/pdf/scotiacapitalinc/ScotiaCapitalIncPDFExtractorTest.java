@@ -19,6 +19,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTaxes;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTicker;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasWkn;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.inboundDelivery;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.outboundDelivery;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.removal;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.sale;
@@ -557,5 +558,200 @@ public class ScotiaCapitalIncPDFExtractorTest
                                         hasNote(null), //
                                         hasAmount("USD", 0.00), hasGrossValue("USD", 0.00), //
                                         hasTaxes("USD", 0.00), hasFees("USD", 0.00)))));
+    }
+
+    @Test
+    public void testAccountStatement04()
+    {
+        var extractor = new ScotiaCapitalIncPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement04.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(3));
+        new AssertImportActions().check(results, "CAD");
+
+        // check security (GIC, quoted in percent)
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("BANK OF NOVA SCOTIA (THE) ANNUAL INTEREST GIC DUE 12/19/2023 5.050%"), //
+                        hasCurrencyCode("CAD"))));
+
+        // check buy sell transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2022-12-19"), hasShares(815.00), //
+                        hasSource("AccountStatement04.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 81500.00), hasGrossValue("CAD", 81500.00), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        // check deposit transaction
+        assertThat(results, hasItem(deposit(hasDate("2022-12-15"), hasAmount("CAD", 81500.00), //
+                        hasSource("AccountStatement04.txt"), hasNote("conf#99634801"))));
+    }
+
+    @Test
+    public void testAccountStatement05()
+    {
+        var extractor = new ScotiaCapitalIncPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement05.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(5L));
+        assertThat(countBuySell(results), is(5L));
+        assertThat(countAccountTransactions(results), is(4L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(14));
+        new AssertImportActions().check(results, "CAD");
+
+        // check securities
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("HAMILTON CDN FINANCIALS YLD MAXIMIZER ETF UNITS CL E"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("HAMILTON UTILS YIELD MAXIMIZER ETF UNIT CL E"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("PIMCO TACTICAL INCOME OPPORTUNITIES FUND CL A UNITS"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("BANK OF NOVA SCOTIA (THE) ANNUAL INTEREST GIC DUE 12/19/2023 5.050%"), //
+                        hasCurrencyCode("CAD"))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("ROYAL BANK OF CANADA ANNUAL INTEREST GIC DUE 12/30/2024 5.000%"), //
+                        hasCurrencyCode("CAD"))));
+
+        // check buy sell transaction (DPP and DRIP purchases, GIC quoted in percent)
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2023-12-07"), hasShares(2.00), //
+                        hasSource("AccountStatement05.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 26.96), hasGrossValue("CAD", 26.96), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00), //
+                        hasSecurity(hasName("HAMILTON CDN FINANCIALS YLD MAXIMIZER ETF UNITS CL E")))));
+
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2023-12-07"), hasShares(1.00), //
+                        hasSource("AccountStatement05.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 15.05), hasGrossValue("CAD", 15.05), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00), //
+                        hasSecurity(hasName("HAMILTON UTILS YIELD MAXIMIZER ETF UNIT CL E")))));
+
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2023-12-18"), hasShares(1.00), //
+                        hasSource("AccountStatement05.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 6.88), hasGrossValue("CAD", 6.88), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(sale( //
+                        hasDate("2023-12-19"), hasShares(815.00), //
+                        hasSource("AccountStatement05.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 81500.00), hasGrossValue("CAD", 81500.00), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2023-12-29"), hasShares(460.00), //
+                        hasSource("AccountStatement05.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 46000.00), hasGrossValue("CAD", 46000.00), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        // check dividends transaction (interest of the GIC)
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2023-12-07"), hasExDate(null), hasShares(184.00), //
+                        hasSource("AccountStatement05.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 32.11), hasGrossValue("CAD", 32.11), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00), //
+                        hasSecurity(hasName("HAMILTON CDN FINANCIALS YLD MAXIMIZER ETF UNITS CL E")))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2023-12-07"), hasExDate(null), hasShares(144.00), //
+                        hasSource("AccountStatement05.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 24.84), hasGrossValue("CAD", 24.84), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00), //
+                        hasSecurity(hasName("HAMILTON UTILS YIELD MAXIMIZER ETF UNIT CL E")))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2023-12-14"), hasExDate(null), hasShares(237.00), //
+                        hasSource("AccountStatement05.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 13.53), hasGrossValue("CAD", 13.53), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2023-12-19"), hasExDate(null), hasShares(815.00), //
+                        hasSource("AccountStatement05.txt"), //
+                        hasNote(null), //
+                        hasAmount("CAD", 4115.75), hasGrossValue("CAD", 4115.75), //
+                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00))));
+    }
+
+    @Test
+    public void testAccountStatement06()
+    {
+        var extractor = new ScotiaCapitalIncPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement06.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(2L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(2L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(3));
+        new AssertImportActions().check(results, "CAD");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName("CORUS ENTERTAINMENT INC CL-B NON-VOTING SHARES"), //
+                        hasCurrencyCode("CAD"))));
+
+        // check failure message (stock merger)
+        assertThat(results, hasItem(withFailureMessage( //
+                        Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
+                        outboundDelivery( //
+                                        hasDate("2026-10-16"), hasShares(277.00), //
+                                        hasSource("AccountStatement06.txt"), //
+                                        hasNote("STOCK MERGER; 1:500"), //
+                                        hasAmount("CAD", 0.00), hasGrossValue("CAD", 0.00), //
+                                        hasTaxes("CAD", 0.00), hasFees("CAD", 0.00)))));
+
+        // check failure message (cash in lieu of fractional shares)
+        assertThat(results, hasItem(withFailureMessage( //
+                        Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
+                        deposit(hasDate("2026-10-30"), hasAmount("CAD", 0.60), //
+                                        hasSource("AccountStatement06.txt"), hasNote("CASH IN LIEU OF FRAC SHARES")))));
     }
 }

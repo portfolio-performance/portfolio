@@ -74,7 +74,16 @@ import name.abuchen.portfolio.money.Values;
  *           the next monthly statement, the purchase and the sale are imported as regular trades. The sale of
  *           the USD security in the CAD section is then flagged by the currency check of the import.
  *
- *           Stock splits ("EXCHANGE", "STK SPLIT ON") are not supported.
+ *           Stock splits ("EXCHANGE", "STK SPLIT ON") are not supported. Stock mergers ("MERGER",
+ *           "STOCK MERGER") and the cash in lieu of fractional shares ("CASH-LIEU") are reported as
+ *           unsupported as well and have to be booked manually.
+ *
+ *           Guaranteed investment certificates (GIC) are quoted in percent like bonds. They are recognized by
+ *           the line with the maturity and the interest rate ("DUE 12/19/2023 05.050% DEC 19"). The quantity
+ *           is the nominal value. The maturity and the rate are written differently in the purchase, the
+ *           redemption and the interest booking, therefore they are normalized in the security name
+ *           ("DUE 12/19/2023 5.050%") like in the holdings. The redemption ("REDEEMED") is imported as sale,
+ *           the interest ("INTEREST", "CPN INT ON") as dividend of the GIC.
  *
  *           The security name consists of the activity line and up to three description lines.
  *           If the description continues on the next page, the security name is continued with the line
@@ -91,6 +100,8 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
     private static final Pattern NO_NAME_CONTINUATION = Pattern.compile("^(" //
                     + "(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} .*" //
                     + "|(STP|UNSOLICITED|CASH DIV|DIST|REINV(EST)?|FUNDS HELD|DIVIDEND|REC|BROKERAGE|Page|Closing|SWSTM|EXCHANGE RATE|WE ARE ACTING|BOOK VALUE|STK SPLIT)\\b.*" //
+                    + "|(DPP|DRIP|YIELD TO MATURITY|AS OF|STOCK MERGER|CASH IN LIEU|CPN INT|ISSUE REDEEMED)\\b.*" //
+                    + "|DUE [\\d]{2}\\/.*" //
                     + "|U\\$ \\- C\\$" //
                     + ")$");
 
@@ -110,6 +121,7 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
     private static final String NAME3 = "name3";
     private static final String NAME_AFTER_PAGE_BREAK = "nameAfterPageBreak";
     private static final String NORBERTS_GAMBIT = "norbertsGambit";
+    private static final String MATURITY = "maturity";
     private static final String NORBERTS_GAMBIT_TRADE = "trade";
     private static final String NORBERTS_GAMBIT_TRANSFER = "transfer";
     private static final String NORBERTS_GAMBIT_USED = "used";
@@ -222,11 +234,12 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         // @formatter:on
         var buySellBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} " //
                         + "((BUY|PURCHASE) .* \\-[\\.,\\d]+" //
-                        + "|SELL .* \\-[\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+)$", null));
+                        + "|SELL .* \\-[\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+" //
+                        + "|REDEEMED .* \\-[\\.,\\d]+ [\\.,\\d]+)$", null));
         type.addBlock(buySellBlock);
-        buySellBlock.set(addNameContinuationSections(new Transaction<BuySellEntry>()
+        buySellBlock.set(addMaturitySection(addNameContinuationSections(new Transaction<BuySellEntry>()
 
-                        .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY)))
+                        .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY))))
 
                         // @formatter:off
                         // EXCHANGE RATE 1.40750000
@@ -254,7 +267,7 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                                                             v.put("name", buildName(v));
 
                                                             t.setDate(buildDate(v));
-                                                            t.setShares(asShares(v.get("shares")));
+                                                            t.setShares(asSharesOrNominal(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
 
@@ -291,7 +304,7 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                                                             v.put("name", buildName(v));
 
                                                             t.setDate(buildDate(v));
-                                                            t.setShares(asShares(v.get("shares")));
+                                                            t.setShares(asSharesOrNominal(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
 
@@ -306,6 +319,29 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                                                                 checkAndSetFee(fee, t, type.getCurrentContext());
                                                         }),
                                         // @formatter:off
+                                        // Dec. 19 REDEEMED BANK OF NOVA SCOTIA (THE) -81,500 81,500.00
+                                        // ANNUAL INTEREST GIC
+                                        // DUE 12/19/2023 INT 5.050%
+                                        // 5.050 DUE 12/19/23
+                                        // ISSUE REDEEMED FOR CASH
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("month", "day", "name", "name1", "shares", "amount") //
+                                                        .documentRange("currency", "year") //
+                                                        .match("^(## )?(?<month>[A-Z][a-z]{2,3})\\.? (?<day>[\\d]{1,2}) REDEEMED (?<name>.*) \\-(?<shares>[\\.,\\d]+) (?<amount>[\\.,\\d]+)$") //
+                                                        .match("^(## )?(?<name1>.*)$") //
+                                                        .assign((t, v) -> {
+                                                            t.setType(PortfolioTransaction.Type.SELL);
+
+                                                            v.put("name", buildName(v));
+
+                                                            t.setDate(buildDate(v));
+                                                            t.setSecurity(getOrCreateSecurity(v));
+                                                            t.setShares(asSharesOrNominal(v));
+                                                            t.setCurrencyCode(v.get("currency"));
+                                                            t.setAmount(asAmount(v.get("amount")));
+                                                        }),
+                                        // @formatter:off
                                         // Mar. 20 PURCHASE CHORUS AVIATION INC 2 -13.90
                                         // VTG & VARIABLE VTG SHS
                                         // REINVEST @6.9549 03/18/19
@@ -313,13 +349,18 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                                         // Mar. 29 PURCHASE BROOKFIELD INFRASTRUCTURE 1 -55.29
                                         // PARTNERS L P UNITS
                                         // REINV @ 55.2942 C$ 03/29/19
+                                        //
+                                        // Dec. 07 PURCHASE HAMILTON CDN FINANCIALS YLD 2 -26.96
+                                        // MAXIMIZER ETF UNITS CL E
+                                        // DPP-Divd Pur Plan
+                                        // REINV @C$ 13.48 12/07/23
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("month", "day", "name", "name1", "shares", "amount") //
                                                         .documentRange("currency", "year") //
                                                         .match("^(## )?(?<month>[A-Z][a-z]{2,3})\\.? (?<day>[\\d]{1,2}) PURCHASE (?<name>.*) (?<shares>[\\.,\\d]+) \\-(?<amount>[\\.,\\d]+)$") //
                                                         .match("^(## )?(?<name1>.*)$") //
-                                                        .match("^REINV(EST)? @[\\s]?[\\.,\\d]+ .*$") //
+                                                        .match("^REINV(EST)? @[\\s]?(C\\$[\\s]?)?[\\.,\\d]+ .*$") //
                                                         .assign((t, v) -> {
                                                             v.put("name", buildName(v));
 
@@ -353,7 +394,7 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         // Mar. 14 RICHARDS PACKAGING INCOME 0.1100 16.50
         // Mar. 18 DIVIDEND CHORUS AVIATION INC 0.0400 15.20
         // @formatter:on
-        var dividendBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (?!(BUY|SELL|PURCHASE|REINVEST|CONVERT|DEPOSIT|RECEIVED|TRANSFER|EXCHANGE) ).* [\\.\\d]+ [\\.,\\d]+$", //
+        var dividendBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} (?!(BUY|SELL|PURCHASE|REINVEST|CONVERT|DEPOSIT|RECEIVED|TRANSFER|EXCHANGE|REDEEMED|INTEREST|MERGER|CASH\\-LIEU) ).* [\\.\\d]+ [\\.,\\d]+$", //
                         "^REC [\\d]{2}\\/[\\d]{2}\\/[\\d]{2} PAY [\\d]{2}\\/[\\d]{2}\\/[\\d]{2}$"));
         type.addBlock(dividendBlock);
         dividendBlock.set(addNameContinuationSections(new Transaction<AccountTransaction>()
@@ -426,9 +467,10 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         // @formatter:off
                         // RESP CONTRIBUTION
                         // GRANT RECEIVED FOR YEAR:2026
+                        // conf#99634801 Scotia Online
                         // @formatter:on
                         .section("note").optional() //
-                        .match("^(?<note>(RESP CONTRIBUTION|GRANT RECEIVED FOR YEAR:[\\d]{4}))$") //
+                        .match("^(?<note>(RESP CONTRIBUTION|GRANT RECEIVED FOR YEAR:[\\d]{4}|conf#[\\w]+))( .*)?$") //
                         .assign((t, v) -> t.setNote(trim(v.get("note"))))
 
                         .wrap(TransactionItem::new));
@@ -510,6 +552,107 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         .wrap(TransactionItem::new));
 
         // @formatter:off
+        // Dec. 19 INTEREST BANK OF NOVA SCOTIA (THE) 4,115.75
+        // @formatter:on
+        var interestBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} INTEREST .* [\\.,\\d]+$", //
+                        "^CPN INT ON [\\.,\\d]+ BND$"));
+        type.addBlock(interestBlock);
+        interestBlock.set(addMaturitySection(addNameContinuationSections(new Transaction<AccountTransaction>()
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS))))
+
+                        // @formatter:off
+                        // Dec. 19 INTEREST BANK OF NOVA SCOTIA (THE) 4,115.75
+                        // ANNUAL INTEREST GIC
+                        // DUE 12/19/2023 INT 5.050%
+                        // CPN INT ON 81500 BND
+                        // @formatter:on
+                        .section("month", "day", "name", "name1", "amount", "shares") //
+                        .documentRange("currency", "year") //
+                        .match("^(## )?(?<month>[A-Z][a-z]{2,3})\\.? (?<day>[\\d]{1,2}) INTEREST (?<name>.*) (?<amount>[\\.,\\d]+)$") //
+                        .match("^(## )?(?<name1>.*)$") //
+                        .match("^CPN INT ON (?<shares>[\\.,\\d]+) BND$") //
+                        .assign((t, v) -> {
+                            v.put("name", buildName(v));
+
+                            t.setDateTime(buildDate(v));
+                            t.setSecurity(getOrCreateSecurity(v));
+                            t.setShares(asBondNominal(v.get("shares"), Locale.CANADA));
+                            t.setCurrencyCode(v.get("currency"));
+                            t.setAmount(asAmount(v.get("amount")));
+                        })
+
+                        .wrap(TransactionItem::new));
+
+        // @formatter:off
+        // Oct. 16 MERGER CORUS ENTERTAINMENT INC -277
+        // @formatter:on
+        var mergerBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} MERGER .* \\-[\\.,\\d]+$", //
+                        "^STOCK MERGER.*$"));
+        type.addBlock(mergerBlock);
+        mergerBlock.set(addNameContinuationSections(new Transaction<PortfolioTransaction>()
+
+                        .subject(() -> new PortfolioTransaction(PortfolioTransaction.Type.DELIVERY_OUTBOUND)))
+
+                        // @formatter:off
+                        // Oct. 16 MERGER CORUS ENTERTAINMENT INC -277
+                        // CL-B NON-VOTING SHARES
+                        // AS OF 10/16/26
+                        // STOCK MERGER; 1:500
+                        // @formatter:on
+                        .section("month", "day", "name", "name1", "shares", "note") //
+                        .documentRange("currency", "year") //
+                        .match("^(## )?(?<month>[A-Z][a-z]{2,3})\\.? (?<day>[\\d]{1,2}) MERGER (?<name>.*) \\-(?<shares>[\\.,\\d]+)$") //
+                        .match("^(## )?(?<name1>.*)$") //
+                        .match("^(?<note>STOCK MERGER.*)$") //
+                        .assign((t, v) -> {
+                            v.put("name", buildName(v));
+
+                            t.setDateTime(buildDate(v));
+                            t.setSecurity(getOrCreateSecurity(v));
+                            t.setShares(asShares(v.get("shares")));
+                            t.setCurrencyCode(v.get("currency"));
+                            t.setAmount(0L);
+                            t.setNote(trim(v.get("note")));
+
+                            // The merger and the cash in lieu of fractional
+                            // shares have to be booked manually
+                            v.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+                        })
+
+                        .wrap(TransactionItem::new));
+
+        // @formatter:off
+        // Oct. 30 CASH-LIEU CORUS ENTMT HLDGS INC 0.60
+        // @formatter:on
+        var cashInLieuBlock = new Block(activityBlocks("^(## )?[A-Z][a-z]{2,3}\\.? [\\d]{1,2} CASH\\-LIEU .* [\\.,\\d]+$", //
+                        "^CASH IN LIEU .*$"));
+        type.addBlock(cashInLieuBlock);
+        cashInLieuBlock.set(new Transaction<AccountTransaction>()
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
+
+                        // @formatter:off
+                        // Oct. 30 CASH-LIEU CORUS ENTMT HLDGS INC 0.60
+                        // COMBINED VTG & VAR VTG COM SHS
+                        // CASH IN LIEU OF FRAC SHARES
+                        // @formatter:on
+                        .section("month", "day", "amount", "note") //
+                        .documentRange("currency", "year") //
+                        .match("^(## )?(?<month>[A-Z][a-z]{2,3})\\.? (?<day>[\\d]{1,2}) CASH\\-LIEU .* (?<amount>[\\.,\\d]+)$") //
+                        .match("^(?<note>CASH IN LIEU .*)$") //
+                        .assign((t, v) -> {
+                            t.setDateTime(buildDate(v));
+                            t.setCurrencyCode(v.get("currency"));
+                            t.setAmount(asAmount(v.get("amount")));
+                            t.setNote(trim(v.get("note")));
+
+                            v.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+                        })
+
+                        .wrap(TransactionItem::new));
+
+        // @formatter:off
         // Mar. 15 CONVERT conf#34Q7K Scotia Online -13,505.00
         // Mar. 15 CONVERT conf#34Q7K Scotia Online 10,000.00
         // @formatter:on
@@ -584,6 +727,37 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
     }
 
     /**
+     * Guaranteed investment certificates (GIC) show the maturity and the
+     * interest rate. They are kept in the transaction context in the form of
+     * the holdings, because the purchase, the redemption and the interest
+     * booking write them differently.
+     */
+    private static <T> Transaction<T> addMaturitySection(Transaction<T> transaction)
+    {
+        return transaction
+
+                        // @formatter:off
+                        // DUE 12/19/2023 05.050% DEC 19
+                        // DUE 12/19/2023 INT 5.050%
+                        // @formatter:on
+                        .section("maturity", "rate").optional() //
+                        .match("^DUE (?<maturity>[\\d]{2}\\/[\\d]{2}\\/[\\d]{4}) (INT )?0?(?<rate>[\\d]+\\.[\\d]+)%.*$") //
+                        .assign((t, v) -> v.getTransactionContext().putString(MATURITY,
+                                        "DUE " + v.get("maturity") + " " + v.get("rate") + "%"));
+    }
+
+    /**
+     * GIC are quoted in percent, the quantity is the nominal value.
+     */
+    private long asSharesOrNominal(ParsedData v)
+    {
+        if (v.getTransactionContext().getString(MATURITY) != null)
+            return asBondNominal(v.get("shares"), Locale.CANADA);
+
+        return asShares(v.get("shares"));
+    }
+
+    /**
      * The commission is not shown in the statement. The gross value is
      * quantity times price, converted with the exchange rate of the trade if
      * the security is traded in a foreign currency.
@@ -591,6 +765,10 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
     private long calculateGrossValue(ParsedData v)
     {
         var grossValue = asBigDecimal(v.get("price")).multiply(asBigDecimal(v.get("shares")));
+
+        // GIC are quoted in percent
+        if (v.getTransactionContext().getString(MATURITY) != null)
+            grossValue = grossValue.divide(BigDecimal.valueOf(100));
 
         var exchangeRate = v.getTransactionContext().getString(EXCHANGE_RATE);
         if (exchangeRate != null)
@@ -745,6 +923,10 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
 
             name.append(" ").append(text);
         }
+
+        var maturity = context.getString(MATURITY);
+        if (maturity != null)
+            name.append(" ").append(maturity);
 
         return name.toString();
     }
