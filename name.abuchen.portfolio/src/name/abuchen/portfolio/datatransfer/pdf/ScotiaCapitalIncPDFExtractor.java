@@ -8,6 +8,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -70,9 +72,11 @@ import name.abuchen.portfolio.money.Values;
  *           as removal in USD and deposit in CAD, like a currency conversion. The transfers are not imported.
  *           Both sides must be in the same statement: the purchase and the transfer out of one currency section
  *           ("-544"), and the transfer into and the sale in the other currency section ("544"), with the same
- *           security name and quantity, regardless of the date. Otherwise, for example if the sale is only in
- *           the next monthly statement, the purchase and the sale are imported as regular trades. The sale of
- *           the USD security in the CAD section is then flagged by the currency check of the import.
+ *           security name and quantity, regardless of the date. Both transfers are in the statement of the
+ *           journaling day, but the purchase or the sale can be in the previous or next monthly statement.
+ *           Sides without counterpart in their statement are therefore matched again over all statements
+ *           that are imported together (postProcessing). A purchase or sale whose counterpart is not in the
+ *           imported statements is imported as regular trade with a note.
  *
  *           Stock splits ("EXCHANGE", "STK SPLIT ON") are not supported. Stock mergers ("MERGER",
  *           "STOCK MERGER") and the cash in lieu of fractional shares ("CASH-LIEU") are reported as
@@ -127,6 +131,28 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
     private static final String NORBERTS_GAMBIT_USED = "used";
     private static final String SIDE_BUY = "BUY";
     private static final String SIDE_SELL = "SELL";
+    private static final String NORBERTS_GAMBIT_TRADE_SIDE = "norbertsGambitTradeSide";
+    private static final String NORBERTS_GAMBIT_NOTE_WITHOUT_COUNTERPART = "Norbert's gambit: counterpart not in the imported statements";
+
+    /**
+     * One side of Norbert's gambit without counterpart in its statement:
+     * either a transfer (the expected trade) or a regular trade.
+     */
+    private record NorbertsGambitLeg(String currency, String side, String name, long shares, Item item)
+    {
+        boolean matches(NorbertsGambitLeg other)
+        {
+            return currency.equals(other.currency) && side.equals(other.side) && name.equals(other.name)
+                            && shares == other.shares;
+        }
+    }
+
+    /**
+     * Transfers and trades without counterpart in their statement, collected
+     * over all statements of one import and matched in postProcessing.
+     */
+    private final List<NorbertsGambitLeg> openTransfers = new ArrayList<>();
+    private final List<NorbertsGambitLeg> openTrades = new ArrayList<>();
 
     public ScotiaCapitalIncPDFExtractor(Client client)
     {
@@ -274,6 +300,8 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                                                             if (isNorbertsGambit(v, SIDE_BUY, type.getCurrentContext()))
                                                                 return;
 
+                                                            v.getTransactionContext().putString(NORBERTS_GAMBIT_TRADE_SIDE, SIDE_BUY);
+
                                                             t.setSecurity(getOrCreateSecurity(v));
 
                                                             var grossValue = calculateGrossValue(v);
@@ -310,6 +338,8 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
 
                                                             if (isNorbertsGambit(v, SIDE_SELL, type.getCurrentContext()))
                                                                 return;
+
+                                                            v.getTransactionContext().putString(NORBERTS_GAMBIT_TRADE_SIDE, SIDE_SELL);
 
                                                             t.setSecurity(getOrCreateSecurity(v));
 
@@ -373,21 +403,22 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
 
                         .wrap((t, ctx) -> {
                             var name = ctx.getString(NORBERTS_GAMBIT);
-                            if (name == null)
-                                return new BuySellEntryItem(t);
+                            if (name != null)
+                                return new TransactionItem(toNorbertsGambitTransaction(t, name));
 
-                            // Norbert's gambit: import the purchase as removal
-                            // and the sale as deposit
-                            var tx = t.getPortfolioTransaction();
-                            var accountTransaction = new AccountTransaction(
-                                            tx.getType() == PortfolioTransaction.Type.BUY ? AccountTransaction.Type.REMOVAL
-                                                            : AccountTransaction.Type.DEPOSIT);
-                            accountTransaction.setDateTime(tx.getDateTime());
-                            accountTransaction.setCurrencyCode(tx.getCurrencyCode());
-                            accountTransaction.setAmount(tx.getAmount());
-                            accountTransaction.setNote("Norbert's gambit: " + name);
+                            var item = new BuySellEntryItem(t);
 
-                            return new TransactionItem(accountTransaction);
+                            // Remember purchases and sales, they can be one
+                            // side of Norbert's gambit in another statement
+                            var side = ctx.getString(NORBERTS_GAMBIT_TRADE_SIDE);
+                            if (side != null)
+                            {
+                                var tx = t.getPortfolioTransaction();
+                                openTrades.add(new NorbertsGambitLeg(tx.getCurrencyCode(), side, tx.getSecurity().getName(),
+                                                tx.getShares(), item));
+                            }
+
+                            return item;
                         }));
 
         // @formatter:off
@@ -685,6 +716,20 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> t.setNote(trim(v.get("note1")) + " | " + trim(v.get("note2"))))
 
                         .wrap(TransactionItem::new));
+
+        // After all activities of the statement are parsed: remember the
+        // transfers of Norbert's gambit without counterpart in the statement
+        var openTransfersBlock = new Block();
+        type.addBlock(openTransfersBlock);
+        openTransfersBlock.set(new Transaction<DocumentContext>()
+
+                        .subject(type::getCurrentContext)
+
+                        .section() //
+                        .match("^.*$") //
+                        .assign((t, v) -> addOpenNorbertsGambitTransfers(t))
+
+                        .wrap(t -> null));
     }
 
     /**
@@ -891,6 +936,120 @@ public class ScotiaCapitalIncPDFExtractor extends AbstractPDFExtractor
         context.put(usedKey, String.valueOf(used + 1));
         v.getTransactionContext().putString(NORBERTS_GAMBIT, name);
         return true;
+    }
+
+    private static AccountTransaction toNorbertsGambitTransaction(BuySellEntry entry, String name)
+    {
+        // Norbert's gambit: the purchase is a removal and the sale a deposit
+        var tx = entry.getPortfolioTransaction();
+        var accountTransaction = new AccountTransaction(tx.getType() == PortfolioTransaction.Type.BUY
+                        ? AccountTransaction.Type.REMOVAL
+                        : AccountTransaction.Type.DEPOSIT);
+        accountTransaction.setDateTime(tx.getDateTime());
+        accountTransaction.setCurrencyCode(tx.getCurrencyCode());
+        accountTransaction.setAmount(tx.getAmount());
+        accountTransaction.setNote("Norbert's gambit: " + name);
+        return accountTransaction;
+    }
+
+    /**
+     * Remembers the transfers that were not used by a trade of the statement.
+     */
+    private void addOpenNorbertsGambitTransfers(DocumentContext context)
+    {
+        var transferPrefix = NORBERTS_GAMBIT + "|" + NORBERTS_GAMBIT_TRANSFER + "|";
+        for (var key : new ArrayList<>(context.keySet()))
+        {
+            if (!key.startsWith(transferPrefix))
+                continue;
+
+            // currency|side|name|shares, the name can not contain a "|"
+            var parts = key.substring(transferPrefix.length()).split("\\|");
+            var currency = parts[0];
+            var side = parts[1];
+            var shares = Long.parseLong(parts[parts.length - 1]);
+            var name = String.join("|", Arrays.copyOfRange(parts, 2, parts.length - 1));
+
+            var open = getCount(context, key) - getCount(context,
+                            buildNorbertsGambitKey(NORBERTS_GAMBIT_USED, currency, side, name, shares));
+
+            for (var ii = 0; ii < open; ii++)
+                openTransfers.add(new NorbertsGambitLeg(currency, side, name, shares, null));
+        }
+    }
+
+    /**
+     * Matches the sides of Norbert's gambit over all statements imported
+     * together. A purchase and a sale with transfers in two different
+     * currency sections are converted into removal and deposit. A purchase or
+     * sale with a transfer but without counterpart gets a note.
+     */
+    @Override
+    public void postProcessing(List<Item> items)
+    {
+        try
+        {
+            // trades with a transfer of their side in the same currency
+            var buys = new ArrayList<NorbertsGambitLeg>();
+            var sells = new ArrayList<NorbertsGambitLeg>();
+
+            var transfers = new ArrayList<>(openTransfers);
+            for (var trade : openTrades)
+            {
+                var transfer = transfers.stream().filter(trade::matches).findFirst();
+                if (transfer.isEmpty())
+                    continue;
+
+                transfers.remove(transfer.get());
+                (SIDE_BUY.equals(trade.side()) ? buys : sells).add(trade);
+            }
+
+            for (var buy : buys)
+            {
+                var sell = sells.stream() //
+                                .filter(s -> !s.currency().equals(buy.currency()) && s.name().equals(buy.name())
+                                                && s.shares() == buy.shares())
+                                .findFirst();
+
+                if (sell.isEmpty())
+                    continue;
+
+                sells.remove(sell.get());
+                replaceByNorbertsGambitTransaction(items, buy);
+                replaceByNorbertsGambitTransaction(items, sell.get());
+            }
+
+            // sides with a transfer but without counterpart
+            for (var leg : buys)
+                addNoteWithoutCounterpart(items, leg);
+            for (var leg : sells)
+                addNoteWithoutCounterpart(items, leg);
+        }
+        finally
+        {
+            openTransfers.clear();
+            openTrades.clear();
+        }
+    }
+
+    private static void replaceByNorbertsGambitTransaction(List<Item> items, NorbertsGambitLeg leg)
+    {
+        var index = items.indexOf(leg.item());
+        if (index < 0)
+            return;
+
+        var entry = (BuySellEntry) leg.item().getSubject();
+        items.set(index, new TransactionItem(toNorbertsGambitTransaction(entry, leg.name())));
+    }
+
+    private static void addNoteWithoutCounterpart(List<Item> items, NorbertsGambitLeg leg)
+    {
+        if (!items.contains(leg.item()))
+            return;
+
+        var entry = (BuySellEntry) leg.item().getSubject();
+        if (entry.getPortfolioTransaction().getNote() == null)
+            entry.setNote(NORBERTS_GAMBIT_NOTE_WITHOUT_COUNTERPART);
     }
 
     private String buildName(ParsedData v)
