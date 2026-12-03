@@ -224,6 +224,10 @@ A reversed withholding tax (e.g. `Cancel Withholding Tax` in a statement) is a t
 - A line that is booked from somewhere else gets a specific message: `MsgErrorTransactionAlternativeDocumentRequired` if the bank provides another document for it, `MsgErrorTransactionIncludedInOtherTransaction` if it is already part of another transaction of the document (e.g. the withholding tax of a dividend). Use `MsgErrorTransactionTypeNotSupportedOrRequired` only for transactions that are not needed at all.
 - Taxes or fees that are already deducted from a booked amount (e.g. the taxes listed below an interest settlement) are units of that transaction; do not book them again as separate removals or taxes.
 
+**Bonds** — follow `ConsorsbankPDFExtractor`:
+- Convert the nominal of a bond quoted in percent into shares with `asBondNominal(..)` from `AbstractPDFExtractor`; do not divide a `double` by 100.
+- Accrued interest (Stückzinsen) is part of the gross value. Also add it to the note, e.g. `Stückzins 296 Tage 4,72 EUR`.
+
 
 # Testing
 Test methods should be in following structure
