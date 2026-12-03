@@ -80,6 +80,17 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
 
     private static final Pattern CONFIG_PATTERN = Pattern.compile("^([^=]*)=(?:([^\\|]*)\\|)?(?:(\\d*)\\$)?(\\d*)$"); //$NON-NLS-1$
 
+    /**
+     * Version 1: the width of the last column is no longer stretched by GTK
+     * (see {@link FillerColumn}). Configurations without version may carry
+     * the stretched width of the last column.
+     */
+    private static final int CURRENT_VERSION = 1;
+
+    // stays null when reading configurations stored without version (Gson
+    // keeps the value of the default constructor for missing fields)
+    private Integer version;
+
     private List<Item> items = new ArrayList<>();
 
     public static final ColumnConfiguration read(String config)
@@ -158,6 +169,24 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
         return items.stream();
     }
 
+    /**
+     * Returns true if the width of the last column may be the width GTK
+     * stretched the column to (configuration stored without filler column).
+     */
+    public boolean hasStretchedLastColumn()
+    {
+        return version == null || version < CURRENT_VERSION;
+    }
+
+    /**
+     * Returns the item displayed as last column or null if there are no
+     * items.
+     */
+    public Item getLastItem()
+    {
+        return items.isEmpty() ? null : items.get(items.size() - 1);
+    }
+
     public void addItem(Item item)
     {
         items.add(item);
@@ -165,6 +194,7 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
 
     public String serialize()
     {
+        version = CURRENT_VERSION;
         return new Gson().toJson(this);
     }
 }

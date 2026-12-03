@@ -95,6 +95,12 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
         abstract Item create(Column column, Object option, Integer direction, int width);
 
+        /**
+         * Makes sure the filler column exists (on GTK) and is the last column.
+         * Call after columns have been created or removed.
+         */
+        abstract void ensureFillerColumn();
+
         void setCommonParameters(Column column, ViewerColumn viewerColumn, Integer direction)
         {
             if (column.getSorter() != null)
@@ -313,6 +319,12 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             return tableColumn;
         }
 
+        @Override
+        void ensureFillerColumn()
+        {
+            FillerColumn.ensure(table, layout);
+        }
+
         private void setupImageClickedListener(TableViewerColumn viewerColumn, CellItemImageClickedListener cellImage)
         {
             org.eclipse.swt.widgets.Listener listener = event -> {
@@ -497,6 +509,12 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             return treeColumn;
         }
 
+        @Override
+        void ensureFillerColumn()
+        {
+            FillerColumn.ensure(tree, layout);
+        }
+
         private void setupImageClickedListener(TreeViewerColumn viewerColumn, CellItemImageClickedListener cellImage)
         {
             org.eclipse.swt.widgets.Listener listener = event -> {
@@ -628,6 +646,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         final Map<Column, List<Object>> visible = new HashMap<>();
         for (Widget col : policy.getColumns())
         {
+            if (FillerColumn.isFiller(col))
+                continue;
+
             Column column = (Column) col.getData(Column.class.getName());
             visible.computeIfAbsent(column, k -> new ArrayList<Object>()).add(col.getData(OPTIONS_KEY));
         }
@@ -709,6 +730,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 if (option != null)
                 {
                     policy.create(column, option, column.getDefaultSortDirection(), column.getDefaultWidth());
+                    policy.ensureFillerColumn();
                     policy.getViewer().refresh(true);
                     if (store != null)
                         store.updateActive(serialize());
@@ -729,6 +751,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             else
             {
                 policy.create(column, option, column.getDefaultSortDirection(), column.getDefaultWidth());
+                policy.ensureFillerColumn();
                 policy.getViewer().refresh(true);
             }
 
@@ -761,6 +784,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 policy.getViewer().setComparator(null);
 
             viewerColumn.dispose();
+
+            // no filler column without other columns
+            policy.ensureFillerColumn();
 
             if (store != null)
                 store.updateActive(serialize());
@@ -820,6 +846,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                     policy.create(column, null, column.getDefaultSortDirection(), column.getDefaultWidth());
                 }
             }
+
+            policy.ensureFillerColumn();
         }
         finally
         {
@@ -838,6 +866,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             for (Widget col : policy.getColumns())
             {
+                if (FillerColumn.isFiller(col))
+                    continue;
+
                 Column column = (Column) col.getData(Column.class.getName());
                 if (group.equals(column.getGroupLabel()))
                 {
@@ -847,6 +878,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                     col.dispose();
                 }
             }
+
+            // no filler column without other columns
+            policy.ensureFillerColumn();
         }
         finally
         {
@@ -879,6 +913,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             columns.stream().filter(Column::isVisible)
                             .forEach(c -> policy.create(c, null, c.getDefaultSortDirection(), c.getDefaultWidth()));
         }
+
+        policy.ensureFillerColumn();
 
         if (isEditable)
         {
@@ -926,6 +962,11 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             int oldCount = policy.getColumnCount();
 
+            // without filler column, GTK stretched the last column and that
+            // width has been stored. Use the default width instead.
+            ColumnConfiguration.Item stretchedItem = FillerColumn.isRequired()
+                            && configuration.hasStretchedLastColumn() ? configuration.getLastItem() : null;
+
             configuration.getItems().forEach(item -> {
                 // index
                 Column col = id2column.get(item.getId());
@@ -942,7 +983,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                         return;
                 }
 
-                Item viewerColumn = policy.create(col, option, item.getSortDirection(), item.getWidth());
+                int width = item == stretchedItem ? col.getDefaultWidth() : item.getWidth();
+                Item viewerColumn = policy.create(col, option, item.getSortDirection(), width);
 
                 if (item.getLabel() != null)
                 {
@@ -953,6 +995,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             for (int ii = 0; ii < oldCount; ii++)
                 policy.getColumn(0).dispose();
+
+            // the old filler column has been disposed with the old columns
+            policy.ensureFillerColumn();
         }
         finally
         {
@@ -982,6 +1027,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             for (int ii = 0; ii < count; ii++)
                 policy.getColumn(0).dispose();
+
+            policy.ensureFillerColumn();
         }
         finally
         {
@@ -1002,6 +1049,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         for (int index : policy.getColumnOrder())
         {
             Item col = policy.getColumn(index);
+            if (FillerColumn.isFiller(col))
+                continue;
+
             Column column = (Column) col.getData(Column.class.getName());
 
             ColumnConfiguration.Item item = new ColumnConfiguration.Item(column.getId());
