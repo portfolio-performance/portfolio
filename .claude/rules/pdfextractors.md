@@ -23,6 +23,14 @@ PDF importers extract transactions from bank and broker PDF statements.
   - Paste the matching document lines verbatim above each section-block, wrapped in `@formatter:off` / `@formatter:on` — see below.
 - Only implement document types, transaction types and patterns that occur in a real sample document. Do not add alternatives for documents you have not seen.
 
+## Parsing
+
+- Pass taxes and fees as positive amounts. Documents may show them with a minus sign, or change the sign between versions: read the value without the sign.
+- An explicit `0,00` for a tax or fee is parsed like any other value and must not make the import fail.
+- Parts that are not in every document (taxes, fees, notes, time) are read in `optional()` or `optionalOneOf(...)` sections, so that a missing part does not make the whole document fail.
+- Take the time of a transaction from the document if it states one.
+- Import the ex-date of a dividend if the document states it. A record date or a holding date (e.g. `Depotbestand per ...`) is not the ex-date: leave the ex-date empty and say so in a comment in the extractor.
+
 ## `@formatter:off` / `@formatter:on`
 
 These directives protect layout the Eclipse formatter would destroy. Ask: *would reflowing or wrapping this comment lose information?* If yes, wrap it. If no, leave it bare.
@@ -369,3 +377,13 @@ assertThat(results, hasItem(interest( //
 - Always use `0.00` (double literal) for zero amounts, never the integer `0`
 - Every `dividend(...)` assertion must include `hasExDate(...)`. The correct value comes from the JUnit test failure message: look for `dividend with exDate = <value>` in the mismatch output. Use that date, written in the shortest form (see `hasDate` above). If the extractor does not extract an ex-date, the actual value will be `null`.
 - Name test documents in German or English only (`Kauf01.txt`, `Dividende01.txt`, `Buy01.txt`). A document in another language gets the English name with the ISO 639-1 language code before the number: `BuyFR01.txt`, `SavingsPlanES01.txt`, `DividendPT01.txt`. The test method follows the file name (`testBuyFR01`). Existing documents with other names are renamed when the importer is changed anyway.
+- Test documents are real documents. Documents from the forum or from users are taken over as they are: only personal data is anonymized, the layout stays unchanged. Add only documents that cover something new, save them with LF line endings, and write a test for each of them.
+- Write `hasShares(...)` as a decimal literal (`hasShares(36.00)`, `hasShares(0.00)`, `hasShares(10.672)`). `fee(...)`, `feeRefund(...)`, `interest(...)` and `interestCharge(...)` have no `hasShares`; `taxes(...)` always has one, `hasShares(0.00)` if the document states no shares.
+- In transaction assertions, `hasSource(...)` and `hasNote(...)` each go on a line of their own, as in the examples above.
+- No unused imports in the test class.
+
+# Before opening a PR
+
+- Recalculate every test document: gross value ± taxes ± fees = amount; for account statements, add up all lines to the closing balance.
+- Run the new or changed tests against the extractor without your change: they must fail exactly where the behaviour changed, and nowhere else.
+- No trailing whitespace in Java code; keep new code lines within 120 characters (long regular expressions are fine).
