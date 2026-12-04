@@ -249,31 +249,33 @@ public class DashboardView extends AbstractHistoricView
     }
 
     /**
+     * Tasks to calculate together with the result cache the results belong to.
+     */
+    private record TaskBatch(Map<WidgetDelegate<Object>, Supplier<Object>> tasks, Map<Widget, Object> cache)
+    {
+    }
+
+    /**
      * Runnable that calls supplier functions of widgets to calculate the widget
      * data and then updates the widgets in the main thread.
      */
     private final class CalculateWidgetDataRunnable implements Runnable
     {
-        private final Map<Widget, Object> cache;
-
-        private CalculateWidgetDataRunnable(Map<Widget, Object> cache)
-        {
-            this.cache = cache;
-        }
-
         @Override
         public void run()
         {
-            List<Map<WidgetDelegate<Object>, Supplier<Object>>> queueTasks = new ArrayList<>();
+            List<TaskBatch> batches = new ArrayList<>();
 
-            workQueue.drainTo(queueTasks);
-            if (queueTasks.isEmpty())
+            workQueue.drainTo(batches);
+            if (batches.isEmpty())
                 return;
 
-            Map<WidgetDelegate<Object>, Supplier<Object>> tasks = queueTasks.get(queueTasks.size() - 1);
+            // only calculate the latest batch and write the results into its
+            // cache (which is replaced when the results are discarded)
+            TaskBatch batch = batches.get(batches.size() - 1);
 
             Map<WidgetDelegate<Object>, Object> data = new HashMap<>();
-            for (Map.Entry<WidgetDelegate<Object>, Supplier<Object>> task : tasks.entrySet())
+            for (Map.Entry<WidgetDelegate<Object>, Supplier<Object>> task : batch.tasks().entrySet())
             {
                 try
                 {
@@ -289,28 +291,31 @@ public class DashboardView extends AbstractHistoricView
             if (Thread.currentThread().isInterrupted())
                 return;
 
-            sync.asyncExec(() -> {
-                data.entrySet().stream() //
-                                .filter(entry -> !entry.getKey().getTitleControl().isDisposed()) //
-                                .forEach(entry -> {
-                                    try
-                                    {
-                                        entry.getKey().update(entry.getValue());
+            sync.asyncExec(() -> applyResults(data, batch.cache()));
+        }
 
-                                        if (entry.getValue() == null)
-                                            cache.put(entry.getKey().getWidget(), DashboardData.EMPTY_RESULT);
-                                        else
-                                            cache.put(entry.getKey().getWidget(), entry.getValue());
-                                    }
-                                    catch (RuntimeException e)
-                                    {
-                                        // log runtime exception when updating a
-                                        // widget, but continue wit the next one
-                                        PortfolioPlugin.log(e);
-                                    }
-                                });
-                updateScrolledCompositeMinSize();
-            });
+        private void applyResults(Map<WidgetDelegate<Object>, Object> data, Map<Widget, Object> cache)
+        {
+            data.entrySet().stream() //
+                            .filter(entry -> !entry.getKey().getTitleControl().isDisposed()) //
+                            .forEach(entry -> {
+                                try
+                                {
+                                    entry.getKey().update(entry.getValue());
+
+                                    if (entry.getValue() == null)
+                                        cache.put(entry.getKey().getWidget(), DashboardData.EMPTY_RESULT);
+                                    else
+                                        cache.put(entry.getKey().getWidget(), entry.getValue());
+                                }
+                                catch (RuntimeException e)
+                                {
+                                    // log runtime exception when updating a
+                                    // widget, but continue wit the next one
+                                    PortfolioPlugin.log(e);
+                                }
+                            });
+            updateScrolledCompositeMinSize();
         }
     }
 
@@ -335,7 +340,7 @@ public class DashboardView extends AbstractHistoricView
     private DashboardData dashboardData;
 
     private ExecutorService executor;
-    private BlockingQueue<Map<WidgetDelegate<Object>, Supplier<Object>>> workQueue;
+    private BlockingQueue<TaskBatch> workQueue;
 
     @PostConstruct
     protected void postContruct()
@@ -790,20 +795,25 @@ public class DashboardView extends AbstractHistoricView
 
         updateScrolledCompositeMinSize();
 
-        if (!tasks.isEmpty())
-        {
-            // using an ExecutorService with a BlockingQueue because
-            // a) using the Job API will randomly execute the jobs and hence not
-            // always show the latest data
-            // b) Jobs will compete with the background jobs to updates quotes
-            // and hence it can take a long time to actually see first data in
-            // the UI
-            // c) one job can drain the queue and skip calculations that would
-            // immediately be out dated.
+        calculateInBackground(tasks, currentCache);
+    }
 
-            workQueue.add(tasks);
-            executor.submit(new CalculateWidgetDataRunnable(currentCache));
-        }
+    private void calculateInBackground(Map<WidgetDelegate<Object>, Supplier<Object>> tasks, Map<Widget, Object> cache)
+    {
+        if (tasks.isEmpty())
+            return;
+
+        // using an ExecutorService with a BlockingQueue because
+        // a) using the Job API will randomly execute the jobs and hence not
+        // always show the latest data
+        // b) Jobs will compete with the background jobs to updates quotes
+        // and hence it can take a long time to actually see first data in
+        // the UI
+        // c) one job can drain the queue and skip calculations that would
+        // immediately be out dated.
+
+        workQueue.add(new TaskBatch(tasks, cache));
+        executor.submit(new CalculateWidgetDataRunnable());
     }
 
     private void selectDashboard(Dashboard board)
