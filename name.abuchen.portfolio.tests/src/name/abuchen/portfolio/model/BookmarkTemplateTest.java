@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.List;
 
 import org.junit.Test;
 
@@ -147,6 +148,82 @@ public class BookmarkTemplateTest
         assertThat(bookmark.getLabel(), is("finanztreff.de"));
         assertThat(bookmark.getPattern(),
                         is("http://www.finanztreff.de/kurse_einzelkurs_suche.htn?suchbegriff={isin}"));
+    }
+
+    @Test
+    public void testUpgradeLinksCurrentAndFormerDefaultPatterns()
+    {
+        var client = new Client();
+        var settings = client.getSettings();
+        settings.clearBookmarks();
+
+        var oldYahoo = new Bookmark("Yahoo Finance", "http://de.finance.yahoo.com/q?s={tickerSymbol}");
+        var currentOnvista = new Bookmark("onvista.de", "https://www.onvista.de/suche.html?SEARCH_VALUE={isin}");
+        var renamedAriva = new Bookmark("Ariva", "https://www.ariva.de/{isin}");
+        var custom = new Bookmark("my bank", "https://example.com/{isin}");
+        var changedYahoo = new Bookmark("Yahoo", "https://finance.yahoo.com/quote/{tickerSymbol}/news");
+        var removedTemplate = new Bookmark("finanztreff.de",
+                        "http://www.finanztreff.de/kurse_einzelkurs_suche.htn?suchbegriff={isin}");
+        var separator = new Bookmark("-", "");
+
+        settings.getBookmarks().add(oldYahoo);
+        settings.getBookmarks().add(currentOnvista);
+        settings.getBookmarks().add(renamedAriva);
+        settings.getBookmarks().add(custom);
+        settings.getBookmarks().add(changedYahoo);
+        settings.getBookmarks().add(removedTemplate);
+        settings.getBookmarks().add(separator);
+
+        client.setVersion(70);
+        ClientFactory.upgradeModel(client);
+
+        assertThat(client.getVersion(), is(Client.CURRENT_VERSION));
+
+        assertThat(oldYahoo.getTemplateId(), is("yahoo"));
+        assertThat(oldYahoo.getPattern(), is("https://finance.yahoo.com/quote/{tickerSymbol}"));
+        assertThat(oldYahoo.getLabel(), is("finance.yahoo.com"));
+
+        assertThat(currentOnvista.getTemplateId(), is("onvista"));
+
+        assertThat(renamedAriva.getTemplateId(), is(nullValue()));
+        assertThat(renamedAriva.getLabel(), is("Ariva"));
+        assertThat(custom.getTemplateId(), is(nullValue()));
+        assertThat(changedYahoo.getTemplateId(), is(nullValue()));
+        assertThat(changedYahoo.getPattern(), is("https://finance.yahoo.com/quote/{tickerSymbol}/news"));
+        assertThat(removedTemplate.getTemplateId(), is(nullValue()));
+        assertThat(separator.getTemplateId(), is(nullValue()));
+        assertThat(separator.isSeparator(), is(true));
+
+        assertThat(settings.getBookmarks().size(), is(7));
+    }
+
+    @Test
+    public void testUpgradeKeepsOnlyFirstBookmarkOfSameTemplate()
+    {
+        var client = new Client();
+        var settings = client.getSettings();
+        settings.clearBookmarks();
+
+        var formerYahoo = new Bookmark("Yahoo Finance", "http://de.finance.yahoo.com/q?s={tickerSymbol}");
+        var custom = new Bookmark("my bank", "https://example.com/{isin}");
+        var separator = new Bookmark("-", "");
+        var currentYahoo = new Bookmark("finance.yahoo.com", "https://finance.yahoo.com/quote/{tickerSymbol}");
+        var renamedYahoo = new Bookmark("My Yahoo", "https://finance.yahoo.com/quote/{tickerSymbol}");
+        var sameCustom = new Bookmark("my bank", "https://example.com/{isin}");
+        var secondSeparator = new Bookmark("-", "");
+
+        settings.getBookmarks().addAll(List.of(formerYahoo, custom, separator, currentYahoo, renamedYahoo,
+                        sameCustom, secondSeparator));
+
+        client.setVersion(70);
+        ClientFactory.upgradeModel(client);
+
+        // renamed and own bookmarks and separators are kept
+        assertThat(settings.getBookmarks(), is(List.of(formerYahoo, custom, separator, renamedYahoo, sameCustom,
+                        secondSeparator)));
+        assertThat(renamedYahoo.getTemplateId(), is(nullValue()));
+        assertThat(formerYahoo.getTemplateId(), is("yahoo"));
+        assertThat(formerYahoo.getPattern(), is("https://finance.yahoo.com/quote/{tickerSymbol}"));
     }
 
     private static Client clientWithLinkedAndUnlinkedBookmark()

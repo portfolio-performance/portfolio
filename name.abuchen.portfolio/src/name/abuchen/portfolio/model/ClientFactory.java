@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -970,6 +971,8 @@ public class ClientFactory
                 // added exDate date field
             case 69: // NOSONAR
                 // add (optional) weight to client filter
+            case 70: // NOSONAR
+                linkBookmarksToTemplates(client);
 
                 client.setVersion(Client.CURRENT_VERSION);
                 break;
@@ -1822,6 +1825,38 @@ public class ClientFactory
 
         for (var t : client.getTaxonomies())
             t.setSource(null);
+    }
+
+    private static void linkBookmarksToTemplates(Client client)
+    {
+        // bookmarks used to be copies of the templates; link the unchanged
+        // ones (also with patterns of earlier versions) so that they receive
+        // future updates, see #3811. Bookmarks renamed by the user are kept as
+        // they are. If a file contains the former and the current version of a
+        // template, both would become the same bookmark; keep only the first
+        // one.
+
+        var linkedTemplateIds = new HashSet<String>();
+
+        for (var iterator = client.getSettings().getBookmarks().iterator(); iterator.hasNext();)
+        {
+            var bookmark = iterator.next();
+
+            if (bookmark.isSeparator())
+                continue;
+
+            var template = ClientSettings.getBookmarkTemplates().stream() //
+                            .filter(t -> t.matches(bookmark)) //
+                            .findFirst();
+
+            if (template.isEmpty())
+                continue;
+
+            if (linkedTemplateIds.add(template.get().getId()))
+                bookmark.linkTemplate(template.get());
+            else
+                iterator.remove();
+        }
     }
 
     private static synchronized XStream xstreamReader()
