@@ -296,8 +296,22 @@ public class DashboardView extends AbstractHistoricView
 
         private void applyResults(Map<WidgetDelegate<Object>, Object> data, Map<Widget, Object> cache)
         {
+            if (isBuildingWidgets)
+            {
+                // the controls are not built yet - apply the results once the
+                // dashboard is complete (see #selectDashboard)
+                Runnable previous = pendingResults;
+                pendingResults = () -> {
+                    if (previous != null)
+                        previous.run();
+                    applyResults(data, cache);
+                };
+                return;
+            }
+
             data.entrySet().stream() //
-                            .filter(entry -> !entry.getKey().getTitleControl().isDisposed()) //
+                            .filter(entry -> entry.getKey().getTitleControl() != null
+                                            && !entry.getKey().getTitleControl().isDisposed()) //
                             .forEach(entry -> {
                                 try
                                 {
@@ -341,6 +355,15 @@ public class DashboardView extends AbstractHistoricView
 
     private ExecutorService executor;
     private BlockingQueue<TaskBatch> workQueue;
+
+    /**
+     * True while the widget controls of a dashboard are built. Results
+     * calculated in the background are applied only afterwards because the
+     * event loop can run while controls are created (for example when an
+     * embedded browser is initialized).
+     */
+    private boolean isBuildingWidgets;
+    private Runnable pendingResults;
 
     @PostConstruct
     protected void postContruct()
@@ -877,12 +900,60 @@ public class DashboardView extends AbstractHistoricView
         for (Control column : container.getChildren())
             column.dispose();
 
-        buildColumns(createDelegates(board.getColumns()));
+        // Create the delegates first and start calculating the missing results
+        // right away. The calculation does not need the controls, hence it runs
+        // in the background while the controls are built.
+        Map<Widget, WidgetDelegate<Object>> delegates = createDelegates(board.getColumns());
+
+        Map<Widget, Object> currentCache = this.dashboardData.getResultCache();
+        Map<WidgetDelegate<Object>, Object> cachedResults = new HashMap<>();
+        Map<WidgetDelegate<Object>, Supplier<Object>> tasks = new HashMap<>();
+        for (WidgetDelegate<Object> delegate : delegates.values())
+        {
+            Object data = currentCache.get(delegate.getWidget());
+            if (data != null)
+                cachedResults.put(delegate, data);
+            else
+                tasks.put(delegate, delegate.getUpdateTask());
+        }
+
+        calculateInBackground(tasks, currentCache);
+
+        isBuildingWidgets = true;
+        try
+        {
+            buildColumns(delegates);
+        }
+        finally
+        {
+            isBuildingWidgets = false;
+        }
 
         container.layout(true);
+
+        // clearing the results replaces the result cache map
+        if (this.dashboardData.getResultCache() != currentCache)
+        {
+            // The results were discarded while the controls were built (e.g.
+            // the model or the reporting period changed while a browser
+            // control processed events). The cached and pending results may be
+            // outdated and widgets built afterwards were not recalculated.
+            pendingResults = null;
+            updateWidgets();
+            return;
+        }
+
+        cachedResults.forEach(
+                        (delegate, data) -> delegate.update(DashboardData.EMPTY_RESULT.equals(data) ? null : data));
+
         updateScrolledCompositeMinSize();
 
-        updateWidgets();
+        if (pendingResults != null)
+        {
+            Runnable results = pendingResults;
+            pendingResults = null;
+            results.run();
+        }
     }
 
     private void createNewDashboard()
