@@ -40,7 +40,6 @@ import org.eclipse.swt.widgets.Text;
 
 import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.AttributeType.ImageConverter;
-import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
@@ -359,11 +358,8 @@ public class AttributesPage extends AbstractPage implements IMenuListener
         for (AttributeDesignation d : model.getAttributes())
             existing.add(d.getType());
 
-        model.getClient() //
-                        .getSettings() //
-                        .getAttributeTypes() //
+        model.getAvailableAttributeTypes().stream() //
                         .filter(a -> !existing.contains(a)) //
-                        .filter(a -> a.supports(Security.class)) //
                         .forEach(attribute -> addMenu(manager, attribute));
     }
 

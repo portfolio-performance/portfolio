@@ -301,6 +301,7 @@ import name.abuchen.portfolio.ui.util.BindingHelper;
 
     private List<TaxonomyDesignation> taxonomies = new ArrayList<>();
     private List<AttributeDesignation> attributes = new ArrayList<>();
+    private final List<AttributeType> availableAttributeTypes = new ArrayList<>();
 
     private Map<String, String> feedProperties = new HashMap<>();
 
@@ -337,6 +338,11 @@ import name.abuchen.portfolio.ui.util.BindingHelper;
                             AttributeDesignation designation = new AttributeDesignation(a, securityAttributes.get(a));
                             attributes.add(designation);
                         });
+
+        client.getSettings().getAttributeTypes().filter(a -> a.supports(Security.class))
+                        .forEach(availableAttributeTypes::add);
+        if (client.getSettings().getOptionalDarkLogoAttributeType(Security.class).isEmpty())
+            availableAttributeTypes.add(client.getSettings().createDarkLogoAttributeType(Security.class));
 
         security.getProperties().filter(p -> p.getType() == SecurityProperty.Type.FEED)
                         .forEach(p -> feedProperties.put(p.getName(), p.getValue()));
@@ -526,6 +532,15 @@ import name.abuchen.portfolio.ui.util.BindingHelper;
         return attributes;
     }
 
+    /**
+     * Returns the attribute types the user can choose from, including the dark
+     * logo if the file does not have it yet.
+     */
+    public List<AttributeType> getAvailableAttributeTypes()
+    {
+        return availableAttributeTypes;
+    }
+
     public String getFeedProperty(String name)
     {
         return feedProperties.get(name);
@@ -544,10 +559,22 @@ import name.abuchen.portfolio.ui.util.BindingHelper;
     @Override
     public void applyChanges()
     {
+        addMissingAttributeTypes();
+
         // set all attributes to the current security
         setAttributes(security);
         for (TaxonomyDesignation designation : taxonomies)
             designation.applyChanges();
+    }
+
+    private void addMissingAttributeTypes()
+    {
+        var settings = getClient().getSettings();
+        for (var attribute : attributes)
+        {
+            if (settings.getAttributeTypeIndexOf(attribute.getType()) < 0)
+                settings.addAttributeType(attribute.getType());
+        }
     }
 
     public IStatus validateAssignments()
