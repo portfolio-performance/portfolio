@@ -546,15 +546,53 @@ public class DashboardView extends AbstractHistoricView
         scrolledComposite.setMinSize(size);
     }
 
-    private void buildColumns()
+    private void buildColumns(Map<Widget, WidgetDelegate<Object>> delegates)
     {
         for (Dashboard.Column column : dashboard.getColumns())
-            buildColumn(container, column);
+            buildColumn(container, column, delegates);
 
         this.dashboardData.getStylingEngine().style(container);
     }
 
+    /**
+     * Creates the delegates of all known widget types without creating any
+     * controls.
+     */
+    private Map<Widget, WidgetDelegate<Object>> createDelegates(List<Dashboard.Column> columns)
+    {
+        Map<Widget, WidgetDelegate<Object>> delegates = new HashMap<>();
+
+        for (Dashboard.Column column : columns)
+        {
+            for (Dashboard.Widget widget : column.getWidgets())
+            {
+                try
+                {
+                    WidgetFactory factory = WidgetFactory.valueOf(widget.getType());
+                    if (factory == null)
+                        continue;
+
+                    @SuppressWarnings("unchecked")
+                    WidgetDelegate<Object> delegate = (WidgetDelegate<Object>) createDelegate(factory, widget);
+                    delegates.put(widget, delegate);
+                }
+                catch (IllegalArgumentException e)
+                {
+                    // do nothing -> just skip the unknown widget type
+                }
+            }
+        }
+
+        return delegates;
+    }
+
     private Composite buildColumn(Composite composite, Dashboard.Column column)
+    {
+        return buildColumn(composite, column, createDelegates(List.of(column)));
+    }
+
+    private Composite buildColumn(Composite composite, Dashboard.Column column,
+                    Map<Widget, WidgetDelegate<Object>> delegates)
     {
         Composite columnControl = new Composite(composite, SWT.NONE);
         columnControl.setData(column);
@@ -574,17 +612,17 @@ public class DashboardView extends AbstractHistoricView
 
         for (Dashboard.Widget widget : column.getWidgets())
         {
+            WidgetDelegate<Object> delegate = delegates.get(widget);
+            if (delegate == null)
+                continue;
+
             try
             {
-                WidgetFactory factory = WidgetFactory.valueOf(widget.getType());
-                if (factory == null)
-                    continue;
-
-                buildDelegateAndMoveAboveFiller(columnControl, factory, widget);
+                buildControlAndMoveAboveElement(columnControl, delegate, filler);
             }
             catch (IllegalArgumentException e)
             {
-                // do nothing -> just skip the unknown widget type
+                // do nothing -> just skip the widget
             }
         }
 
@@ -662,11 +700,23 @@ public class DashboardView extends AbstractHistoricView
     private Pair<WidgetDelegate<?>, Composite> buildDelegateAndMoveAboveElement(Composite columnControl,
                     WidgetFactory widgetType, Dashboard.Widget widget, Composite elementToMoveAbove)
     {
+        WidgetDelegate<?> delegate = createDelegate(widgetType, widget);
+        Composite element = buildControlAndMoveAboveElement(columnControl, delegate, elementToMoveAbove);
+        return new Pair<>(delegate, element);
+    }
+
+    private WidgetDelegate<?> createDelegate(WidgetFactory widgetType, Dashboard.Widget widget)
+    {
         WidgetDelegate<?> delegate = widgetType.constructDelegate(widget, dashboardData);
         inject(delegate);
+        return delegate;
+    }
 
+    private Composite buildControlAndMoveAboveElement(Composite columnControl, WidgetDelegate<?> delegate,
+                    Composite elementToMoveAbove)
+    {
         Composite element = delegate.createControl(columnControl, resources);
-        element.setData(widget);
+        element.setData(delegate.getWidget());
         element.setData(DELEGATE_KEY, delegate);
 
         if (elementToMoveAbove != null)
@@ -688,7 +738,7 @@ public class DashboardView extends AbstractHistoricView
         }
 
         GridDataFactory.fillDefaults().grab(true, false).applyTo(element);
-        return new Pair<>(delegate, element);
+        return element;
     }
 
     private String buildToolTip(WidgetDelegate<?> delegate)
@@ -827,7 +877,7 @@ public class DashboardView extends AbstractHistoricView
         for (Control column : container.getChildren())
             column.dispose();
 
-        buildColumns();
+        buildColumns(createDelegates(board.getColumns()));
 
         container.layout(true);
         updateScrolledCompositeMinSize();
