@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import name.abuchen.portfolio.Messages;
@@ -18,6 +18,18 @@ import name.abuchen.portfolio.model.ConfigurationSet.WellKnownConfigurationSets;
 
 public class ClientSettings
 {
+    /**
+     * Name of the logo attribute. The logo is looked up by name, therefore the
+     * name must not be translated.
+     */
+    public static final String LOGO_ATTRIBUTE_NAME = "Logo"; //$NON-NLS-1$
+
+    /**
+     * Name of the attribute holding the logo for the dark theme. Like the logo,
+     * it is looked up by name and therefore must not be translated.
+     */
+    public static final String LOGO_DARK_ATTRIBUTE_NAME = "Logo (dark)"; //$NON-NLS-1$
+
     private List<Bookmark> bookmarks;
     private List<AttributeType> attributeTypes;
     private Map<String, ConfigurationSet> configurationSets;
@@ -90,23 +102,9 @@ public class ClientSettings
 
     private void addDefaultAttributeTypes()
     {
-        Function<Class<? extends Attributable>, AttributeType> factory = target -> {
-            AttributeType logoType = new AttributeType("logo"); //$NON-NLS-1$
-
-            // Since we look up the logo by name, the name must not be
-            // translated. We cannot use the id because the user cannot edit it.
-            logoType.setName("Logo"); //$NON-NLS-1$
-            logoType.setColumnLabel(Messages.AttributesLogoColumn);
-            logoType.setTarget(target);
-            logoType.setType(String.class);
-            logoType.setConverter(ImageConverter.class);
-            return logoType;
-        };
-
-        attributeTypes.add(factory.apply(Security.class));
-        attributeTypes.add(factory.apply(Account.class));
-        attributeTypes.add(factory.apply(Portfolio.class));
-        attributeTypes.add(factory.apply(InvestmentPlan.class));
+        var targets = List.of(Security.class, Account.class, Portfolio.class, InvestmentPlan.class);
+        targets.forEach(this::getOrCreateLogoAttributeType);
+        targets.forEach(this::getOrCreateDarkLogoAttributeType);
 
         AttributeType ter = new AttributeType("ter"); //$NON-NLS-1$
         ter.setName(Messages.AttributesTERName);
@@ -247,11 +245,70 @@ public class ClientSettings
         configurationSets.putAll(newSets);
     }
 
-    @SuppressWarnings("unchecked")
     public Optional<AttributeType> getOptionalLogoAttributeType(Class<? extends Object> type)
     {
+        return getOptionalImageAttributeType(type, LOGO_ATTRIBUTE_NAME);
+    }
+
+    /**
+     * Returns the attribute type holding the logo variant that is shown when
+     * the dark theme is active. Files created by older versions do not have it
+     * until it is used for the first time.
+     */
+    public Optional<AttributeType> getOptionalDarkLogoAttributeType(Class<? extends Object> type)
+    {
+        return getOptionalImageAttributeType(type, LOGO_DARK_ATTRIBUTE_NAME);
+    }
+
+    public AttributeType getOrCreateLogoAttributeType(Class<? extends Attributable> type)
+    {
+        return getOptionalLogoAttributeType(type).orElseGet(() -> {
+            var logo = createImageAttributeType(type, "logo", LOGO_ATTRIBUTE_NAME, Messages.AttributesLogoColumn); //$NON-NLS-1$
+            addAttributeType(logo);
+            return logo;
+        });
+    }
+
+    public AttributeType getOrCreateDarkLogoAttributeType(Class<? extends Attributable> type)
+    {
+        return getOptionalDarkLogoAttributeType(type).orElseGet(() -> {
+            var darkLogo = createDarkLogoAttributeType(type);
+            addAttributeType(darkLogo);
+            return darkLogo;
+        });
+    }
+
+    /**
+     * Creates the attribute type without adding it to the settings, so that a
+     * dialog can offer it and only add it when the user saves.
+     */
+    public AttributeType createDarkLogoAttributeType(Class<? extends Attributable> type)
+    {
+        return createImageAttributeType(type, "logoDark", LOGO_DARK_ATTRIBUTE_NAME, //$NON-NLS-1$
+                        Messages.AttributesLogoDarkColumn);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Optional<AttributeType> getOptionalImageAttributeType(Class<? extends Object> type, String name)
+    {
         return getAttributeTypes().filter(t -> t.getConverter() instanceof AttributeType.ImageConverter
-                        && t.getName().equalsIgnoreCase("logo") //$NON-NLS-1$
+                        && t.getName().equalsIgnoreCase(name)
                         && t.supports((Class<? extends Attributable>) type)).findFirst();
+    }
+
+    private AttributeType createImageAttributeType(Class<? extends Attributable> type, String id, String name,
+                    String columnLabel)
+    {
+        // the default id is still taken if the user has renamed the attribute;
+        // values are stored by id, so sharing it would overwrite the image
+        var isIdTaken = getAttributeTypes().anyMatch(t -> id.equals(t.getId()) && t.supports(type));
+
+        var attributeType = new AttributeType(isIdTaken ? UUID.randomUUID().toString() : id);
+        attributeType.setName(name);
+        attributeType.setColumnLabel(columnLabel);
+        attributeType.setTarget(type);
+        attributeType.setType(String.class);
+        attributeType.setConverter(ImageConverter.class);
+        return attributeType;
     }
 }
