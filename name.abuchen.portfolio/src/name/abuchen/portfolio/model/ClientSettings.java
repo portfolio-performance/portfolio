@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import name.abuchen.portfolio.Messages;
@@ -45,47 +46,93 @@ public class ClientSettings
             configurationSets = new HashMap<>();
     }
 
+    @SuppressWarnings("nls")
+    private static final class BookmarkTemplates
+    {
+        private static final List<BookmarkTemplate> ALL = List.of( //
+                        new BookmarkTemplate("yahoo", "finance.yahoo.com",
+                                        "https://finance.yahoo.com/quote/{tickerSymbol}", //
+                                        List.of("Yahoo Finance"), //
+                                        List.of("http://de.finance.yahoo.com/q?s={tickerSymbol}",
+                                                        "http://finance.yahoo.com/quote/{tickerSymbol}")),
+                        new BookmarkTemplate("onvista", "onvista.de",
+                                        "https://www.onvista.de/suche.html?SEARCH_VALUE={isin}", //
+                                        List.of("OnVista"), //
+                                        List.of("http://www.onvista.de/suche.html?SEARCH_VALUE={isin}&SELECTED_TOOL=ALL_TOOLS",
+                                                        "http://www.onvista.de/suche.html?SEARCH_VALUE={isin}")),
+                        new BookmarkTemplate("finanzen-net", "finanzen.net",
+                                        "https://www.finanzen.net/suchergebnis.asp?frmAktiensucheTextfeld={isin}", //
+                                        List.of("Finanzen.net"), //
+                                        List.of("http://www.finanzen.net/suchergebnis.asp?frmAktiensucheTextfeld={isin}")),
+                        new BookmarkTemplate("ariva", "ariva.de", "https://www.ariva.de/{isin}", //
+                                        List.of(), //
+                                        List.of("http://www.ariva.de/{isin}")),
+                        new BookmarkTemplate("justetf", "justetf.com  (ETF)",
+                                        "https://www.justetf.com/etf-profile.html?isin={isin}", //
+                                        List.of("justETF"), //
+                                        List.of("https://www.justetf.com/de/etf-profile.html?isin={isin}")),
+                        new BookmarkTemplate("fondsweb", "fondsweb.com", "https://www.fondsweb.com/{isin}", //
+                                        List.of("fondsweb.de"), //
+                                        List.of("http://www.fondsweb.de/{isin}", "http://www.fondsweb.com/{isin}")),
+                        new BookmarkTemplate("morningstar", "morningstar.de",
+                                        "https://www.morningstar.de/de/funds/SecuritySearchResults.aspx?type=ALL&search={isin}", //
+                                        List.of("Morningstar.de"), //
+                                        List.of("http://www.morningstar.de/de/funds/SecuritySearchResults.aspx?type=ALL&search={isin}")),
+                        new BookmarkTemplate("extraetf", "extraETF.com (ETF)", "https://extraetf.com/etf-profile/{isin}", //
+                                        List.of("extraETF.com"), //
+                                        List.of()),
+                        new BookmarkTemplate("alleaktien", "alleaktien.de (" + Messages.LabelSearchShare + ")",
+                                        "https://www.alleaktien.de/data/{isin}", //
+                                        List.of("Alle Aktien Kennzahlen"), //
+                                        List.of("https://www.alleaktien.de/quantitativ/{isin}/")),
+                        new BookmarkTemplate("comdirect-shares", "comdirect.de (" + Messages.LabelSearchShare + ")",
+                                        "https://www.comdirect.de/inf/aktien/{isin}", //
+                                        List.of("Comdirect (Aktien)"), //
+                                        List.of()),
+                        new BookmarkTemplate("comdirect-etf", "comdirect.de (ETF)",
+                                        "https://www.comdirect.de/inf/etfs/{isin}"),
+                        new BookmarkTemplate("divvydiary", "divvydiary.com", "https://divvydiary.com/symbols/{isin}", //
+                                        List.of("DivvyDiary"), //
+                                        List.of()),
+                        new BookmarkTemplate("trackingdifferences", "trackingdifferences.com (ETF)",
+                                        "https://www.trackingdifferences.com/ETF/ISIN/{isin}", //
+                                        List.of("Tracking Differences"), //
+                                        List.of()),
+                        new BookmarkTemplate("tradingview", "tradingview.com",
+                                        "https://www.tradingview.com/chart/?symbol=XETR:{tickerSymbolPrefix}"),
+                        new BookmarkTemplate("cnbc", "cnbc.com (" + Messages.LabelSearchShare + ")",
+                                        "https://www.cnbc.com/quotes/{tickerSymbolPrefix}"),
+                        new BookmarkTemplate("nasdaq", "nasdaq.com (" + Messages.LabelSearchShare + ")",
+                                        "https://www.nasdaq.com/market-activity/stocks/{tickerSymbolPrefix}"),
+                        new BookmarkTemplate("aktienfinder", "aktienfinder.net (" + Messages.LabelSearchShare + ")",
+                                        "https://aktienfinder.net/aktien-profil/{isin}"),
+                        new BookmarkTemplate("aktien-guide", "aktien.guide (" + Messages.LabelSearchShare + ")",
+                                        "http://aktien.guide/isin/aktien/{isin}"));
+
+        private static final Map<String, BookmarkTemplate> BY_ID = ALL.stream()
+                        .collect(Collectors.toMap(BookmarkTemplate::getId, t -> t));
+
+        private BookmarkTemplates()
+        {
+        }
+    }
+
+    public static List<BookmarkTemplate> getBookmarkTemplates()
+    {
+        return BookmarkTemplates.ALL;
+    }
+
+    public static Optional<BookmarkTemplate> getBookmarkTemplate(String id)
+    {
+        return Optional.ofNullable(BookmarkTemplates.BY_ID.get(id));
+    }
+
+    /**
+     * Returns new bookmarks linked to all bookmark templates.
+     */
     public static List<Bookmark> getDefaultBookmarks()
     {
-        List<Bookmark> answer = new ArrayList<>();
-
-        answer.add(new Bookmark("finance.yahoo.com", //$NON-NLS-1$
-                        "https://finance.yahoo.com/quote/{tickerSymbol}")); //$NON-NLS-1$
-        answer.add(new Bookmark("onvista.de", //$NON-NLS-1$
-                        "https://www.onvista.de/suche.html?SEARCH_VALUE={isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("finanzen.net", //$NON-NLS-1$
-                        "https://www.finanzen.net/suchergebnis.asp?frmAktiensucheTextfeld={isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("ariva.de", //$NON-NLS-1$
-                        "https://www.ariva.de/{isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("justetf.com  (ETF)", //$NON-NLS-1$
-                        "https://www.justetf.com/etf-profile.html?isin={isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("fondsweb.com", //$NON-NLS-1$
-                        "https://www.fondsweb.com/{isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("morningstar.de", //$NON-NLS-1$
-                        "https://www.morningstar.de/de/funds/SecuritySearchResults.aspx?type=ALL&search={isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("extraETF.com (ETF)", //$NON-NLS-1$
-                        "https://extraetf.com/etf-profile/{isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("alleaktien.de (" + Messages.LabelSearchShare + ")", //$NON-NLS-1$ //$NON-NLS-2$
-                        "https://www.alleaktien.de/data/{isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("comdirect.de (" + Messages.LabelSearchShare + ")", //$NON-NLS-1$ //$NON-NLS-2$
-                        "https://www.comdirect.de/inf/aktien/{isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("comdirect.de (ETF)", //$NON-NLS-1$
-                        "https://www.comdirect.de/inf/etfs/{isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("divvydiary.com", //$NON-NLS-1$
-                        "https://divvydiary.com/symbols/{isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("trackingdifferences.com (ETF)", //$NON-NLS-1$
-                        "https://www.trackingdifferences.com/ETF/ISIN/{isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("tradingview.com", //$NON-NLS-1$
-                        "https://www.tradingview.com/chart/?symbol=XETR:{tickerSymbolPrefix}")); //$NON-NLS-1$
-        answer.add(new Bookmark("cnbc.com (" + Messages.LabelSearchShare + ")", //$NON-NLS-1$ //$NON-NLS-2$
-                        "https://www.cnbc.com/quotes/{tickerSymbolPrefix}")); //$NON-NLS-1$
-        answer.add(new Bookmark("nasdaq.com (" + Messages.LabelSearchShare + ")", //$NON-NLS-1$ //$NON-NLS-2$
-                        "https://www.nasdaq.com/market-activity/stocks/{tickerSymbolPrefix}")); //$NON-NLS-1$
-        answer.add(new Bookmark("aktienfinder.net (" + Messages.LabelSearchShare + ")", //$NON-NLS-1$ //$NON-NLS-2$
-                        "https://aktienfinder.net/aktien-profil/{isin}")); //$NON-NLS-1$
-        answer.add(new Bookmark("aktien.guide (" + Messages.LabelSearchShare + ")", //$NON-NLS-1$ //$NON-NLS-2$
-                        "http://aktien.guide/isin/aktien/{isin}")); //$NON-NLS-1$
-        return answer;
+        return new ArrayList<>(getBookmarkTemplates().stream().map(BookmarkTemplate::toBookmark).toList());
     }
 
     private void addDefaultAttributeTypes()
