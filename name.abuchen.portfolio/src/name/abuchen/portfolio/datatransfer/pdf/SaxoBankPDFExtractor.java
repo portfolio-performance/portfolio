@@ -65,7 +65,7 @@ public class SaxoBankPDFExtractor extends AbstractPDFExtractor
                                         .section("name").optional() //
                                         .match("^ETF$") //
                                         .match("^(?<name>.*)$") //
-                                        .match("^Instrument (Handelszeit|Ausführungszeit|Trade time) .*$") //
+                                        .match("^Instrument (Handelszeit|Ausführungszeit|Trade time|Execution Time) .*$") //
                                         .assign((ctx, v) -> ctx.put("name", trim(v.get("name")))));
 
         this.addDocumentTyp(type);
@@ -160,7 +160,7 @@ public class SaxoBankPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("name1", "isin", "tickerSymbol", "currency") //
                                                         .documentContext("name") //
-                                                        .match("^Instrument (Handelszeit|Ausführungszeit|Trade time) .*$") //
+                                                        .match("^Instrument (Handelszeit|Ausführungszeit|Trade time|Execution Time) .*$") //
                                                         .match("^(?<name1>.*)$") //
                                                         .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (Valuta|Value).*$") //
                                                         .match("^Symbol (?<tickerSymbol>[A-Z0-9\\._-]{1,10}(?:\\.[A-Z]{1,4})?):.*$") //
@@ -197,10 +197,15 @@ public class SaxoBankPDFExtractor extends AbstractPDFExtractor
                                         // ISIN IE00B6R52259 Value Date 07-Aug-2025
                                         // Symbol SSAC_CHF:xswx Order ID 5311227095
                                         // Venue Exchange Price 80,4666 CHF
+                                        //
+                                        // Instrument iShares Physical Gold ETC Execution Time 23-Nov-2026 13:02:20
+                                        // ISIN IE00B4ND3602 Value Date 25-Nov-2026
+                                        // Symbol PPFB:xetr Order ID 5464607740
+                                        // Primary Exchange Deutsche Börse (Indices & ETFs) Traded Value -1,987.88 EUR
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("name", "isin", "tickerSymbol", "currency") //
-                                                        .match("^Instrument (?<name>.*) Trade time.*$") //
+                                                        .match("^Instrument (?<name>.*) (Trade time|Execution Time).*$") //
                                                         .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) Value.*$") //
                                                         .match("^Symbol (?<tickerSymbol>[A-Z0-9\\._-]{1,10}(?:\\.[A-Z]{1,4})?):.*$") //
                                                         .match("^.*Traded Value (\\-)?[\\.,'\\d]+ (?<currency>[A-Z]{3})$") //
@@ -261,10 +266,11 @@ public class SaxoBankPDFExtractor extends AbstractPDFExtractor
                                         // Instrument iShares Core MSCI World UCITS ETF Handelszeit 05-Dez-2024 11:21:27
                                         // Instrument Vanguard FTSE Developed World UCITS ETF Ausführungszeit 11-Nov-2026 13:31:37
                                         // Instrument Virtus Infracap US Preferred Stock ETF Trade time 09-Apr-2025 19:47:57
+                                        // Instrument iShares Physical Gold ETC Execution Time 23-Nov-2026 13:02:20
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "time") //
-                                                        .match("^.*(Handelszeit|Ausführungszeit|Trade time) (?<date>[\\d]{2}\\-[^\\-]+\\-[\\d]{4}) (?<time>[\\d]{2}\\:[\\d]{2}\\:[\\d]{2})$") //
+                                                        .match("^.*(Handelszeit|Ausführungszeit|Trade time|Execution Time) (?<date>[\\d]{2}\\-[^\\-]+\\-[\\d]{4}) (?<time>[\\d]{2}\\:[\\d]{2}\\:[\\d]{2})$") //
                                                         .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time")))))
 
                         .oneOf( //
@@ -388,10 +394,11 @@ public class SaxoBankPDFExtractor extends AbstractPDFExtractor
                         // Instrument iShares Core MSCI World UCITS ETF Handelszeit 05-Dez-2024 11:21:27
                         // Instrument Vanguard FTSE Developed World UCITS ETF Ausführungszeit 11-Nov-2026 13:31:37
                         // Instrument Virtus Infracap US Preferred Stock ETF Trade time 09-Apr-2025 19:47:57
+                        // Instrument iShares Physical Gold ETC Execution Time 23-Nov-2026 13:02:20
                         // @formatter:on
                         .section("date", "time").optional() //
                         .documentContext("currency") //
-                        .match("^.*(Handelszeit|Ausführungszeit|Trade time) (?<date>[\\d]{2}\\-[^\\-]+\\-[\\d]{4}) (?<time>[\\d]{2}\\:[\\d]{2}\\:[\\d]{2})$") //
+                        .match("^.*(Handelszeit|Ausführungszeit|Trade time|Execution Time) (?<date>[\\d]{2}\\-[^\\-]+\\-[\\d]{4}) (?<time>[\\d]{2}\\:[\\d]{2}\\:[\\d]{2})$") //
                         .assign((t, v) -> {
                             t.setDateTime(asDate(v.get("date"), v.get("time")));
                             t.setCurrencyCode(v.get("currency"));

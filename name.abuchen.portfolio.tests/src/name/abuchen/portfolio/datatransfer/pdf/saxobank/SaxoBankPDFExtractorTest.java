@@ -904,6 +904,40 @@ public class SaxoBankPDFExtractorTest
     }
 
     @Test
+    public void testSecurityBuy09()
+    {
+        var extractor = new SaxoBankPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy09.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("IE00B4ND3602"), hasWkn(null), hasTicker("PPFB"), //
+                        hasName("iShares Physical Gold ETC"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check buy sell transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-11-23T13:02:20"), hasShares(31.00), //
+                        hasSource("Buy09.txt"), //
+                        hasNote("Order ID 5464607740 | Trade ID 6952951877"), //
+                        hasAmount("EUR", 1990.88), hasGrossValue("EUR", 1987.88), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 3.00))));
+    }
+
+    @Test
     public void testCashTransfer01()
     {
         var extractor = new SaxoBankPDFExtractor(new Client());
