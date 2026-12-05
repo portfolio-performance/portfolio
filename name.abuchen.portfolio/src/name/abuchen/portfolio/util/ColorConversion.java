@@ -86,4 +86,60 @@ public class ColorConversion
     {
         return toHex(darker(hex2RGB(hex)));
     }
+
+    /** relative luminance as defined by WCAG 2 */
+    public static float luminance(RGB rgb)
+    {
+        return 0.2126f * linear(rgb.red) + 0.7152f * linear(rgb.green) + 0.0722f * linear(rgb.blue);
+    }
+
+    /** sRGB channel (0 to 255) to linear light (0 to 1) */
+    public static float linear(int channel)
+    {
+        float c = channel / 255f;
+        return c <= 0.04045f ? c / 12.92f : (float) Math.pow((c + 0.055f) / 1.055f, 2.4f);
+    }
+
+    /**
+     * The lowest brightness at which the color reaches the given relative
+     * luminance, or 1 if even full brightness does not.
+     */
+    public static float brightnessFor(float hue, float saturation, float luminance)
+    {
+        // luminance grows with the brightness
+        float low = 0f;
+        float high = 1f;
+        for (int ii = 0; ii < 20; ii++)
+        {
+            float mid = (low + high) / 2f;
+            if (luminance(new RGB(hue, saturation, mid)) < luminance)
+                low = mid;
+            else
+                high = mid;
+        }
+        return high;
+    }
+
+    /**
+     * The highest saturation, up to the given one, at which the color reaches
+     * the given relative luminance at full brightness.
+     */
+    public static float saturationFor(float hue, float saturation, float luminance)
+    {
+        if (luminance(new RGB(hue, saturation, 1f)) >= luminance)
+            return saturation;
+
+        // at full brightness, luminance grows toward white (1) as the saturation drops
+        float pale = 0f;
+        float saturated = saturation;
+        for (int ii = 0; ii < 20; ii++)
+        {
+            float mid = (pale + saturated) / 2f;
+            if (luminance(new RGB(hue, mid, 1f)) >= luminance)
+                pale = mid;
+            else
+                saturated = mid;
+        }
+        return pale;
+    }
 }
