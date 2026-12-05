@@ -43,3 +43,5 @@ Leave existing comments alone unless your change makes them wrong. In reviews, f
 ## Testing Guidelines
 
 Add or update tests for any business logic change, especially in `name.abuchen.portfolio`. Core coverage belongs in `name.abuchen.portfolio.tests`; UI behavior belongs in `name.abuchen.portfolio.ui.tests`. Prefer focused regression tests over broad fixture churn. If changing importers, include realistic sanitized samples and matching extractor tests.
+
+Rules for importers: PDF importers follow `.claude/rules/pdfextractors.md`, CSV importers (broker exports and the generic CSV import) follow `.claude/rules/csvextractors.md`. Read the matching file before changing or reviewing an importer.
