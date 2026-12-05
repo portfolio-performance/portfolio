@@ -123,7 +123,8 @@ import name.abuchen.portfolio.online.impl.YahooFinanceQuoteFeed;
             collectUpdate(items, security, parsed, rawValues, field2column);
 
         getSecurityPrice(FieldCode.DATE, rawValues, field2column)
-                        .ifPresent(price -> items.add(new SecurityPriceItem(security, price)));
+                        .ifPresent(price -> items.add(new SecurityPriceItem(security, price,
+                                        getCurrencyCode(FieldCode.CURRENCY, rawValues, field2column))));
     }
 
     private void collectUpdate(List<Item> items, Security security,

@@ -42,6 +42,20 @@ import name.abuchen.portfolio.ui.Messages;
             entry.addStatus(new ImportAction.Status(Code.WARNING, getMessage(ambiguity)));
     }
 
+    // prices carry no currency, CheckCurrenciesAction cannot check them
+    /* package */ static void checkPriceCurrency(ExtractedEntry entry)
+    {
+        var chosen = entry.getSecurityOverride();
+        if (!(entry.getItem() instanceof Extractor.SecurityPriceItem priceItem) || chosen == null)
+            return;
+
+        var extractedCurrency = priceItem.getExtractedCurrency();
+        var chosenCurrency = chosen.getCurrencyCode();
+        if (extractedCurrency != null && chosenCurrency != null && !extractedCurrency.equals(chosenCurrency))
+            entry.addStatus(new ImportAction.Status(Code.WARNING, MessageFormat
+                            .format(Messages.MsgCheckPriceCurrencyDiffers, extractedCurrency, chosenCurrency)));
+    }
+
     /** Returns null if the security of the entry is not ambiguous. */
     /* package */ static ExtractedEntry getAmbiguousSecurityDependency(ExtractedEntry entry)
     {
