@@ -545,20 +545,32 @@ public class PortfolioPart implements ClientInputListener
         if (item.getViewClass() == null)
             return;
 
-        disposeView();
-
+        // suspend painting while the old view is disposed and the new view is
+        // built. Otherwise a half-built view is painted in between, for
+        // example while an embedded browser or a chart is created for the
+        // first time, and remnants of the previous view become visible.
+        book.setRedraw(false);
         try
         {
-            createView(item.getViewClass(), parameter, item.hideInformationPane());
+            disposeView();
 
-            this.selectedItem = item;
+            try
+            {
+                createView(item.getViewClass(), parameter, item.hideInformationPane());
 
-            this.sidebar.select(item);
+                this.selectedItem = item;
+
+                this.sidebar.select(item);
+            }
+            catch (Exception e)
+            {
+                PortfolioPlugin.log(e);
+                createView(ExceptionView.class, e, true);
+            }
         }
-        catch (Exception e)
+        finally
         {
-            PortfolioPlugin.log(e);
-            createView(ExceptionView.class, e, true);
+            book.setRedraw(true);
         }
     }
 
