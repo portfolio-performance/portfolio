@@ -582,9 +582,22 @@ public interface Extractor
     {
         private Security security;
 
+        /** Null unless the security is a placeholder. */
+        private SecurityCache.Ambiguity ambiguity;
+
         public SecurityItem(Security security)
         {
             this.security = security;
+        }
+
+        public SecurityCache.Ambiguity getAmbiguity()
+        {
+            return ambiguity;
+        }
+
+        public void setAmbiguity(SecurityCache.Ambiguity ambiguity)
+        {
+            this.ambiguity = ambiguity;
         }
 
         @Override
