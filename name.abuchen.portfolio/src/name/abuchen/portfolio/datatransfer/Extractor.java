@@ -751,7 +751,7 @@ public interface Extractor
         @Override
         public void setSecurity(Security security)
         {
-            throw new UnsupportedOperationException();
+            this.security = security;
         }
 
         @Override

@@ -136,7 +136,7 @@ public class ExtractedEntry
             }
             catch (UnsupportedOperationException e)
             {
-                // e.g. security prices: checked as extracted
+                // e.g. updates of security attributes: checked as extracted
             }
         }
 
