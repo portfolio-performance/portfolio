@@ -137,7 +137,9 @@ public class ImportController
                 entry.getItem().apply(action, page);
                 isDirty = true;
 
-                if (entry.getItem() instanceof Extractor.SecurityItem)
+                // an ambiguous security has an item on each page that uses it
+                if (entry.getItem() instanceof Extractor.SecurityItem
+                                && !newSecurities.contains(entry.getItem().getSecurity()))
                 {
                     newSecurities.add(entry.getItem().getSecurity());
                 }

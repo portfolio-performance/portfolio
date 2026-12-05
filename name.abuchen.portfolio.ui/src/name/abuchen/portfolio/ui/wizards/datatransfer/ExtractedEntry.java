@@ -117,6 +117,15 @@ public class ExtractedEntry
         this.securityOverride = securityOverride;
     }
 
+    /** Warnings of another security must be confirmed again. */
+    /* package */ void chooseSecurity(Security security)
+    {
+        if (security != securityOverride && Boolean.TRUE.equals(isImported))
+            isImported = null;
+
+        securityOverride = security;
+    }
+
     /** Returns an action which restores the original securities. */
     static Runnable applySecurityOverrides(List<ExtractedEntry> entries)
     {

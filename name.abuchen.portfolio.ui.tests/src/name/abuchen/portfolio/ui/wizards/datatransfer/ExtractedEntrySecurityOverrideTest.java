@@ -199,6 +199,35 @@ public class ExtractedEntrySecurityOverrideTest
     }
 
     @Test
+    public void testWarningsMustBeConfirmedAgainForAnotherSecurity()
+    {
+        var other = new SecurityBuilder(CurrencyUnit.EUR).addTo(client);
+        purchase.chooseSecurity(other);
+        purchase.setImported(true);
+
+        purchase.chooseSecurity(existing);
+        check();
+        assertThat(purchase.getMaxCode(), is(Code.WARNING));
+        assertThat(purchase.isImported(), is(false));
+
+        // the same security again keeps the confirmation
+        purchase.setImported(true);
+        purchase.chooseSecurity(existing);
+        assertThat(purchase.isImported(), is(true));
+    }
+
+    @Test
+    public void testExcludedEntryStaysExcludedForAnotherSecurity()
+    {
+        purchase.setImported(false);
+        purchase.chooseSecurity(new SecurityBuilder(CurrencyUnit.EUR).addTo(client));
+
+        check();
+        assertThat(purchase.getMaxCode(), is(Code.OK));
+        assertThat(purchase.isImported(), is(false));
+    }
+
+    @Test
     public void testInvestmentPlanMatchIsImported()
     {
         useExistingSecurity(planned);
