@@ -144,6 +144,7 @@ public class StatementOfAssetsHistoryView extends AbstractHistoricView
 
         DataSeriesChartLegend legend = new DataSeriesChartLegend(composite, configurator);
         legend.addSelectionChangedListener(e -> setInformationPaneInput(e.getStructuredSelection().getFirstElement()));
+        legend.connect(chart);
 
         updateTitle(Messages.LabelStatementOfAssetsHistory + " (" + configurator.getConfigurationName() + ")"); //$NON-NLS-1$ //$NON-NLS-2$
         chart.getTitle().setText(getTitle());
@@ -214,6 +215,7 @@ public class StatementOfAssetsHistoryView extends AbstractHistoricView
                             .forEach(series -> seriesBuilder.build(series, interval));
 
             chart.adjustRange();
+            chart.refreshHighlight();
         }
         finally
         {
