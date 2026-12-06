@@ -14,6 +14,7 @@ import jakarta.annotation.PreDestroy;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
+import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.e4.core.contexts.ContextFunction;
 import org.eclipse.e4.core.contexts.ContextInjectionFactory;
@@ -33,6 +34,7 @@ import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.browser.Browser;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.layout.FillLayout;
@@ -545,6 +547,8 @@ public class PortfolioPart implements ClientInputListener
         if (item.getViewClass() == null)
             return;
 
+        clearEmbeddedBrowserArea();
+
         disposeView();
 
         try
@@ -606,6 +610,45 @@ public class PortfolioPart implements ClientInputListener
         view = underConstruction;
         book.showPage(view.getControl());
         view.setFocus();
+    }
+
+    /**
+     * On Windows, the embedded browser (Edge/WebView2) draws its content on
+     * top of the window. The area below the browser is not repainted while
+     * the browser is shown and still contains the view that was shown before.
+     * When the browser is disposed, this stale content becomes visible until
+     * the next view has been painted. Therefore hide the current view and
+     * paint the empty view area before switching to the next view.
+     */
+    private void clearEmbeddedBrowserArea()
+    {
+        if (view == null || !Platform.OS_WIN32.equals(Platform.getOS()))
+            return;
+
+        var control = view.getControl();
+        if (control.isDisposed() || !containsBrowser(control))
+            return;
+
+        control.setVisible(false);
+        book.redraw();
+        book.update();
+    }
+
+    private static boolean containsBrowser(Control control)
+    {
+        if (control instanceof Browser)
+            return true;
+
+        if (control instanceof Composite composite)
+        {
+            for (Control child : composite.getChildren())
+            {
+                if (containsBrowser(child))
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     private void disposeView()
