@@ -135,6 +135,7 @@ public class AdvanceLumpSumView extends AbstractFinanceView
     private Composite taxHeadline;
     private StyledLabel taxAmount;
     private StyledLabel summary;
+    private Composite emptyReportHint;
     private TreeViewer viewer;
     private ShowHideColumnHelper columns;
     private DropDown yearDropDown;
@@ -304,6 +305,19 @@ public class AdvanceLumpSumView extends AbstractFinanceView
 
         summary = new StyledLabel(container, SWT.WRAP);
         GridDataFactory.fillDefaults().grab(true, false).indent(5, 5).applyTo(summary);
+
+        emptyReportHint = new Composite(container, SWT.BORDER);
+        GridLayoutFactory.swtDefaults().numColumns(2).applyTo(emptyReportHint);
+        var hintLayout = GridDataFactory.fillDefaults().grab(true, false).create();
+        hintLayout.exclude = true;
+        emptyReportHint.setLayoutData(hintLayout);
+        emptyReportHint.setVisible(false);
+
+        var infoIcon = new Label(emptyReportHint, SWT.NONE);
+        infoIcon.setImage(container.getDisplay().getSystemImage(SWT.ICON_INFORMATION));
+        var hint = new StyledLabel(emptyReportHint, SWT.WRAP);
+        hint.setText("<strong>" + TextUtil.escapeHtml(Messages.MsgAdvanceLumpSumEmptyReport) + "</strong>"); //$NON-NLS-1$ //$NON-NLS-2$
+        GridDataFactory.fillDefaults().align(SWT.FILL, SWT.CENTER).grab(true, false).applyTo(hint);
 
         var treeContainer = new Composite(container, SWT.NONE);
         GridDataFactory.fillDefaults().grab(true, true).applyTo(treeContainer);
@@ -652,6 +666,9 @@ public class AdvanceLumpSumView extends AbstractFinanceView
         taxAmount.setText(hasResult ? formatBoldMoney(result.getTotalTax()) : ""); //$NON-NLS-1$
         ((GridData) taxHeadline.getLayoutData()).exclude = !hasResult;
         taxHeadline.setVisible(hasResult);
+        var showEmptyReportHint = hasResult && result.items().isEmpty();
+        ((GridData) emptyReportHint.getLayoutData()).exclude = !showEmptyReportHint;
+        emptyReportHint.setVisible(showEmptyReportHint);
         summary.setText(buildSummary(year, baseInterestRate.orElse(null), result));
         summary.getParent().layout(true);
     }

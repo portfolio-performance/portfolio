@@ -1154,6 +1154,7 @@ public class Messages extends NLS
     public static String MsgAccountMustBeDifferent;
     public static String MsgAccountToMissing;
     public static String MsgAdvanceLumpSumCurrentYear;
+    public static String MsgAdvanceLumpSumEmptyReport;
     public static String MsgAdvanceLumpSumExemptionOrderUsed;
     public static String MsgAdvanceLumpSumInfo;
     public static String MsgAdvanceLumpSumLossUsed;
