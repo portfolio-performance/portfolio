@@ -330,6 +330,20 @@ public class TimelineChart extends Chart // NOSONAR
         return closest != null ? closest.getId() : null;
     }
 
+    public String getHighlightedSeriesId()
+    {
+        return highlightedLine != null ? highlightedLine.getId() : null;
+    }
+
+    /** The color of the data series, not the highlighted or dimmed one. */
+    public Color getOriginalLineColor(ILineSeries<?> series)
+    {
+        if (series == highlightedLine)
+            return highlightedOriginalColor;
+
+        return dimmedOriginalColors.getOrDefault(series, series.getLineColor());
+    }
+
     /** Call after the series were deleted and added again: the new lines are drawn without highlighting. */
     public void refreshHighlight()
     {
