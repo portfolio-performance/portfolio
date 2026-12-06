@@ -241,6 +241,11 @@ ColorPalette {
 	color: #D7D8D8;
 }
 
+.bold {
+	font-family: "#systemfont";
+	font-weight: bold;
+}
+
 .kpi {
 	font-family: "#systemfont";
 	font-weight: normal;
