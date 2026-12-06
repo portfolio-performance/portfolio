@@ -121,6 +121,7 @@ public class StatementOfAssetsHistoryView extends AbstractHistoricView
 
         chart = new TimelineChart(composite);
         chart.setLineWidthConfigurable(false);
+        chart.enableHoverHighlight();
         chart.getTitle().setVisible(false);
 
         chart.getToolTip().reverseLabels(true);
@@ -144,6 +145,10 @@ public class StatementOfAssetsHistoryView extends AbstractHistoricView
 
         DataSeriesChartLegend legend = new DataSeriesChartLegend(composite, configurator);
         legend.addSelectionChangedListener(e -> setInformationPaneInput(e.getStructuredSelection().getFirstElement()));
+        legend.setHoverListener(series -> chart.setHoveredSeries(series != null ? series.getUUID() : null));
+        legend.setPinListener(series -> chart.setPinnedSeries(series != null ? series.getUUID() : null));
+        chart.setHoverListener(legend::setPointedAt);
+        chart.setPinListener(legend::setPinned);
 
         updateTitle(Messages.LabelStatementOfAssetsHistory + " (" + configurator.getConfigurationName() + ")"); //$NON-NLS-1$ //$NON-NLS-2$
         chart.getTitle().setText(getTitle());
@@ -214,6 +219,7 @@ public class StatementOfAssetsHistoryView extends AbstractHistoricView
                             .forEach(series -> seriesBuilder.build(series, interval));
 
             chart.adjustRange();
+            chart.refreshHighlight();
         }
         finally
         {
