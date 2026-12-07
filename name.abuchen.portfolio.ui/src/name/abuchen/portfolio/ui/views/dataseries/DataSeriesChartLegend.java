@@ -73,6 +73,8 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
 
     private DataSeries pinned;
 
+    private String pointedAt;
+
     public DataSeriesChartLegend(Composite parent, DataSeriesConfigurator configurator)
     {
         super(parent, SWT.NONE);
@@ -102,6 +104,31 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
     {
         this.pinListener = listener;
         this.pinEnabled = true;
+    }
+
+    /**
+     * Frames the item of the series with the given UUID while the pointer is on its
+     * line in the chart; <code>null</code> if there is none.
+     */
+    public void setPointedAt(String uuid)
+    {
+        this.pointedAt = uuid;
+
+        for (Control child : getChildren())
+            child.redraw();
+    }
+
+    /**
+     * Shows the series with the given UUID as pinned. Does not call the pin
+     * listener: the chart knows already.
+     */
+    public void setPinned(String uuid)
+    {
+        pinned = configurator.getSelectedDataSeries().stream().filter(s -> s.getUUID().equals(uuid)).findFirst()
+                        .orElse(null);
+
+        for (Control child : getChildren())
+            child.redraw();
     }
 
     private void onUpdate()
@@ -152,6 +179,11 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
 
         for (Control child : getChildren())
             child.redraw();
+    }
+
+    private boolean isFramed(DataSeries series)
+    {
+        return isPinned(series) || series.getUUID().equals(pointedAt);
     }
 
     private boolean isPinned(DataSeries series)
@@ -285,7 +317,7 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
             if (!series.isVisible())
                 e.gc.drawLine(size.y + 2, size.y / 2 + 1, size.x - PADDING, size.y / 2 + 1);
 
-            if (((DataSeriesChartLegend) getParent()).isPinned(series))
+            if (((DataSeriesChartLegend) getParent()).isFramed(series))
                 e.gc.drawRectangle(0, 0, size.x - 1, size.y - 1);
 
             e.gc.setForeground(oldForeground);

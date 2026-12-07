@@ -114,6 +114,7 @@ public class PerformanceChartView extends AbstractHistoricView
 
         chart = new TimelineChart(composite);
         chart.setLineWidthConfigurable(false);
+        chart.enableHoverHighlight();
         chart.getTitle().setText(getTitle());
         chart.getTitle().setVisible(false);
         chart.getAxisSet().getYAxis(0).getTick().setFormat(new AxisTickPercentNumberFormat("0.#%")); //$NON-NLS-1$
@@ -137,6 +138,8 @@ public class PerformanceChartView extends AbstractHistoricView
         DataSeriesChartLegend legend = new DataSeriesChartLegend(composite, picker);
         legend.addSelectionChangedListener(e -> setInformationPaneInput(e.getStructuredSelection().getFirstElement()));
         legend.setHoverListener(series -> chart.setHoveredSeries(series != null ? series.getUUID() : null));
+        chart.setHoverListener(legend::setPointedAt);
+        chart.setPinListener(legend::setPinned);
         legend.setPinListener(series -> chart.setPinnedSeries(series != null ? series.getUUID() : null));
 
         updateTitle(Messages.LabelPerformanceChart + " (" + picker.getConfigurationName() + ")"); //$NON-NLS-1$ //$NON-NLS-2$
