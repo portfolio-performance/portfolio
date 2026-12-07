@@ -5,8 +5,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 import org.eclipse.jface.action.IMenuManager;
@@ -15,6 +17,7 @@ import org.eclipse.swt.events.PaintEvent;
 import org.eclipse.swt.events.PaintListener;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swtchart.Chart;
 import org.eclipse.swtchart.IAxis;
@@ -23,10 +26,12 @@ import org.eclipse.swtchart.IBarSeries;
 import org.eclipse.swtchart.ICustomPaintListener;
 import org.eclipse.swtchart.ILineSeries;
 import org.eclipse.swtchart.ILineSeries.PlotSymbolType;
+import org.eclipse.swtchart.ISeries;
 import org.eclipse.swtchart.ISeries.SeriesType;
 import org.eclipse.swtchart.LineStyle;
 import org.eclipse.swtchart.Range;
 import org.eclipse.swtchart.internal.PlotArea;
+import org.eclipse.swtchart.internal.series.Series;
 
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.util.Colors;
@@ -76,6 +81,18 @@ public class TimelineChart extends Chart // NOSONAR
     private List<NonTradingDayMarker> nonTradingDayMarkers = new ArrayList<>();
     private Map<Object, IAxis> addedAxis = new HashMap<>();
 
+    private static final int HIGHLIGHT_EXTRA_WIDTH = 2;
+
+    private String hoveredSeriesId;
+    private String pinnedSeriesId;
+
+    private ILineSeries<?> highlightedLine;
+    private int highlightedOriginalWidth;
+    private Color highlightedOriginalColor;
+
+    /** by identity: a rebuilt series with the same id has its original color */
+    private final Map<ILineSeries<?>, Color> dimmedOriginalColors = new IdentityHashMap<>();
+
     private ChartToolsManager chartTools;
     private TimelineChartToolTip toolTip;
     private ChartContextMenu contextMenu;
@@ -122,6 +139,22 @@ public class TimelineChart extends Chart // NOSONAR
             }
         });
 
+        // added first to paint before the marker lines and other plot listeners
+        getPlotArea().addCustomPaintListener(new ICustomPaintListener()
+        {
+            @Override
+            public void paintControl(PaintEvent e)
+            {
+                paintHighlightedLineOnTop(e);
+            }
+
+            @Override
+            public boolean drawBehindSeries()
+            {
+                return false;
+            }
+        });
+
         getPlotArea().getControl().addPaintListener(this::paintMarkerLines);
 
         toolTip = new TimelineChartToolTip(this);
@@ -145,6 +178,128 @@ public class TimelineChart extends Chart // NOSONAR
     public void setLineWidthConfigurable(boolean configurable)
     {
         contextMenu.setLineWidthConfigurable(configurable);
+    }
+
+    /**
+     * Highlights the series with the given id instead of the pinned one;
+     * <code>null</code> ends the hover. Bars are ignored.
+     */
+    public void setHoveredSeries(String id)
+    {
+        this.hoveredSeriesId = id;
+        applyHighlight();
+    }
+
+    /**
+     * Sets the series that stays highlighted while no other one is hovered, or
+     * <code>null</code>. Does nothing visible while the chart has no such line
+     * series.
+     */
+    public void setPinnedSeries(String id)
+    {
+        this.pinnedSeriesId = id;
+        applyHighlight();
+    }
+
+    /** The id of the pinned series, or <code>null</code>. */
+    public String getPinnedSeries()
+    {
+        return pinnedSeriesId;
+    }
+
+    /** Call after the series were deleted and added again: the new lines are drawn without highlighting. */
+    public void refreshHighlight()
+    {
+        // applying alone skips an unchanged highlighted line and would leave new lines undimmed
+        removeHighlight();
+        applyHighlight();
+    }
+
+    private ILineSeries<?> lineSeries(String id)
+    {
+        return id != null && getSeriesSet().getSeries(id) instanceof ILineSeries<?> line ? line : null;
+    }
+
+    private void applyHighlight()
+    {
+        ILineSeries<?> line = lineSeries(hoveredSeriesId);
+        if (line == null)
+            line = lineSeries(pinnedSeriesId);
+
+        // same line: skip the redraw (a rebuilt series is another object)
+        if (line == highlightedLine)
+            return;
+
+        removeHighlight();
+
+        if (line != null)
+        {
+            RGB background = getPlotArea().getBackground().getRGB();
+
+            highlightedOriginalWidth = line.getLineWidth();
+            line.setLineWidth(highlightedOriginalWidth + HIGHLIGHT_EXTRA_WIDTH);
+
+            highlightedOriginalColor = line.getLineColor();
+            line.setLineColor(new Color(HighlightColor.boost(highlightedOriginalColor.getRGB(), background)));
+
+            for (ISeries<?> other : getSeriesSet().getSeries())
+            {
+                if (other != line && other instanceof ILineSeries<?> otherLine)
+                {
+                    Color original = otherLine.getLineColor();
+                    otherLine.setLineColor(new Color(HighlightColor.dim(original.getRGB(), background)));
+                    dimmedOriginalColors.put(otherLine, original);
+                }
+            }
+
+            highlightedLine = line;
+        }
+
+        redraw();
+    }
+
+    private void removeHighlight()
+    {
+        // rebuilt series are other objects: they have the colors and width of their data series already
+        if (isInChart(highlightedLine))
+        {
+            highlightedLine.setLineWidth(highlightedOriginalWidth);
+            highlightedLine.setLineColor(highlightedOriginalColor);
+        }
+
+        dimmedOriginalColors.forEach((series, original) -> {
+            if (isInChart(series))
+                series.setLineColor(original);
+        });
+
+        dimmedOriginalColors.clear();
+        highlightedLine = null;
+    }
+
+    private boolean isInChart(ISeries<?> series)
+    {
+        return series != null && getSeriesSet().getSeries(series.getId()) == series;
+    }
+
+    // not bringToFront: the order of the series set also orders the tool tip rows and the CSV export
+    @SuppressWarnings("restriction")
+    private void paintHighlightedLineOnTop(PaintEvent e)
+    {
+        if (!isInChart(highlightedLine) || !(highlightedLine instanceof Series<?> series))
+            return;
+
+        // the translucent area is drawn already, a second one would darken it and cover the other lines
+        boolean areaEnabled = highlightedLine.isAreaEnabled();
+        highlightedLine.enableArea(false);
+        try
+        {
+            Point size = getPlotArea().getSize();
+            series.draw(e.gc, size.x, size.y);
+        }
+        finally
+        {
+            highlightedLine.enableArea(areaEnabled);
+        }
     }
 
     public void addMarkerLine(LocalDate date, Color color, String label)
@@ -370,7 +525,16 @@ public class TimelineChart extends Chart // NOSONAR
     @Override
     public void save(String filename, int format)
     {
-        ChartUtil.save(this, filename, format);
+        // the image shows the series in their own colors
+        removeHighlight();
+        try
+        {
+            ChartUtil.save(this, filename, format);
+        }
+        finally
+        {
+            applyHighlight();
+        }
     }
 
     @Override
