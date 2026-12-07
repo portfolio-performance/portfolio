@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import org.eclipse.jface.action.Action;
@@ -62,6 +63,15 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
     private final LocalResourceManager resources;
 
     private final List<ISelectionChangedListener> listeners = new ArrayList<>();
+    private Consumer<DataSeries> hoverListener = series -> {
+    };
+    private Consumer<DataSeries> pinListener = series -> {
+    };
+
+    /** only charts that listen can show a pinned series */
+    private boolean pinEnabled;
+
+    private DataSeries pinned;
 
     public DataSeriesChartLegend(Composite parent, DataSeriesConfigurator configurator)
     {
@@ -73,30 +83,80 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
         setLayout(new RowPlusChevronLayout(this));
 
         for (DataSeries series : configurator.getSelectedDataSeries())
-        {
-            PaintItem item = new PaintItem(this, series);
-            item.addMouseListener(MouseListener.mouseUpAdapter(e -> listeners.forEach(l -> l
-                            .selectionChanged(new SelectionChangedEvent(this, new StructuredSelection(series))))));
-        }
+            createItem(series);
 
         this.configurator.addListener(this::onUpdate);
     }
 
+    /** Called with the data series under the pointer, or <code>null</code> when the pointer leaves it. */
+    public void setHoverListener(Consumer<DataSeries> listener)
+    {
+        this.hoverListener = listener;
+    }
+
+    /**
+     * Called with the pinned data series, or <code>null</code> when it is unpinned,
+     * and after every update, because the chart builds its series again.
+     */
+    public void setPinListener(Consumer<DataSeries> listener)
+    {
+        this.pinListener = listener;
+        this.pinEnabled = true;
+    }
+
     private void onUpdate()
     {
+        // disposed items do not report that the pointer left them
+        hoverListener.accept(null);
+
         for (Control child : getChildren())
             if (child instanceof PaintItem)
                 child.dispose();
 
+        // unpin a series that is not shown anymore
+        if (pinned != null && configurator.getSelectedDataSeries().stream()
+                        .noneMatch(s -> s.getUUID().equals(pinned.getUUID()) && s.isVisible()))
+            pinned = null;
+
         for (DataSeries series : configurator.getSelectedDataSeries())
-        {
-            PaintItem item = new PaintItem(this, series);
-            item.addMouseListener(MouseListener.mouseUpAdapter(e -> listeners.forEach(l -> l
-                            .selectionChanged(new SelectionChangedEvent(this, new StructuredSelection(series))))));
-        }
+            createItem(series);
+
+        // series were rebuilt: the chart needs to highlight again
+        pinListener.accept(pinned);
 
         layout();
         getParent().layout();
+    }
+
+    private void createItem(DataSeries series)
+    {
+        PaintItem item = new PaintItem(this, series);
+        item.addMouseListener(MouseListener.mouseUpAdapter(e -> {
+            // only the left button: the right one opens the context menu
+            if (e.button == 1)
+                togglePin(series);
+
+            listeners.forEach(
+                            l -> l.selectionChanged(new SelectionChangedEvent(this, new StructuredSelection(series))));
+        }));
+    }
+
+    private void togglePin(DataSeries series)
+    {
+        // a series that is not shown has no line to highlight
+        if (!pinEnabled || !series.isVisible())
+            return;
+
+        pinned = isPinned(series) ? null : series;
+        pinListener.accept(pinned);
+
+        for (Control child : getChildren())
+            child.redraw();
+    }
+
+    private boolean isPinned(DataSeries series)
+    {
+        return pinned != null && pinned.getUUID().equals(series.getUUID());
     }
 
     @Override
@@ -139,6 +199,8 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
             addListener(SWT.Paint, this);
             addListener(SWT.Resize, this);
             addListener(SWT.MouseDoubleClick, this);
+            addListener(SWT.MouseEnter, this);
+            addListener(SWT.MouseExit, this);
 
             MenuManager menuManager = new MenuManager();
             menuManager.setRemoveAllWhenShown(true);
@@ -166,6 +228,12 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
                     break;
                 case SWT.Resize:
                     redraw();
+                    break;
+                case SWT.MouseEnter:
+                    ((DataSeriesChartLegend) getParent()).hoverListener.accept(series);
+                    break;
+                case SWT.MouseExit:
+                    ((DataSeriesChartLegend) getParent()).hoverListener.accept(null);
                     break;
                 case SWT.MouseDoubleClick:
                     series.setVisible(!series.isVisible());
@@ -216,6 +284,9 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
 
             if (!series.isVisible())
                 e.gc.drawLine(size.y + 2, size.y / 2 + 1, size.x - PADDING, size.y / 2 + 1);
+
+            if (((DataSeriesChartLegend) getParent()).isPinned(series))
+                e.gc.drawRectangle(0, 0, size.x - 1, size.y - 1);
 
             e.gc.setForeground(oldForeground);
             e.gc.setBackground(oldBackground);

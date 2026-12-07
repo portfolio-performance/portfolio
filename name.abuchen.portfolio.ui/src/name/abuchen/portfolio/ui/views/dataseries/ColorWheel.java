@@ -151,7 +151,7 @@ public class ColorWheel implements Iterator<RGB>
     }
 
     /** relative luminance as defined by WCAG 2 */
-    static float luminance(RGB rgb)
+    public static float luminance(RGB rgb)
     {
         return 0.2126f * linear(rgb.red) + 0.7152f * linear(rgb.green) + 0.0722f * linear(rgb.blue);
     }

@@ -136,6 +136,8 @@ public class PerformanceChartView extends AbstractHistoricView
 
         DataSeriesChartLegend legend = new DataSeriesChartLegend(composite, picker);
         legend.addSelectionChangedListener(e -> setInformationPaneInput(e.getStructuredSelection().getFirstElement()));
+        legend.setHoverListener(series -> chart.setHoveredSeries(series != null ? series.getUUID() : null));
+        legend.setPinListener(series -> chart.setPinnedSeries(series != null ? series.getUUID() : null));
 
         updateTitle(Messages.LabelPerformanceChart + " (" + picker.getConfigurationName() + ")"); //$NON-NLS-1$ //$NON-NLS-2$
         chart.getTitle().setText(getTitle());
@@ -194,6 +196,7 @@ public class PerformanceChartView extends AbstractHistoricView
             setChartSeries();
 
             chart.adjustRange();
+            chart.refreshHighlight();
         }
         finally
         {
