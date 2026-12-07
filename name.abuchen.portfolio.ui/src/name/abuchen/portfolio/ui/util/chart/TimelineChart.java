@@ -9,6 +9,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.eclipse.jface.action.IMenuManager;
@@ -19,6 +20,7 @@ import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swtchart.Chart;
 import org.eclipse.swtchart.IAxis;
 import org.eclipse.swtchart.IAxis.Position;
@@ -83,7 +85,17 @@ public class TimelineChart extends Chart // NOSONAR
 
     private static final int HIGHLIGHT_EXTRA_WIDTH = 2;
 
+    /** in pixels */
+    private static final int HOVER_DISTANCE = 6;
+
     private String hoveredSeriesId;
+    private Consumer<String> hoverListener = id -> {
+    };
+    private Consumer<String> pinListener = id -> {
+    };
+
+    /** <code>null</code> unless the press can still become a click */
+    private MousePress clickStart;
     private String pinnedSeriesId;
 
     private ILineSeries<?> highlightedLine;
@@ -205,6 +217,117 @@ public class TimelineChart extends Chart // NOSONAR
     public String getPinnedSeries()
     {
         return pinnedSeriesId;
+    }
+
+    /**
+     * Off by default, because it dims all other lines: only for charts that show
+     * many similar series.
+     */
+    public void enableHoverHighlight()
+    {
+        getPlotArea().getControl().addListener(SWT.MouseMove, this::onHoverMouseMove);
+        getPlotArea().getControl().addListener(SWT.MouseExit, e -> hoverChanged(null));
+        getPlotArea().getControl().addListener(SWT.MouseDown, this::onHoverMouseDown);
+        getPlotArea().getControl().addListener(SWT.MouseUp, this::onHoverMouseUp);
+    }
+
+    /** Called with the id of the line the user pinned, or <code>null</code> when the pin was removed. */
+    public void setPinListener(Consumer<String> listener)
+    {
+        this.pinListener = listener;
+    }
+
+    private void onHoverMouseDown(Event e)
+    {
+        // plain left button only: with Ctrl the user zooms into an area
+        boolean plainLeft = e.button == 1 && e.stateMask == 0 && !chartTools.isToolActive();
+
+        // a double-click would pin and unpin again
+        clickStart = plainLeft && e.count == 1 ? new MousePress(e.x, e.y, e.time) : null;
+    }
+
+    private void onHoverMouseUp(Event e)
+    {
+        MousePress start = clickStart;
+        clickStart = null;
+
+        // moving, zooming, or holding the button to read the tool tip is not a click
+        if (e.button != 1 || start == null || !start.isClickWhenReleasedAt(e.x, e.y, e.time))
+            return;
+
+        String id = seriesAt(e.x, e.y);
+
+        // moves with the button down skip the hover update
+        hoverChanged(id);
+
+        // a second click on the pinned line, or a click next to any line, removes the pin
+        String pinned = id != null && !id.equals(pinnedSeriesId) ? id : null;
+
+        setPinnedSeries(pinned);
+        pinListener.accept(pinned);
+    }
+
+    /**
+     * Called with the id of the line series under the pointer, or
+     * <code>null</code>: lets the legend show which series it is.
+     */
+    public void setHoverListener(Consumer<String> listener)
+    {
+        this.hoverListener = listener;
+    }
+
+    private void hoverChanged(String id)
+    {
+        if (Objects.equals(id, hoveredSeriesId))
+            return;
+
+        setHoveredSeries(id);
+        hoverListener.accept(id);
+    }
+
+    private void onHoverMouseMove(Event e)
+    {
+        // dragging: zooming, moving or measuring
+        if ((e.stateMask & SWT.BUTTON_MASK) != 0)
+            return;
+
+        String id = seriesAt(e.x, e.y);
+        if (!Objects.equals(id, hoveredSeriesId))
+            hoverChanged(id);
+    }
+
+    /** the id of the line series closest to the point, or null if none is closer than HOVER_DISTANCE */
+    private String seriesAt(int x, int y)
+    {
+        IAxis xAxis = getAxisSet().getXAxis(0);
+        double from = xAxis.getDataCoordinate(x - HOVER_DISTANCE);
+        double to = xAxis.getDataCoordinate(x + HOVER_DISTANCE);
+
+        ISeries<?> closest = null;
+        double closestDistance = HOVER_DISTANCE;
+
+        for (ISeries<?> series : getSeriesSet().getSeries())
+        {
+            // not series.getXSeries(): it copies all data on every call
+            if (!(series instanceof ILineSeries<?>) || !(series.getDataModel() instanceof TimelineSeriesModel model))
+                continue;
+
+            IAxis yAxis = getAxisSet().getYAxis(series.getYAxisId());
+
+            double distance = LineHitTest.distance(model.getXValues(), model.getYValues(), from, to,
+                            xAxis::getPixelCoordinate, yAxis::getPixelCoordinate, x, y);
+
+            // on a tie the line drawn on top wins: the highlighted one, otherwise the later one
+            boolean wins = distance < closestDistance || (distance == closestDistance
+                            && (closest == null || closest != highlightedLine));
+            if (wins)
+            {
+                closest = series;
+                closestDistance = distance;
+            }
+        }
+
+        return closest != null ? closest.getId() : null;
     }
 
     /** Call after the series were deleted and added again: the new lines are drawn without highlighting. */
