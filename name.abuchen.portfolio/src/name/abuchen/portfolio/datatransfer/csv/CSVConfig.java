@@ -157,8 +157,9 @@ public class CSVConfig
                 if (format != null)
                     copy.setFormat(field.get().textToFormat(format));
 
-                if (copy.getFormat() == null)
-                    field.get().guessFormat(importer.getClient(), null);
+                // enum columns without a mapping read the identifiers of the enum ("FEES_REFUND")
+                if (copy.getFormat() == null && !(field.get() instanceof CSVImporter.EnumField))
+                    copy.setFormat(field.get().guessFormat(importer.getClient(), null));
             }
 
             setup.add(copy);
