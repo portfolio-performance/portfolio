@@ -3,6 +3,7 @@ package name.abuchen.portfolio.datatransfer.csv;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
+import static org.hamcrest.CoreMatchers.startsWith;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.fail;
 
@@ -10,6 +11,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.text.MessageFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -114,6 +116,159 @@ public class CSVImporterTest
         assertThat(importer.getColumns().length, is(1));
         assertThat(importer.getColumns()[0].getLabel(), is(Messages.LabelError));
         assertThat(importer.getRawValues().size(), is(1));
+    }
+
+    @Test
+    public void testErrorColumnsAreRebuiltAfterTheFileIsFixed() throws IOException
+    {
+        File file = folder.newFile("broken.csv");
+        Files.write(file.toPath(), ("\"" + header() + "\n2024-01-01;10.00\n").getBytes(StandardCharsets.UTF_8));
+
+        var importer = new CSVImporter(new Client(), file);
+        importer.setDelimiter(';'); // the default follows the locale
+        importer.processFile(true);
+        assertThat(importer.getColumns().length, is(1));
+        assertThat(importer.getColumns()[0].getLabel(), is(Messages.LabelError));
+
+        // the file is repaired while the wizard is open
+        Files.write(file.toPath(), (header() + "\n2024-01-01;10.00\n").getBytes(StandardCharsets.UTF_8));
+        importer.processFile(false);
+
+        assertThat(importer.getColumns().length, is(2));
+        assertThat(importer.getColumns()[0].getField().getCode(), is(FieldCode.DATE));
+        assertThat(importer.getColumns()[1].getField().getCode(), is(FieldCode.VALUE));
+    }
+
+    @Test
+    public void testColumnsAreRebuiltWhenTheHeaderChanges() throws IOException
+    {
+        File file = folder.newFile("changed.csv");
+        Files.write(file.toPath(), (header() + "\n2024-01-01;10.00\n").getBytes(StandardCharsets.UTF_8));
+
+        var importer = new CSVImporter(new Client(), file);
+        importer.setDelimiter(';'); // the default follows the locale
+        importer.processFile(true);
+
+        // a column is inserted in the file while the wizard is open
+        Files.write(file.toPath(),
+                        (headerWithNote() + "\n2024-01-01;note;10.00\n").getBytes(StandardCharsets.UTF_8));
+        importer.processFile(false);
+
+        assertThat(importer.getColumns().length, is(3));
+        assertThat(importer.getColumns()[2].getField().getCode(), is(FieldCode.VALUE));
+    }
+
+    @Test
+    public void testBlankLinesKeepTheFileLineNumbers() throws IOException
+    {
+        File file = folder.newFile("blank.csv");
+        Files.write(file.toPath(), (header() + "\n\n2024-01-01;abc\n").getBytes(StandardCharsets.UTF_8));
+
+        var importer = new CSVImporter(new Client(), file);
+        importer.setDelimiter(';'); // the default follows the locale
+        importer.processFile(true);
+
+        List<Exception> errors = new ArrayList<>();
+        List<Item> items = importer.createItems(errors);
+
+        assertThat(items.isEmpty(), is(true));
+        assertThat(errors.size(), is(1));
+
+        String prefix = linePrefix(3);
+        assertThat(errors.get(0).getMessage(), startsWith(prefix));
+    }
+
+    @Test
+    public void testSkipLinesDoesNotCountEmptyLines() throws IOException
+    {
+        // saved configurations count the skipped lines without empty lines
+        File file = folder.newFile("skip.csv");
+        Files.write(file.toPath(), ("Account 123\n\nPeriod 2024\n" + header() + "\n2024-01-01;abc\n")
+                        .getBytes(StandardCharsets.UTF_8));
+
+        var importer = new CSVImporter(new Client(), file);
+        importer.setDelimiter(';'); // the default follows the locale
+        importer.setSkipLines(2);
+        importer.processFile(true);
+
+        assertThat(importer.getColumns().length, is(2));
+        assertThat(importer.getColumns()[0].getField().getCode(), is(FieldCode.DATE));
+        assertThat(importer.getColumns()[1].getField().getCode(), is(FieldCode.VALUE));
+        assertThat(importer.getRawValues().size(), is(1));
+
+        // the error names the line of the file
+        List<Exception> errors = new ArrayList<>();
+        importer.createItems(errors);
+        assertThat(errors.size(), is(1));
+
+        String prefix = linePrefix(5);
+        assertThat(errors.get(0).getMessage(), startsWith(prefix));
+    }
+
+    @Test
+    public void testLineNumbersCountLoneCarriageReturns() throws IOException
+    {
+        File file = folder.newFile("cr.csv");
+        Files.write(file.toPath(), (header() + "\r\"2024-01-01\";\"a\rb\"\r").getBytes(StandardCharsets.UTF_8));
+
+        var importer = new CSVImporter(new Client(), file);
+        importer.setDelimiter(';'); // the default follows the locale
+        importer.processFile(true);
+
+        // the record starts on line 2 although its value spans two lines
+        List<Exception> errors = new ArrayList<>();
+        importer.createItems(errors);
+        assertThat(errors.size(), is(1));
+        assertThat(errors.get(0).getMessage(), startsWith(linePrefix(2)));
+    }
+
+    @Test
+    public void testConfigurationReplacesTheErrorColumn() throws IOException, ParseException
+    {
+        File file = folder.newFile("error-then-config.csv");
+        Files.write(file.toPath(), "\"broken\n".getBytes(StandardCharsets.UTF_8));
+
+        var importer = new CSVImporter(new Client(), file);
+        importer.setDelimiter(';'); // the default follows the locale
+        importer.processFile(true);
+        assertThat(importer.getColumns()[0].getLabel(), is(Messages.LabelError));
+
+        // the mapping of a configuration must survive the read after the repair
+        Files.write(file.toPath(), "Booking day;Amount in EUR\n01.01.2024;10,00\n".getBytes(StandardCharsets.UTF_8));
+        var config = new CSVConfig();
+        config.fromJSON((JSONObject) JSONValue.parse("{\"label\":\"My bank\",\"target\":\"account-transaction\","
+                        + "\"delimiter\":\";\",\"encoding\":\"UTF-8\",\"skipLines\":0,\"isFirstLineHeader\":true,"
+                        + "\"columns\":[{\"label\":\"Booking day\",\"field\":\"date\",\"format\":\"dd.MM.yyyy\"},"
+                        + "{\"label\":\"Amount\",\"field\":\"value\",\"format\":\"0.000,00\"}]}"));
+        config.writeTo(importer);
+        importer.processFile(false);
+
+        assertThat(importer.getColumns()[0].getField().getCode(), is(FieldCode.DATE));
+        assertThat(importer.getColumns()[1].getField().getCode(), is(FieldCode.VALUE));
+    }
+
+    @Test
+    public void testConfigurationKeepsItsMappingIfTheHeaderDiffers() throws IOException, ParseException
+    {
+        File file = folder.newFile("config.csv");
+        Files.write(file.toPath(), "Booking day;Amount in EUR\n01.01.2024;10,00\n".getBytes(StandardCharsets.UTF_8));
+
+        var config = new CSVConfig();
+        config.fromJSON((JSONObject) JSONValue.parse("{\"label\":\"My bank\",\"target\":\"account-transaction\","
+                        + "\"delimiter\":\";\",\"encoding\":\"UTF-8\",\"skipLines\":0,\"isFirstLineHeader\":true,"
+                        + "\"columns\":[{\"label\":\"Booking day\",\"field\":\"date\",\"format\":\"dd.MM.yyyy\"},"
+                        + "{\"label\":\"Amount\",\"field\":\"value\",\"format\":\"0.000,00\"}]}"));
+
+        var importer = new CSVImporter(new Client(), file);
+        importer.setDelimiter(';'); // the default follows the locale
+        importer.processFile(true);
+
+        // the labels of the configuration differ slightly from the header
+        config.writeTo(importer);
+        importer.processFile(false);
+
+        assertThat(importer.getColumns()[0].getField().getCode(), is(FieldCode.DATE));
+        assertThat(importer.getColumns()[1].getField().getCode(), is(FieldCode.VALUE));
     }
 
     @Test
@@ -397,6 +552,16 @@ public class CSVImporterTest
         }
 
         assertThat(format.parseObject(sellLabel), is(AccountTransaction.Type.SELL));
+    }
+
+    // the line number in front of the message, independent of the punctuation of the bundle
+    private static String linePrefix(int line)
+    {
+        String marker = "\u0000";
+        String formatted = MessageFormat.format(Messages.CSVLineXwithMsgY, line, marker, "");
+        String prefix = formatted.substring(0, formatted.indexOf(marker));
+        assertThat(prefix, containsString(String.valueOf(line)));
+        return prefix;
     }
 
     // the column names follow the test locale, as in a real export

@@ -45,6 +45,14 @@ public abstract class CSVExtractor implements Extractor
         throw new UnsupportedOperationException();
     }
 
+    /** @param lineNumbers the line of the file for each entry of the raw values */
+    public List<Item> extract(List<Integer> lineNumbers, List<String[]> rawValues, Map<String, Column> field2column,
+                    List<Exception> errors)
+    {
+        int skipLines = lineNumbers.isEmpty() ? 0 : lineNumbers.get(0) - 1;
+        return extract(skipLines, rawValues, field2column, errors);
+    }
+
     protected final String getText(String name, String[] rawValues, Map<String, Column> field2column)
     {
         var column = field2column.get(name);
