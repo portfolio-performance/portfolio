@@ -448,7 +448,9 @@ public final class CSVImporter
     {
         private static final long serialVersionUID = 1L;
 
-        private static final NumberFormat NUMBER_FORMAT = NumberFormat.getInstance(Locale.ENGLISH);
+        // NumberFormat is not thread safe, but shared between UI thread and preview job
+        private static final ThreadLocal<NumberFormat> NUMBER_FORMAT = ThreadLocal
+                        .withInitial(() -> NumberFormat.getInstance(Locale.ENGLISH));
 
         private final char decimalSeparator;
 
@@ -460,7 +462,18 @@ public final class CSVImporter
         @Override
         public StringBuffer format(Object obj, StringBuffer toAppendTo, FieldPosition pos)
         {
-            return toAppendTo.append(NUMBER_FORMAT.format(obj));
+            return toAppendTo.append(NUMBER_FORMAT.get().format(obj));
+        }
+
+        private static boolean isExponent(String source, int index)
+        {
+            boolean hasSign = index + 1 < source.length() && "+-".indexOf(source.charAt(index + 1)) >= 0; //$NON-NLS-1$
+            return isFollowedByDigit(source, hasSign ? index + 1 : index);
+        }
+
+        private static boolean isFollowedByDigit(String source, int index)
+        {
+            return index + 1 < source.length() && Character.isDigit(source.charAt(index + 1));
         }
 
         @Override
@@ -472,7 +485,8 @@ public final class CSVImporter
                 throw new NullPointerException();
 
             // track if we found a digit, because 'e' is okay after the first
-            // digit ("2.12e-6") but must be stripped at the start ("EUR 42")
+            // digit ("2.12e-6") but must be stripped in a currency ("EUR 42",
+            // "42 EUR")
             boolean foundDigit = false;
 
             // track if we trimmed the string in a meaningful way, i.e.
@@ -490,9 +504,14 @@ public final class CSVImporter
                 {
                     input.append('.');
                 }
-                else if ((c == 'e' || c == 'E') && foundDigit)
+                else if ((c == 'e' || c == 'E') && foundDigit && isExponent(source, ii))
                 {
                     input.append('E');
+                }
+                else if (c == '-' && foundDigit && input.charAt(input.length() - 1) == '.'
+                                && !isFollowedByDigit(source, ii))
+                {
+                    // "100,-" is a full amount without cents
                 }
                 else if ("0123456789-".indexOf(c) >= 0) //$NON-NLS-1$
                 {
@@ -521,18 +540,18 @@ public final class CSVImporter
             }
 
             var p = new ParsePosition(0);
-            var number = NUMBER_FORMAT.parseObject(input.toString(), p);
+            var number = NUMBER_FORMAT.get().parseObject(input.toString(), p);
 
-            if (p.getIndex() == 0)
+            // "12.345.678" or "1-2" would be cut short, "1E400" saturates to infinity
+            if (!(number instanceof Number num) || p.getErrorIndex() >= 0 || p.getIndex() != input.length()
+                            || !Double.isFinite(num.doubleValue()))
             {
                 pos.setErrorIndex(0);
                 return null;
             }
-            else
-            {
-                pos.setIndex(source.length());
-                return number;
-            }
+
+            pos.setIndex(source.length());
+            return number;
 
         }
     }

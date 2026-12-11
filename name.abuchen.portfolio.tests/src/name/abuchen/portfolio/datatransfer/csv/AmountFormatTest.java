@@ -2,6 +2,7 @@ package name.abuchen.portfolio.datatransfer.csv;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.fail;
 
 import java.text.ParseException;
 
@@ -31,6 +32,36 @@ public class AmountFormatTest
     }
 
     @Test
+    public void testIncompleteOrOutOfRangeValuesAreRejected() throws ParseException
+    {
+        var commaFormat = new CSVImporter.AmountFormat(',');
+        var pointFormat = new CSVImporter.AmountFormat('.');
+
+        // a value that is cut short would book a wrong amount
+        assertRejected(pointFormat, "12.345.678");
+        assertRejected(commaFormat, "1-2");
+        assertRejected(commaFormat, "42,50-");
+        assertRejected(commaFormat, "1,-5");
+        assertRejected(pointFormat, "1-2");
+
+        // infinity saturates a long otherwise
+        assertRejected(pointFormat, "1E400");
+        assertRejected(commaFormat, "-1E400");
+    }
+
+    private static void assertRejected(CSVImporter.AmountFormat format, String value) throws ParseException
+    {
+        try
+        {
+            format.parseObject(value);
+            fail("expected a parse error for " + value);
+        }
+        catch (ParseException e)
+        {
+        }
+    }
+
+    @Test
     public void testPointDecimalSeperator() throws ParseException
     {
         var amountFormat = new CSVImporter.AmountFormat('.');
@@ -48,5 +79,24 @@ public class AmountFormatTest
         assertThat(amountFormat.parseObject("1.345,12"), is(1.34512));
         assertThat(amountFormat.parseObject("  1 234,56  "), is(123456L));
         assertThat(amountFormat.parseObject("  1 234.56  "), is(1234.56));
+    }
+
+    @Test
+    public void testCurrencyAfterTheAmount() throws ParseException
+    {
+        var amountFormat = new CSVImporter.AmountFormat(',');
+        assertThat(amountFormat.parseObject("42,50 EUR"), is(42.5));
+        assertThat(amountFormat.parseObject("-1.234,56 EUR"), is(-1234.56));
+        assertThat(amountFormat.parseObject("42,50 Euro"), is(42.5));
+        assertThat(amountFormat.parseObject("42,50SEK"), is(42.5));
+        assertThat(amountFormat.parseObject("1,98E-6 EUR"), is(0.00000198));
+    }
+
+    @Test
+    public void testAmountWithoutCents() throws ParseException
+    {
+        assertThat(new CSVImporter.AmountFormat(',').parseObject("100,-"), is(100L));
+        assertThat(new CSVImporter.AmountFormat(',').parseObject("1.234,-- EUR"), is(1234L));
+        assertThat(new CSVImporter.AmountFormat('.').parseObject("100.-"), is(100L));
     }
 }
