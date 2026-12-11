@@ -25,15 +25,18 @@ import java.text.NumberFormat;
 import java.text.ParseException;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
+import java.time.ZoneId;
 import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
@@ -254,12 +257,20 @@ public final class CSVImporter
     {
         public DateFieldFormat(String label, String pattern)
         {
-            super(pattern, label, new SimpleDateFormat(pattern));
+            super(pattern, label, strict(new SimpleDateFormat(pattern)));
         }
 
         public DateFieldFormat(String label, String pattern, Locale locale)
         {
-            super(pattern + ";" + locale.toString(), label, new SimpleDateFormat(pattern, locale)); //$NON-NLS-1$
+            super(pattern + ";" + locale.toString(), label, //$NON-NLS-1$
+                            strict(new SimpleDateFormat(pattern, locale)));
+        }
+
+        // lenient parsing rolls over invalid dates ("31.02.2024" -> 2.3.2024)
+        private static SimpleDateFormat strict(SimpleDateFormat format)
+        {
+            format.setLenient(false);
+            return format;
         }
     }
 
@@ -323,16 +334,8 @@ public final class CSVImporter
                         return f;
 
                     // check if the first value matches
-                    try
-                    {
-                        // try to parse the value and return it on success
-                        f.format.parseObject(value);
+                    if (matches(f, value))
                         return f;
-                    }
-                    catch (ParseException e)
-                    {
-                        // ignore, try next pattern
-                    }
                 }
             }
 
@@ -340,20 +343,125 @@ public final class CSVImporter
             {
                 for (FieldFormat f : FORMATS)
                 {
-                    try
-                    {
-                        // try to parse the value and return it on success
-                        f.format.parseObject(value);
+                    if (matches(f, value))
                         return f;
-                    }
-                    catch (ParseException e)
-                    {
-                        // ignore, try next date format
-                    }
                 }
+
+                // an invalid first date must not select a format that rejects the valid dates
+                FieldFormat lenient = guessLeniently(dateFormatPattern, value);
+                if (lenient != null)
+                    return lenient;
             }
             // fallback
             return FORMATS.get(0);
+        }
+
+        private static FieldFormat guessLeniently(String dateFormatPattern, String value)
+        {
+            FieldFormat answer = null;
+            for (FieldFormat f : FORMATS)
+            {
+                SimpleDateFormat format = (SimpleDateFormat) parserFor(f).clone();
+                format.setLenient(true);
+                if (format.parse(value, new ParsePosition(0)) == null)
+                    continue;
+
+                if (dateFormatPattern.equals(f.getCode()))
+                    return f;
+                if (answer == null)
+                    answer = f;
+            }
+            return answer;
+        }
+
+        // SimpleDateFormat is not thread safe, but shared between UI thread and preview job
+        private static final ThreadLocal<IdentityHashMap<FieldFormat, SimpleDateFormat>> PARSERS = ThreadLocal
+                        .withInitial(IdentityHashMap::new);
+
+        private static SimpleDateFormat parserFor(FieldFormat fieldFormat)
+        {
+            if (!(fieldFormat.getFormat() instanceof SimpleDateFormat))
+                return null;
+
+            SimpleDateFormat copy = PARSERS.get().computeIfAbsent(fieldFormat, f -> (SimpleDateFormat) f.getFormat()
+                            .clone());
+            return copy;
+        }
+
+        /**
+         * Returns the date if the format reads the whole value. Other formats of the
+         * same day/month order and formats that start with the year are accepted too.
+         */
+        public static Date parse(String value, FieldFormat fieldFormat) throws ParseException
+        {
+            if (fieldFormat != null)
+            {
+                Date date = parseStrictly(parserFor(fieldFormat), value);
+                if (date != null)
+                    return date;
+            }
+
+            // other day/month orders are not tried: they would silently swap day and month
+            String family = fieldFormat != null ? familyOf(fieldFormat) : null;
+            for (FieldFormat f : FORMATS)
+            {
+                String other = familyOf(f);
+                if (family != null && !family.equals(other) && (other == null || !other.startsWith("yy"))) //$NON-NLS-1$
+                    continue;
+
+                Date date = parseStrictly(parserFor(f), value);
+                if (date != null)
+                    return date;
+            }
+
+            throw new ParseException(value, 0);
+        }
+
+        // day, month, and year order, e.g. "dd.MM.yy" for "dd.MM.yyyy" with and without time
+        private static String familyOf(FieldFormat fieldFormat)
+        {
+            String pattern = fieldFormat.toPattern();
+            if (pattern == null)
+                return null;
+
+            return pattern.replace("'T'HH:mm", "").replace("yyyy", "yy"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+        }
+
+        /* package */ static boolean isValid(String value)
+        {
+            for (FieldFormat f : FORMATS)
+            {
+                if (matches(f, value))
+                    return true;
+            }
+            return false;
+        }
+
+        private static boolean matches(FieldFormat fieldFormat, String value)
+        {
+            return parseStrictly(parserFor(fieldFormat), value) != null;
+        }
+
+        private static Date parseStrictly(SimpleDateFormat format, String value)
+        {
+            if (format == null)
+                return null;
+
+            ParsePosition pos = new ParsePosition(0);
+            Date date = (Date) format.parseObject(value, pos);
+
+            if (date == null || pos.getErrorIndex() >= 0 || pos.getIndex() != value.length())
+                return null;
+
+            // "2024111" could miss a zero in the month or in the day
+            if ("yyyyMMdd".equals(format.toPattern()) && value.length() != 8) //$NON-NLS-1$
+                return null;
+
+            // "24" in a yyyy pattern is the year 24; before 1583 the parser uses the Julian calendar
+            if (date.toInstant().atZone(ZoneId.systemDefault()).getYear() < 1583)
+                return null;
+
+            return date;
         }
 
         private String getNormalizedLocalizedPattern()
@@ -1094,6 +1202,8 @@ public final class CSVImporter
         return currentExtractor.extract(startingLineNo, values, field2column, errors);
     }
 
+    private static final int MAX_DATE_SAMPLES = 100;
+
     /**
      * Finds the first value that is not empty for the given column.
      * 
@@ -1103,6 +1213,12 @@ public final class CSVImporter
      */
     public String getFirstNonEmptyValue(Column column)
     {
+        // an invalid first date would guess a format that rejects the valid dates
+        boolean isDate = column.getField() instanceof DateField;
+        String first = null;
+        // a column of placeholders ("N/A") must not be parsed for every row of a large file
+        int dateSamples = 0;
+
         int index = column.getColumnIndex();
         for (String[] rawValues : values)
         {
@@ -1113,9 +1229,19 @@ public final class CSVImporter
             String value = rawValues[index];
             // check if value is set and is not empty (ignore whitespace)
             if ((value != null) && (!value.trim().isEmpty()))
-                return value;
+            {
+                // dates are trimmed like the import does
+                if (!isDate)
+                    return value;
+                if (DateField.isValid(trim(value)))
+                    return trim(value);
+                if (first == null)
+                    first = trim(value);
+                if (++dateSamples >= MAX_DATE_SAMPLES)
+                    break;
+            }
         }
-        return null;
+        return first;
     }
 
     /**
