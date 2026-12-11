@@ -398,6 +398,12 @@ public class TradeCategory
             values.add(cashflow.amount);
         }
 
+        // an open trade of a security without any price is valued at zero.
+        // Without any inflow, IRR.calculate would report a total loss
+        if (values.stream().noneMatch(v -> v > 0)
+                        && weightedTrades.stream().anyMatch(wt -> wt.weight > 0 && wt.trade.isOpenWithoutPrice()))
+            return 0;
+
         // Calculate IRR from combined cash flows
         double irr = IRR.calculate(dates, values);
 

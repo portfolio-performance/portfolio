@@ -421,4 +421,36 @@ public class TradeCategoryTest
         assertThat(category.getTotalEntryValueMovingAverage(),
                         is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(10000))));
     }
+
+    @Test
+    public void testNoTotalLossIfSecurityHasNoPrice() throws TradeCollectorException
+    {
+        var client = new Client();
+        var withoutPrice = new SecurityBuilder().addTo(client);
+        var worthless = new SecurityBuilder().addPrice("2024-01-02", 0).addTo(client);
+
+        var portfolio = new PortfolioBuilder();
+        portfolio.addTo(client);
+        portfolio.buyPrice(withoutPrice, "2024-01-01", 5.0, 100.0);
+        portfolio.buyPrice(worthless, "2024-01-01", 5.0, 100.0);
+
+        var converter = new TestCurrencyConverter();
+        var collector = new TradeCollector(client, converter);
+        var tradeWithoutPrice = collector.collect(withoutPrice).get(0);
+        var tradeWorthless = collector.collect(worthless).get(0);
+
+        // no price at all: the value is unknown
+        var category = new TradeCategory(new Classification("id", "name"), converter, CurrencyUnit.EUR);
+        category.addTrade(tradeWithoutPrice, 1.0);
+        assertThat(category.getAverageIRR(), is(0d));
+
+        // a price of zero is a total loss
+        category = new TradeCategory(new Classification("id", "name"), converter, CurrencyUnit.EUR);
+        category.addTrade(tradeWorthless, 1.0);
+        assertThat(category.getAverageIRR(), is(-1d));
+
+        // a trade assigned with a weight of 0 % does not count
+        category.addTrade(tradeWithoutPrice, 0.0);
+        assertThat(category.getAverageIRR(), is(-1d));
+    }
 }
