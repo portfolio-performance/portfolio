@@ -560,4 +560,57 @@ public class CSVPortfolioTransactionExtractorTest
                         hasSecurity(hasTicker("SAP.DE")), hasAmount("EUR", 0.00))));
         assertThat(results.get(0).isFailure(), is(false));
     }
+
+    @Test
+    public void testCurrencyInLowerCase()
+    {
+        var results = extractPurchase("usd", "");
+
+        assertThat(results.size(), is(2));
+        assertThat(results, hasItem(purchase(hasAmount("USD", 100))));
+        assertThat(securityOf(results).getCurrencyCode(), is("USD"));
+        new AssertImportActions().check(results, "USD");
+    }
+
+    @Test
+    public void testCurrencyGBpIsPence()
+    {
+        var results = extractPurchase("GBp", "");
+
+        assertThat(results.size(), is(2));
+        assertThat(results, hasItem(purchase(hasAmount("GBX", 100))));
+        assertThat(securityOf(results).getCurrencyCode(), is("GBX"));
+    }
+
+    @Test
+    public void testUnknownGrossCurrencyCreatesNoSecurity()
+    {
+        List<Exception> errors = new ArrayList<>();
+        var results = extractPurchase("EUR", "XXY", errors);
+
+        assertThat(results, empty());
+        assertThat(errors.size(), is(1));
+    }
+
+    private Security securityOf(List<Item> results)
+    {
+        return results.stream().filter(SecurityItem.class::isInstance).findAny().orElseThrow().getSecurity();
+    }
+
+    private List<Item> extractPurchase(String currency, String grossCurrency)
+    {
+        List<Exception> errors = new ArrayList<>();
+        var results = extractPurchase(currency, grossCurrency, errors);
+        assertThat(errors, empty());
+        return results;
+    }
+
+    private List<Item> extractPurchase(String currency, String grossCurrency, List<Exception> errors)
+    {
+        var extractor = new CSVPortfolioTransactionExtractor(new Client());
+        return extractor.extract(0,
+                        Arrays.<String[]>asList(new String[] { "2013-01-01", "", "DE0007164600", "", "", "SAP SE",
+                                        "100", currency, "", "", "", grossCurrency, "", "1.2", "BUY", "" }),
+                        buildField2Column(extractor), errors);
+    }
 }
