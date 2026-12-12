@@ -2,6 +2,8 @@ package name.abuchen.portfolio.datatransfer.actions;
 
 import java.text.MessageFormat;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -180,6 +182,9 @@ public class DetectDuplicatesAction implements ImportAction
         if (!other.getDateTime().toLocalDate().equals(subject.getDateTime().toLocalDate()))
             return false;
 
+        if (!isSameTime(subject.getDateTime(), other.getDateTime()))
+            return false;
+
         if (!other.getCurrencyCode().equals(subject.getCurrencyCode()))
             return false;
 
@@ -193,6 +198,19 @@ public class DetectDuplicatesAction implements ImportAction
             return false;
 
         return true;
+    }
+
+    private static boolean isSameTime(LocalDateTime a, LocalDateTime b)
+    {
+        // some documents state seconds, others do not
+        return !hasTime(a) || !hasTime(b)
+                        || a.truncatedTo(ChronoUnit.MINUTES).equals(b.truncatedTo(ChronoUnit.MINUTES));
+    }
+
+    private static boolean hasTime(LocalDateTime dateTime)
+    {
+        // midnight: the document does not state a time
+        return !dateTime.toLocalTime().equals(LocalTime.MIDNIGHT);
     }
 
     private static boolean hasEquivalentInterestAmount(Transaction subject, Transaction other)
