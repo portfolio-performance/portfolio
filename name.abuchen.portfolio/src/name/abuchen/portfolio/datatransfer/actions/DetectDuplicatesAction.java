@@ -185,6 +185,11 @@ public class DetectDuplicatesAction implements ImportAction
 
     private boolean isPotentialDuplicate(Transaction subject, Transaction other)
     {
+        // existing transactions can lack a date, see
+        // MissingTransactionDateCheck
+        if (subject.getDateTime() == null || other.getDateTime() == null)
+            return false;
+
         if (!other.getDateTime().toLocalDate().equals(subject.getDateTime().toLocalDate()))
             return false;
 

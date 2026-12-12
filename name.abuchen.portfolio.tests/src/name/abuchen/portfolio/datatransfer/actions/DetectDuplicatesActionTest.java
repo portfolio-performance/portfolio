@@ -296,6 +296,17 @@ public class DetectDuplicatesActionTest
         assertThat(action.process(imported, account(existing)).getCode(), is(Code.OK));
     }
 
+    @Test
+    public void testExistingTransactionWithoutDateIsNoDuplicate()
+    {
+        var withoutDate = getTestEntry(AccountTransaction.Type.FEES);
+        withoutDate.setDateTime(null);
+
+        var action = new DetectDuplicatesAction(new Client());
+        assertThat(action.process(getTestEntry(AccountTransaction.Type.FEES), account(withoutDate)).getCode(),
+                        is(Code.OK));
+    }
+
     private AccountTransaction getTestEntry(AccountTransaction.Type type)
     {
         var transaction = new AccountTransaction();
