@@ -825,14 +825,15 @@ public class TradeRepublicCSVExtractorTest
 
         // bond maturity that was cancelled and booked again (issue #6114):
         // the CASH rows of the maturity carry no shares, only the
-        // CORPORATE_ACTION rows do; the interest was corrected twice
+        // CORPORATE_ACTION rows do; the interest was corrected twice; the
+        // reversal of the first maturity is paired with that sale and removed
         assertThat(countSecurities(results), is(1L));
-        assertThat(countBuySell(results), is(3L));
-        assertThat(countAccountTransactions(results), is(3L));
+        assertThat(countBuySell(results), is(2L));
+        assertThat(countAccountTransactions(results), is(1L));
         assertThat(countAccountTransfers(results), is(0L));
-        assertThat(countItemsWithFailureMessage(results), is(2L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
         assertThat(countSkippedItems(results), is(2L));
-        assertThat(results.size(), is(1 + 3 + 3 + 2));
+        assertThat(results.size(), is(1 + 2 + 1 + 2));
 
         new AssertImportActions().check(results, "EUR");
 
@@ -849,34 +850,10 @@ public class TradeRepublicCSVExtractorTest
                         hasAmount("EUR", 5.99), hasGrossValue("EUR", 4.99), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 1.00))));
 
-        // CASH/FINAL_MATURITY 2024-10-31: no shares on the row, the 4.94
-        // shares come from the CORPORATE_ACTION/FINAL_MATURITY row before it
-        assertThat(results, hasItem(sale( //
-                        hasDate("2024-10-31T15:03:13.980358"), hasShares(4.94), //
-                        hasSource(filename), //
-                        hasNote("Final Maturity for ISIN XS0000000009"), //
-                        hasAmount("EUR", 4.94), hasGrossValue("EUR", 4.94), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
-
-        // cancellation of the maturity: not supported, the user deletes the
-        // maturity booked before
-        assertThat(results, hasItem(withFailureMessage( //
-                        Messages.MsgErrorTransactionOrderCancellationUnsupported, //
-                        deposit( //
-                                        hasDate("2025-01-17T17:48:14.500"), hasShares(4.94), //
-                                        hasSource(filename), //
-                                        hasNote("FINAL_MATURITY XS0000000009"), //
-                                        hasAmount("EUR", 0.00), hasGrossValue("EUR", 0.00), //
-                                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00)))));
-
-        assertThat(results, hasItem(withFailureMessage( //
-                        Messages.MsgErrorTransactionOrderCancellationUnsupported, //
-                        removal( //
-                                        hasDate("2025-01-17T17:48:25.384524"), hasShares(0.00), //
-                                        hasSource(filename), //
-                                        hasNote("Final Maturity for ISIN XS0000000009"), //
-                                        hasAmount("EUR", 4.94), hasGrossValue("EUR", 4.94), //
-                                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00)))));
+        // the maturity booked 2024-10-31 (its 4.94 shares come from the
+        // CORPORATE_ACTION row before it) is reversed on 2025-01-17: the
+        // reversal and its FINAL_MATURITY_CANCELLED row are paired with the
+        // sale and removed, the sale does not appear in the results
 
         // CASH/FINAL_MATURITY 2025-01-20 booked again: the CORPORATE_ACTION row
         // keeps the date 2024-10-31, it is paired by its booking time
