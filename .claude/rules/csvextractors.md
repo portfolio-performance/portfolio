@@ -34,6 +34,7 @@ The rules for bookings, messages and test assertions are the same as for PDF imp
 - No row disappears silently. Every row becomes a transaction, a failure item or a `SkippedItem`; a plain `return` without an item is not allowed.
 - Rows with a type the importer does not know become failure items that show the type of the export (see `createFailureItem` in `TradeRepublicCSVExtractor`), not exceptions.
 - Zero amounts: purchases, inbound deliveries and deposits with `0.00` are never imported. Mark them as failure or skip them with `MsgErrorTransactionTypeNotSupportedOrRequired`. A dividend whose net amount drops to `0.00` because of taxes or fees is a regular dividend.
+- Bonus payments and allowances without a security (e.g. `BONUS`, `KINDERGELD_BONUS`, `BENEFITS_SAVEBACK` in the Trade Republic export) are income: book them as interest, which can carry the withheld tax as a tax unit. A deposit cannot carry taxes.
 - A missing amount is not calculated from shares × price. The booked amount of real exports differs from that product (fractional shares, rounding, costs), so mark the row as failure instead.
 - Cancellations get `MsgErrorTransactionOrderCancellationUnsupported`, splits `MsgErrorTransactionSplitUnsupported`, rows that are already part of another transaction a specific message (`MsgErrorTransactionIncludedInOtherTransaction` or an importer-specific one). Use `MsgErrorTransactionTypeNotSupportedOrRequired` only for rows that are not needed at all.
 - A sale or maturity without shares is a failure item, never a sale of `0` shares.
