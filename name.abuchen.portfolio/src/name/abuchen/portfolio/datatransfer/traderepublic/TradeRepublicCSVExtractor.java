@@ -65,6 +65,7 @@ public class TradeRepublicCSVExtractor implements Extractor
     public void postProcessing(List<Item> items)
     {
         CashDividendCorrectionMatcher.reconcile(items);
+        MaturityReversalMatcher.reconcile(items);
     }
 
     @Override
