@@ -25,6 +25,7 @@ import org.apache.commons.csv.CSVRecord;
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.SecurityCache;
+import name.abuchen.portfolio.datatransfer.traderepublic.MaturityReversalMatcher.MaturitySaleItem;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
@@ -65,6 +66,7 @@ public class TradeRepublicCSVExtractor implements Extractor
     public void postProcessing(List<Item> items)
     {
         CashDividendCorrectionMatcher.reconcile(items);
+        MaturityReversalMatcher.reconcile(client, items);
     }
 
     @Override
@@ -591,7 +593,11 @@ public class TradeRepublicCSVExtractor implements Extractor
             return;
         }
 
-        processTradingBuySell(csvRecord, PortfolioTransaction.Type.SELL, shares, securityCache, source, items);
+        var sale = new ArrayList<Item>();
+        processTradingBuySell(csvRecord, PortfolioTransaction.Type.SELL, shares, securityCache, source, sale);
+        // only the sale of a maturity can be paired with a reversal
+        sale.replaceAll(item -> item.getSubject() instanceof BuySellEntry entry ? new MaturitySaleItem(entry) : item);
+        items.addAll(sale);
     }
 
     private void processCashInterest(CSVRecord csvRecord, SecurityCache securityCache, String source, List<Item> items)

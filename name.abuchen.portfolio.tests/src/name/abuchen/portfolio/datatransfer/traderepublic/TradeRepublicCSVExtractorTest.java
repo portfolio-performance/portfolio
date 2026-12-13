@@ -40,6 +40,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.MessageFormat;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;
@@ -48,9 +49,13 @@ import org.junit.Test;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.Extractor.InputFile;
+import name.abuchen.portfolio.datatransfer.SecurityCache;
 import name.abuchen.portfolio.datatransfer.TestExtractorHelper;
 import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Portfolio;
 
 @SuppressWarnings("nls")
 public class TradeRepublicCSVExtractorTest
@@ -826,14 +831,15 @@ public class TradeRepublicCSVExtractorTest
 
         // bond maturity that was cancelled and booked again (issue #6114):
         // the CASH rows of the maturity carry no shares, only the
-        // CORPORATE_ACTION rows do; the interest was corrected twice
+        // CORPORATE_ACTION rows do; the interest was corrected twice; the
+        // reversal of the first maturity is paired with that sale and removed
         assertThat(countSecurities(results), is(1L));
-        assertThat(countBuySell(results), is(3L));
-        assertThat(countAccountTransactions(results), is(3L));
+        assertThat(countBuySell(results), is(2L));
+        assertThat(countAccountTransactions(results), is(1L));
         assertThat(countAccountTransfers(results), is(0L));
-        assertThat(countItemsWithFailureMessage(results), is(2L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
         assertThat(countSkippedItems(results), is(2L));
-        assertThat(results.size(), is(1 + 3 + 3 + 2));
+        assertThat(results.size(), is(1 + 2 + 1 + 2));
 
         new AssertImportActions().check(results, "EUR");
 
@@ -851,34 +857,10 @@ public class TradeRepublicCSVExtractorTest
                         hasAmount("EUR", 5.99), hasGrossValue("EUR", 4.99), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 1.00))));
 
-        // CASH/FINAL_MATURITY 2024-10-31: no shares on the row, the 4.94
-        // shares come from the CORPORATE_ACTION/FINAL_MATURITY row before it
-        assertThat(results, hasItem(sale( //
-                        hasDate("2024-10-31T15:03:13.980358"), hasShares(0.0494), //
-                        hasSource(filename), //
-                        hasNote("Final Maturity for ISIN XS0000000009"), //
-                        hasAmount("EUR", 4.94), hasGrossValue("EUR", 4.94), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
-
-        // cancellation of the maturity: not supported, the user deletes the
-        // maturity booked before
-        assertThat(results, hasItem(withFailureMessage( //
-                        Messages.MsgErrorTransactionOrderCancellationUnsupported, //
-                        deposit( //
-                                        hasDate("2025-01-17T17:48:14.500"), hasShares(0.0494), //
-                                        hasSource(filename), //
-                                        hasNote("FINAL_MATURITY XS0000000009"), //
-                                        hasAmount("EUR", 0.00), hasGrossValue("EUR", 0.00), //
-                                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00)))));
-
-        assertThat(results, hasItem(withFailureMessage( //
-                        Messages.MsgErrorTransactionOrderCancellationUnsupported, //
-                        removal( //
-                                        hasDate("2025-01-17T17:48:25.384524"), hasShares(0.00), //
-                                        hasSource(filename), //
-                                        hasNote("Final Maturity for ISIN XS0000000009"), //
-                                        hasAmount("EUR", 4.94), hasGrossValue("EUR", 4.94), //
-                                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00)))));
+        // the maturity booked 2024-10-31 (its 4.94 nominal comes from the
+        // CORPORATE_ACTION row before it) is reversed on 2025-01-17: the
+        // reversal and its FINAL_MATURITY_CANCELLED row are paired with the
+        // sale and removed, the sale does not appear in the results
 
         // CASH/FINAL_MATURITY 2025-01-20 booked again: the CORPORATE_ACTION row
         // keeps the date 2024-10-31, it is paired by its booking time
@@ -897,6 +879,59 @@ public class TradeRepublicCSVExtractorTest
                         hasNote("Interest Payment for ISIN XS0000000009"), //
                         hasAmount("EUR", 0.11), hasGrossValue("EUR", 0.11), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testTransactionReport08WithMaturityAlreadyImported() throws IOException
+    {
+        var client = new Client();
+        var account = new Account();
+        account.setCurrencyCode("EUR");
+        client.addAccount(account);
+        var portfolio = new Portfolio();
+        portfolio.setReferenceAccount(account);
+        client.addPortfolio(portfolio);
+
+        var extractor = new TradeRepublicCSVExtractor(client);
+        var errors = new ArrayList<Exception>();
+        var filename = "TransactionExport08.csv";
+
+        // store the maturity of 2024-10-31 as an earlier import would do
+        var file = TestExtractorHelper.loadResourceAsInputFile(getClass(), filename);
+        var stored = extractor.extract(new SecurityCache(client), file, errors).stream() //
+                        .filter(i -> i.getDate() != null
+                                        && i.getDate().equals(LocalDateTime.parse("2024-10-31T15:03:13.980358"))) //
+                        .map(i -> (BuySellEntry) i.getSubject()) //
+                        .findFirst().orElseThrow();
+        client.addSecurity(stored.getPortfolioTransaction().getSecurity());
+        stored.setPortfolio(portfolio);
+        stored.setAccount(account);
+        stored.insert();
+
+        var results = TestExtractorHelper.runExtractor(extractor, client, getClass(), filename, errors);
+
+        assertThat(errors, empty());
+
+        // the reversal stays visible because the stored sale must be deleted
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(3L));
+        assertThat(countAccountTransactions(results), is(3L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(2L));
+        assertThat(countSkippedItems(results), is(2L));
+        assertThat(results.size(), is(3 + 3 + 2));
+
+        new AssertImportActions().check(results, "EUR");
+
+        // CASH/FINAL_MATURITY 2025-01-17: reversal of the stored sale
+        assertThat(results, hasItem(withFailureMessage( //
+                        Messages.MsgErrorTransactionOrderCancellationUnsupported, //
+                        removal( //
+                                        hasDate("2025-01-17T17:48:25.384524"), hasShares(0.00), //
+                                        hasSource(filename), //
+                                        hasNote("Final Maturity for ISIN XS0000000009"), //
+                                        hasAmount("EUR", 4.94), hasGrossValue("EUR", 4.94), //
+                                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00)))));
     }
 
     @Test
