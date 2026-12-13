@@ -7,12 +7,14 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import jakarta.inject.Inject;
 
@@ -50,6 +52,9 @@ import org.osgi.service.prefs.BackingStoreException;
 public class LifeCycleManager
 {
     private static final String MODEL_VERSION = "model.version"; //$NON-NLS-1$
+    private static final String CUSTOM_CSS_IN_POINTS = "custom.css.font-size-in-points"; //$NON-NLS-1$
+
+    private static final Pattern PIXEL_FONT_SIZE = Pattern.compile("(font-size\\s*:\\s*\\d+(?:\\.\\d+)?)px\\b"); //$NON-NLS-1$
 
     @Inject
     @Preference(nodePath = "name.abuchen.portfolio.bootstrap")
@@ -82,11 +87,31 @@ public class LifeCycleManager
                 customCSSFile.getParentFile().mkdirs();
                 customCSSFile.createNewFile(); // NOSONAR
             }
+            else if (!preferences.getBoolean(CUSTOM_CSS_IN_POINTS, false))
+            {
+                var css = Files.readString(customCSSFile.toPath());
+                var converted = convertPixelFontSizesToPoints(css);
+                if (!converted.equals(css))
+                    Files.writeString(customCSSFile.toPath(), converted);
+            }
+
+            // once only, so that px written by the user afterwards is kept
+            preferences.putBoolean(CUSTOM_CSS_IN_POINTS, true);
+            preferences.flush();
         }
-        catch (URISyntaxException | IOException e)
+        catch (URISyntaxException | IOException | BackingStoreException e)
         {
             logger.error(e);
         }
+    }
+
+    /**
+     * Since Eclipse 4.42, CSS reads px as 0.75pt, where it used to read px as
+     * pt. Switching the unit keeps the font sizes of existing files.
+     */
+    public static String convertPixelFontSizesToPoints(String css)
+    {
+        return PIXEL_FONT_SIZE.matcher(css).replaceAll("$1pt"); //$NON-NLS-1$
     }
 
     private void checkForModelChanges()
