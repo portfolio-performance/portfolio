@@ -74,7 +74,7 @@ public class TradeRepublicCSVExtractorTest
         //   + 8 GIFT + 7 TAXES(EARNINGS) + 9 TAX_REFUND + 5 DEPOSIT(TRANSFER_INBOUND)
         //   + 3 REMOVAL(OUTBOUND) + 2 DIVIDEND_EQUIVALENT_PAYMENT
         //   + 1 DISTRIBUTION(DIVIDEND) + 17 REMOVAL(TRANSFER_INSTANT_OUTBOUND)
-        //   + 16 REMOVAL(CARD_TRANSACTION) + 2 DEPOSIT(BENEFITS_SAVEBACK)
+        //   + 16 REMOVAL(CARD_TRANSACTION) + 2 INTEREST(BENEFITS_SAVEBACK)
         //   + 3 TAX_REFUND(SEC_ACCOUNT) + 3 TAXES(PRE_DETERMINED_TAX_BASE)
         //   + 1 FEES(SELL split) + 10 FEES(INPAYMENT) + 1 failure (TransactionItem
         //   with failure message) = 161
@@ -356,8 +356,8 @@ public class TradeRepublicCSVExtractorTest
                         hasAmount("EUR", 300.00), hasGrossValue("EUR", 300.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
-        // BENEFITS_SAVEBACK 2026-04-01: amount=4.51, no security -> DEPOSIT
-        assertThat(results, hasItem(deposit( //
+        // BENEFITS_SAVEBACK 2026-04-01: amount=4.51, no security -> INTEREST
+        assertThat(results, hasItem(interest( //
                         hasDate("2026-04-01"), hasShares(0.00), //
                         hasSource(filename), //
                         hasAmount("EUR", 4.51), hasGrossValue("EUR", 4.51), //
@@ -766,6 +766,48 @@ public class TradeRepublicCSVExtractorTest
                         hasSource(filename), //
                         hasNote("Tax Optimisation"), //
                         hasAmount("EUR", 4.21), hasGrossValue("EUR", 4.21), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testTransactionReport07() throws IOException
+    {
+        var client = new Client();
+        var extractor = new TradeRepublicCSVExtractor(client);
+        var errors = new ArrayList<Exception>();
+        var filename = "TransactionExport07.csv";
+
+        var results = TestExtractorHelper.runExtractor(extractor, client, getClass(), filename, errors);
+
+        assertThat(errors, empty());
+
+        // BONUS rows: a bonus is income without a security, booked as interest,
+        // so the withheld tax is a tax unit of the interest (issue #6405)
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(2L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+
+        new AssertImportActions().check(results, "EUR");
+
+        // BONUS 2025-10-24: amount=10.00, tax=-2.00 -> interest of 10.00 gross,
+        // the tax of 2.00 leaves 8.00 on the account
+        assertThat(results, hasItem(interest( //
+                        hasDate("2025-10-24T10:00:00"), hasShares(0.00), //
+                        hasSource(filename), //
+                        hasNote("Cash bonus"), //
+                        hasAmount("EUR", 8.00), hasGrossValue("EUR", 10.00), //
+                        hasTaxes("EUR", 2.00), hasFees("EUR", 0.00))));
+
+        // BONUS 2025-11-12: no tax -> stays a single interest
+        assertThat(results, hasItem(interest( //
+                        hasDate("2025-11-12T09:30:00"), hasShares(0.00), //
+                        hasSource(filename), //
+                        hasNote("Cash bonus"), //
+                        hasAmount("EUR", 25.00), hasGrossValue("EUR", 25.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 

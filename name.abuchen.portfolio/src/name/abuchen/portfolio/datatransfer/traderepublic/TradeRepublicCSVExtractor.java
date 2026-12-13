@@ -399,10 +399,21 @@ public class TradeRepublicCSVExtractor implements Extractor
             case "SEC_ACCOUNT":
                 processCashTaxes(csvRecord, securityCache, source, items);
                 break;
-            case "ADDITIONAL_INCOME":
             case "BENEFITS_SAVEBACK":
-            case "BOND_ACCRUED_INTEREST":
             case "BONUS":
+            case "KINDERGELD_BONUS":
+                // bonus payments and allowances are income without a security:
+                // booked as interest, which carries the withheld tax as a unit,
+                // a deposit cannot; a negative amount is a reversal and keeps
+                // the sign-based booking
+                if (parseAmount(csvRecord) < 0)
+                    processCashBySign(csvRecord, AccountTransaction.Type.DEPOSIT, AccountTransaction.Type.REMOVAL,
+                                    securityCache, source, items);
+                else
+                    processCashInterest(csvRecord, securityCache, source, items);
+                break;
+            case "ADDITIONAL_INCOME":
+            case "BOND_ACCRUED_INTEREST":
             case "CAPITAL_INC_CASH":
             case "CARD_TRANSACTION":
             case "CARD_TRANSACTION_INTERNATIONAL":
@@ -417,7 +428,6 @@ public class TradeRepublicCSVExtractor implements Extractor
             case "EXCHANGE":
             case "GENERAL_INBOUND":
             case "INSTRUCTION":
-            case "KINDERGELD_BONUS":
             case "LIQUIDATION_PROCEEDS":
             case "MANUAL":
             case "MANUAL_CASH_TRANSFER":
