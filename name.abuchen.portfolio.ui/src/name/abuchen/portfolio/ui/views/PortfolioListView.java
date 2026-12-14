@@ -46,6 +46,7 @@ import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.LogoManager;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.TableViewerCSVExporter;
+import name.abuchen.portfolio.ui.util.TimeMachineDropDown;
 import name.abuchen.portfolio.ui.util.viewers.Column;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport.ModificationListener;
@@ -379,9 +380,11 @@ public class PortfolioListView extends AbstractFinanceView implements Modificati
     protected void addPanePages(List<InformationPanePage> pages)
     {
         super.addPanePages(pages);
-        pages.add(make(StatementOfAssetsPane.class));
+        var timeMachine = new TimeMachineDropDown(date -> onInformationPaneRecalculationNeeded());
+
+        pages.add(make(StatementOfAssetsPane.class, timeMachine));
         pages.add(make(TransactionsPane.class));
         pages.add(make(PortfolioBalancePane.class));
-        pages.add(make(PortfolioHoldingsPane.class));
+        pages.add(make(PortfolioHoldingsPane.class, timeMachine));
     }
 }
