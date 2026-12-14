@@ -42,7 +42,7 @@ Thanks for your interest in contributing! We welcome improvements of all sizes â
 Eclipse IDE is required for Portfolio Performance development as the application is built on Eclipse RCP (Rich Client Platform).
 
 **Prerequisites**
-- **Java 21** - Required minimum version ([Download from Azul](https://www.azul.com/downloads/))
+- **Java 21** - Required minimum version ([Download from Oracle](https://www.oracle.com/java/technologies/downloads/))
 - **[Eclipse IDE for RCP and RAP Developers](https://www.eclipse.org/downloads/packages/)** - Download the RCP package
 
 **Plugins from the Eclipse Marketplace**
