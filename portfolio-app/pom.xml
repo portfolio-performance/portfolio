@@ -20,7 +20,7 @@
 		<maven-jarsigner-plugin.version>3.1.0</maven-jarsigner-plugin.version>
 		<maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
 		<maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
-		<sonar-maven-plugin.version>5.8.0.7211</sonar-maven-plugin.version>
+		<sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
 		<fix-info-plist-maven-plugin.version>1.8</fix-info-plist-maven-plugin.version>
 		<exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
 		<jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
@@ -64,7 +64,7 @@
 		<repository>
 			<id>portfolio-jre</id>
 			<layout>p2</layout>
-			<url>http://portfolio-performance.github.io/bundled-jre/21.0.5</url>
+			<url>https://portfolio-performance.github.io/bundled-jre/25.0.5.1/</url>
 		</repository>
 		<!-- Re-qualified (patched) SWT bundles from the SWT fork update-site. Added as an
 		     available-but-unrooted p2 repository (not a target-definition root) so the
@@ -150,7 +150,7 @@
 				<artifactId>target-platform-configuration</artifactId>
 				<configuration>
 					<pomDependencies>consider</pomDependencies>
-					<executionEnvironment>JavaSE-21</executionEnvironment>
+					<executionEnvironment>JavaSE-25</executionEnvironment>
 					<exclusions>
 						<exclusion>
 							<groupId>com.google.code.findbugs</groupId>
