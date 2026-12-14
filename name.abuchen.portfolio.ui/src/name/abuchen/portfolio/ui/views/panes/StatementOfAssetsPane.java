@@ -29,6 +29,7 @@ import name.abuchen.portfolio.ui.util.ContextMenu;
 import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.TableViewerCSVExporter;
+import name.abuchen.portfolio.ui.util.TimeMachineDropDown;
 import name.abuchen.portfolio.ui.views.StatementOfAssetsViewer;
 
 public class StatementOfAssetsPane implements InformationPanePage
@@ -47,6 +48,9 @@ public class StatementOfAssetsPane implements InformationPanePage
     private StatementOfAssetsViewer viewer;
 
     private DropDown configurationMenu;
+
+    @Inject
+    private TimeMachineDropDown timeMachine;
 
     @Override
     public String getLabel()
@@ -69,6 +73,8 @@ public class StatementOfAssetsPane implements InformationPanePage
     @Override
     public void addButtons(ToolBarManager toolBar)
     {
+        toolBar.add(timeMachine);
+
         toolBar.add(new SimpleAction(Messages.MenuExportData, Images.EXPORT,
                         a -> new TableViewerCSVExporter(viewer.getTableViewer()).export(getLabel(),
                                         genericAccount)));
@@ -83,6 +89,8 @@ public class StatementOfAssetsPane implements InformationPanePage
     @Override
     public void setInput(Object input)
     {
+        LocalDate date = timeMachine.getTimeMachineDate().orElse(LocalDate.now());
+
         if (input instanceof Portfolio portfolio)
         {
             genericAccount = Adaptor.adapt(Portfolio.class, input);
@@ -92,12 +100,12 @@ public class StatementOfAssetsPane implements InformationPanePage
                 CurrencyConverter converter = new CurrencyConverterImpl(factory,
                                 portfolio.getReferenceAccount().getCurrencyCode());
                 ClientFilter clientFilter = new PortfolioClientFilter(portfolio);
-                viewer.setInput(clientFilter, LocalDate.now(), converter);
+                viewer.setInput(clientFilter, date, converter);
             }
             else
             {
                 CurrencyConverter converter = new CurrencyConverterImpl(factory, client.getBaseCurrency());
-                viewer.setInput(new EmptyFilter(), LocalDate.now(), converter);
+                viewer.setInput(new EmptyFilter(), date, converter);
             }
         }
 
@@ -109,12 +117,12 @@ public class StatementOfAssetsPane implements InformationPanePage
             {
                 CurrencyConverter converter = new CurrencyConverterImpl(factory, client.getBaseCurrency());
                 ClientFilter clientFilter = groupedAccount.getFilter();
-                viewer.setInput(clientFilter, LocalDate.now(), converter);
+                viewer.setInput(clientFilter, date, converter);
             }
             else
             {
                 CurrencyConverter converter = new CurrencyConverterImpl(factory, client.getBaseCurrency());
-                viewer.setInput(new EmptyFilter(), LocalDate.now(), converter);
+                viewer.setInput(new EmptyFilter(), date, converter);
             }
         }
 
@@ -125,12 +133,12 @@ public class StatementOfAssetsPane implements InformationPanePage
             {
                 CurrencyConverter converter = new CurrencyConverterImpl(factory, account.getCurrencyCode());
                 ClientFilter clientFilter = new PortfolioClientFilter(Collections.emptyList(), Arrays.asList(account));
-                viewer.setInput(clientFilter, LocalDate.now(), converter);
+                viewer.setInput(clientFilter, date, converter);
             }
             else
             {
                 CurrencyConverter converter = new CurrencyConverterImpl(factory, client.getBaseCurrency());
-                viewer.setInput(new EmptyFilter(), LocalDate.now(), converter);
+                viewer.setInput(new EmptyFilter(), date, converter);
             }
 
         }
