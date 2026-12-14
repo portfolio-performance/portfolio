@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.stream.Stream;
@@ -22,6 +23,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import name.abuchen.portfolio.Messages;
+import name.abuchen.portfolio.money.CurrencyUnit;
+import name.abuchen.portfolio.money.Values;
 
 @SuppressWarnings("nls")
 public class ClientFactoryTest
@@ -279,6 +282,34 @@ public class ClientFactoryTest
             var exception = assertThrows(flags.toString(), IOException.class,
                             () -> ClientFactory.load(file, encrypted ? password : null, new NullProgressMonitor()));
             assertEquals(flags.toString(), expected, exception.getMessage());
+        }
+    }
+
+    @Test
+    public void testCompressedAndEncryptedFilesRoundTrip() throws IOException
+    {
+        var password = "secret".toCharArray();
+
+        var flagsList = List.of(EnumSet.of(SaveFlag.XML, SaveFlag.COMPRESSED), //
+                        EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED), //
+                        EnumSet.of(SaveFlag.XML, SaveFlag.ENCRYPTED), //
+                        EnumSet.of(SaveFlag.BINARY, SaveFlag.ENCRYPTED));
+
+        var client = new Client();
+        var security = new Security("Test", CurrencyUnit.EUR);
+        var date = LocalDate.of(2020, 1, 1);
+        for (int ii = 0; ii < 1000; ii++)
+            security.addPrice(new SecurityPrice(date.plusDays(ii), Values.Quote.factorize(100 + ii * 0.01)));
+        client.addSecurity(security);
+
+        for (var flags : flagsList)
+        {
+            var encrypted = flags.contains(SaveFlag.ENCRYPTED);
+            var file = new File(tempFolder.getRoot(), "client-" + flags.hashCode() + ".portfolio");
+            ClientFactory.saveAs(client, file, encrypted ? password : null, EnumSet.copyOf(flags));
+
+            var loaded = ClientFactory.load(file, encrypted ? password : null, new NullProgressMonitor());
+            assertEquals(flags.toString(), security.getPrices(), loaded.getSecurities().get(0).getPrices());
         }
     }
 
