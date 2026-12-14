@@ -614,7 +614,9 @@ public final class CSVImporter
             while (last + 1 + digitsAfter < number.length() && Character.isDigit(number.charAt(last + 1 + digitsAfter)))
                 digitsAfter++;
 
-            return digitsAfter == 3 ? Optional.empty() : Optional.of(separator == '.'); // "1,234" could be 1234 or 1.234
+            // "1,234" could be 1234 or 1.234; a first group never has a leading zero or more than three digits
+            var grouped = digitsAfter == 3 && last <= 3 && number.charAt(0) != '0';
+            return grouped ? Optional.empty() : Optional.of(separator == '.');
         }
 
         @Override

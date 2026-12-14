@@ -34,6 +34,10 @@ public class AmountFieldTest
         assertThat(guess("1.5E10"), is(DOT));
         assertThat(guess("1.234,56. "), is(COMMA));
         assertThat(guess("100,00 EUR."), is(COMMA));
+        assertThat(guess("0.125"), is(DOT));
+        assertThat(guess("0,125"), is(COMMA));
+        assertThat(guess("1234.567"), is(DOT));
+        assertThat(guess("1234,567"), is(COMMA));
     }
 
     @Test
