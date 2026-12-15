@@ -36,6 +36,18 @@ jobs:
           distribution: zulu
 
       - name: Set up Maven 3.9.16
+        id: setup-maven
+        continue-on-error: true
+        uses: stCarolas/setup-maven@v5
+        with:
+          maven-version: 3.9.16
+
+      - name: Wait before retrying Maven setup
+        if: steps.setup-maven.outcome == 'failure'
+        run: sleep 10
+
+      - name: Retry Maven 3.9.16 setup
+        if: steps.setup-maven.outcome == 'failure'
         uses: stCarolas/setup-maven@v5
         with:
           maven-version: 3.9.16
@@ -76,6 +88,18 @@ jobs:
           distribution: zulu
 
       - name: Set up Maven 3.9.16
+        id: setup-maven
+        continue-on-error: true
+        uses: stCarolas/setup-maven@v5
+        with:
+          maven-version: 3.9.16
+
+      - name: Wait before retrying Maven setup
+        if: steps.setup-maven.outcome == 'failure'
+        run: sleep 10
+
+      - name: Retry Maven 3.9.16 setup
+        if: steps.setup-maven.outcome == 'failure'
         uses: stCarolas/setup-maven@v5
         with:
           maven-version: 3.9.16
