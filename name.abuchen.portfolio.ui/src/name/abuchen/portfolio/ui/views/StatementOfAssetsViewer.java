@@ -84,6 +84,7 @@ import name.abuchen.portfolio.snapshot.SecurityPosition;
 import name.abuchen.portfolio.snapshot.filter.ClientFilter;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
+import name.abuchen.portfolio.snapshot.security.GainOnCost;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
 import name.abuchen.portfolio.ui.Messages;
@@ -920,8 +921,9 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("capitalgains%", Messages.ColumnCapitalGainsPercent, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(
-                        record -> record.getCapitalGainsOnHoldingsPercent(CostMethod.FIFO));
+        labelProvider = new ReportingPeriodLabelProvider(new PercentageValueProvider(
+                        record -> record.getCapitalGainsOnHoldingsPercent(CostMethod.FIFO),
+                        record -> record.getCapitalGainsOnCost(CostMethod.FIFO)), true);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGainsPercent_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
         column.setDescription(Messages.ColumnCapitalGainsPercent_Description);
@@ -942,8 +944,9 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("capitalgainsmvavg%", Messages.ColumnCapitalGainsMovingAveragePercent, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(
-                        record -> record.getCapitalGainsOnHoldingsPercent(CostMethod.MOVING_AVERAGE));
+        labelProvider = new ReportingPeriodLabelProvider(new PercentageValueProvider(
+                        record -> record.getCapitalGainsOnHoldingsPercent(CostMethod.MOVING_AVERAGE),
+                        record -> record.getCapitalGainsOnCost(CostMethod.MOVING_AVERAGE)), true);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGainsMovingAveragePercent_Option,
                         options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
@@ -964,7 +967,10 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("delta%", Messages.ColumnAbsolutePerformancePercent_MenuLabel, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(LazySecurityPerformanceRecord::getDeltaPercent);
+        labelProvider = new ReportingPeriodLabelProvider(
+                        new PercentageValueProvider(LazySecurityPerformanceRecord::getDeltaPercent,
+                                        LazySecurityPerformanceRecord::getDeltaOnCost),
+                        true);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnAbsolutePerformancePercent_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
         column.setDescription(Messages.ColumnAbsolutePerformancePercent_Description);
@@ -1677,9 +1683,7 @@ public class StatementOfAssetsViewer
 
                 long positionShares = element.getPosition().getPosition().getShares();
 
-                long totalShares = element.getGroupByTaxonomy().getCategories().flatMap(c -> c.getPositions().stream())
-                                .filter(p -> element.getSecurity().equals(p.getSecurity()))
-                                .mapToLong(p -> p.getPosition().getShares()).sum();
+                long totalShares = getTotalShares(element);
 
                 if (positionShares != totalShares)
                 {
@@ -1717,11 +1721,56 @@ public class StatementOfAssetsViewer
             }
         }
 
+        /** Sums up the shares of the security across all categories. */
+        protected static long getTotalShares(Element element)
+        {
+            return element.getGroupByTaxonomy().getCategories().flatMap(c -> c.getPositions().stream())
+                            .filter(p -> element.getSecurity().equals(p.getSecurity()))
+                            .mapToLong(p -> p.getPosition().getShares()).sum();
+        }
+
         private Object collectValue(Stream<Element> elements, String currencyCode, Interval interval)
         {
             return collector.apply(elements.filter(Element::isSecurity) //
                             .map(child -> getValue(child, currencyCode, interval)) //
                             .filter(Objects::nonNull));
+        }
+    }
+
+    /**
+     * Provides a percentage for securities, categories, and the total. As
+     * percentages cannot be added up, the rows of categories and the total are
+     * calculated from the gains and costs of their securities.
+     */
+    /* testing */ static class PercentageValueProvider extends ElementValueProvider
+    {
+        private final Function<LazySecurityPerformanceRecord, GainOnCost> gainOnCostProvider;
+
+        public PercentageValueProvider(Function<LazySecurityPerformanceRecord, Double> valueProvider,
+                        Function<LazySecurityPerformanceRecord, GainOnCost> gainOnCostProvider)
+        {
+            super(valueProvider, null);
+            this.gainOnCostProvider = gainOnCostProvider;
+        }
+
+        @Override
+        public Object getValue(Element element, String currencyCode, Interval interval)
+        {
+            if (element.isCategory())
+                return calculateTotal(element.getChildren(), currencyCode, interval);
+            else if (element.isGroupByTaxonomy())
+                return calculateTotal(element.getChildren().flatMap(Element::getChildren), currencyCode, interval);
+            else
+                return super.getValue(element, currencyCode, interval);
+        }
+
+        private Double calculateTotal(Stream<Element> elements, String currencyCode, Interval interval)
+        {
+            return elements.filter(Element::isSecurity) //
+                            .filter(e -> e.getPerformance(currencyCode, interval) != null)
+                            .map(e -> gainOnCostProvider.apply(e.getPerformance(currencyCode, interval))
+                                            .fraction(e.getSecurityPosition().getShares(), getTotalShares(e)))
+                            .reduce(GainOnCost::add).map(GainOnCost::percent).orElse(null);
         }
     }
 
