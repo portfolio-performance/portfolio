@@ -6,9 +6,13 @@ import static org.hamcrest.number.IsCloseTo.closeTo;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.junit.AccountBuilder;
+import name.abuchen.portfolio.junit.PortfolioBuilder;
+import name.abuchen.portfolio.junit.SecurityBuilder;
 import name.abuchen.portfolio.junit.TestCurrencyConverter;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
@@ -18,6 +22,7 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.util.Interval;
 
 @SuppressWarnings("nls")
 public class PerformanceIndexTest
@@ -107,5 +112,52 @@ public class PerformanceIndexTest
 
         assertThat(investedCapital[0], is(Values.Amount.factorize(1 + 10)));
 
+    }
+
+    /**
+     * Issue #6500: a loss on the first day with holdings (here a fee of 5 % on
+     * the purchase) must count as drawdown, no matter whether the purchase is
+     * on the first day with holdings or on a later day.
+     */
+    @Test
+    public void testDrawdownIncludesLossOnFirstDayWithHoldings()
+    {
+        assertThat(maxDrawdown("2025-01-06", 100, true), closeTo(0.05, 1e-10));
+        assertThat(maxDrawdown("2025-01-06", 98, true), closeTo(1 - 0.95 * 0.98, 1e-10));
+        assertThat(maxDrawdown("2025-01-07", 100, true), closeTo(0.05, 1e-10));
+        assertThat(maxDrawdown("2025-01-07", 98, true), closeTo(1 - 0.95 * 0.98, 1e-10));
+
+        // without fee only the price drop counts
+        assertThat(maxDrawdown("2025-01-06", 98, false), closeTo(0.02, 1e-10));
+    }
+
+    private double maxDrawdown(String buyDate, double priceFromJan8, boolean withFee)
+    {
+        var client = new Client();
+
+        var security = new SecurityBuilder() //
+                        .addPrice("2025-01-05", Values.Quote.factorize(100)) //
+                        .addPrice("2025-01-06", Values.Quote.factorize(100)) //
+                        .addPrice("2025-01-07", Values.Quote.factorize(100)) //
+                        .addPrice("2025-01-08", Values.Quote.factorize(priceFromJan8)) //
+                        .addPrice("2025-01-09", Values.Quote.factorize(priceFromJan8)) //
+                        .addTo(client);
+
+        var account = new AccountBuilder() //
+                        .deposit_("2025-01-06", Values.Amount.factorize(10000)) //
+                        .addTo(client);
+
+        var shares = withFee ? 95 : 100;
+        var fees = withFee ? 500 : 0;
+
+        new PortfolioBuilder(account) //
+                        .buy(security, buyDate, Values.Share.factorize(shares), Values.Amount.factorize(10000),
+                                        Values.Amount.factorize(fees), 0) //
+                        .addTo(client);
+
+        var index = PerformanceIndex.forClient(client, new TestCurrencyConverter(),
+                        Interval.of(LocalDate.parse("2025-01-05"), LocalDate.parse("2025-01-09")), new ArrayList<>());
+
+        return index.getDrawdown().getMaxDrawdown();
     }
 }

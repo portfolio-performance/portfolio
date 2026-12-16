@@ -75,8 +75,8 @@ public class Issue1498FifoCrossPortfolioTest
         assertThat(record.getIrr(), closeTo(-0.507177136905005, 0.0001));
         assertThat(record.getTrueTimeWeightedRateOfReturn(), closeTo(-0.6300729995540222, 0.0001));
         assertThat(record.getTrueTimeWeightedRateOfReturnAnnualized(), closeTo(-0.6300729995540222, 0.0001));
-        assertThat(record.getDrawdown().getMaxDrawdown(), closeTo(0.45454545454545464, 0.0001));
-        assertThat(record.getDrawdown().getMaxDrawdownDuration().getDays(), is(350L));
+        assertThat(record.getDrawdown().getMaxDrawdown(), closeTo(0.6363636363636365, 0.0001));
+        assertThat(record.getDrawdown().getMaxDrawdownDuration().getDays(), is(351L));
         assertThat(record.getVolatility().getStandardDeviation(), closeTo(0.6072558271804332, 0.0001));
         assertThat(record.getVolatility().getSemiDeviation(), closeTo(0.6050967181252082, 0.0001));
         assertThat(record.getSumOfDividends(), is(Money.of("EUR", 0L))); //$NON-NLS-1$

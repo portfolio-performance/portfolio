@@ -72,7 +72,7 @@ public class Issue672CapitalGainsIfSecurityIsTransferredTest
         assertThat(record.getTrueTimeWeightedRateOfReturn(), IsCloseTo.closeTo(0.1, 0.0001));
         assertThat(record.getTrueTimeWeightedRateOfReturnAnnualized(), IsCloseTo.closeTo(0.09971358593414137, 0.0001));
         assertThat(record.getDrawdown().getMaxDrawdown(), IsCloseTo.closeTo(0.0, 0.0001));
-        assertThat(record.getDrawdown().getMaxDrawdownDuration().getDays(), is(1L));
+        assertThat(record.getDrawdown().getMaxDrawdownDuration().getDays(), is(2L));
         assertThat(record.getVolatility().getStandardDeviation(), IsCloseTo.closeTo(0.0, 0.0001));
         assertThat(record.getVolatility().getSemiDeviation(), IsCloseTo.closeTo(0.0, 0.0001));
         assertThat(record.getSumOfDividends(), is(Money.of("EUR", 0L))); //$NON-NLS-1$
