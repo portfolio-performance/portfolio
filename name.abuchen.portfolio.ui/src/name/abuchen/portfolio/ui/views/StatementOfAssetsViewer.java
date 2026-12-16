@@ -237,6 +237,13 @@ public class StatementOfAssetsViewer
 
             answer.add(totalTop);
 
+            // a security can be split across multiple categories
+            Map<Security, Long> totalShares = groupByTaxonomy.getCategories() //
+                            .flatMap(c -> c.getPositions().stream()) //
+                            .filter(p -> p.getSecurity() != null)
+                            .collect(Collectors.groupingBy(AssetPosition::getSecurity,
+                                            Collectors.summingLong(p -> p.getPosition().getShares())));
+
             for (AssetCategory cat : groupByTaxonomy.asList())
             {
                 var isUnassignedCategory = Objects.equals(Classification.UNASSIGNED_ID,
@@ -252,7 +259,8 @@ public class StatementOfAssetsViewer
 
                 for (AssetPosition p : cat.getPositions())
                 {
-                    Element child = new Element(groupByTaxonomy, p, sortOrder);
+                    Element child = new Element(groupByTaxonomy, p, totalShares.getOrDefault(p.getSecurity(), 0L),
+                                    sortOrder);
                     answer.add(child);
                     category.addChild(child);
 
@@ -1411,6 +1419,9 @@ public class StatementOfAssetsViewer
         private AssetCategory category;
         private AssetPosition position;
 
+        /** Shares of the security across all categories. */
+        private long totalShares;
+
         /** Visible category row owning this position. */
         private Element parent;
 
@@ -1426,10 +1437,11 @@ public class StatementOfAssetsViewer
             this.sortOrder = sortOrder;
         }
 
-        private Element(GroupByTaxonomy groupByTaxonomy, AssetPosition position, int sortOrder)
+        private Element(GroupByTaxonomy groupByTaxonomy, AssetPosition position, long totalShares, int sortOrder)
         {
             this.groupByTaxonomy = groupByTaxonomy;
             this.position = position;
+            this.totalShares = totalShares;
             this.sortOrder = sortOrder;
         }
 
@@ -1451,11 +1463,6 @@ public class StatementOfAssetsViewer
                 return category.getClassification();
             else
                 return groupByTaxonomy;
-        }
-
-        public GroupByTaxonomy getGroupByTaxonomy()
-        {
-            return groupByTaxonomy;
         }
 
         public void addChild(Element child)
@@ -1542,6 +1549,11 @@ public class StatementOfAssetsViewer
         public SecurityPosition getSecurityPosition()
         {
             return position != null ? position.getPosition() : null;
+        }
+
+        public long getTotalShares()
+        {
+            return totalShares;
         }
 
         public Security getSecurity()
@@ -1683,7 +1695,7 @@ public class StatementOfAssetsViewer
 
                 long positionShares = element.getPosition().getPosition().getShares();
 
-                long totalShares = getTotalShares(element);
+                long totalShares = element.getTotalShares();
 
                 if (positionShares != totalShares)
                 {
@@ -1719,14 +1731,6 @@ public class StatementOfAssetsViewer
             {
                 return null;
             }
-        }
-
-        /** Sums up the shares of the security across all categories. */
-        protected static long getTotalShares(Element element)
-        {
-            return element.getGroupByTaxonomy().getCategories().flatMap(c -> c.getPositions().stream())
-                            .filter(p -> element.getSecurity().equals(p.getSecurity()))
-                            .mapToLong(p -> p.getPosition().getShares()).sum();
         }
 
         private Object collectValue(Stream<Element> elements, String currencyCode, Interval interval)
@@ -1769,7 +1773,7 @@ public class StatementOfAssetsViewer
             return elements.filter(Element::isSecurity) //
                             .filter(e -> e.getPerformance(currencyCode, interval) != null)
                             .map(e -> gainOnCostProvider.apply(e.getPerformance(currencyCode, interval))
-                                            .fraction(e.getSecurityPosition().getShares(), getTotalShares(e)))
+                                            .fraction(e.getSecurityPosition().getShares(), e.getTotalShares()))
                             .reduce(GainOnCost::add).map(GainOnCost::percent).orElse(null);
         }
     }

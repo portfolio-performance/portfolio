@@ -20,6 +20,7 @@ import name.abuchen.portfolio.junit.PortfolioBuilder;
 import name.abuchen.portfolio.junit.SecurityBuilder;
 import name.abuchen.portfolio.junit.TaxonomyBuilder;
 import name.abuchen.portfolio.junit.TestCurrencyConverter;
+import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Classification.Assignment;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
@@ -36,7 +37,7 @@ import name.abuchen.portfolio.util.Interval;
 /**
  * <pre>
  * first security:  cost 1,000, value 1,500             -> A
- * second security: cost 3,000, value 2,700, dividend 100 -> 50% A, 50% B
+ * second security: cost 3,000, value 2,700, dividend 100 -> 50% A, 25% B, 25% unassigned
  * account:         100                                 -> C
  * </pre>
  */
@@ -78,7 +79,7 @@ public class StatementOfAssetsPercentageTotalsTest
                         .addTo(client);
         taxonomy.getClassificationById("A").addAssignment(new Assignment(first, 100 * Values.Weight.factor()));
         taxonomy.getClassificationById("A").addAssignment(new Assignment(second, 50 * Values.Weight.factor()));
-        taxonomy.getClassificationById("B").addAssignment(new Assignment(second, 50 * Values.Weight.factor()));
+        taxonomy.getClassificationById("B").addAssignment(new Assignment(second, 25 * Values.Weight.factor()));
         taxonomy.getClassificationById("C").addAssignment(new Assignment(account, 100 * Values.Weight.factor()));
 
         var converter = new TestCurrencyConverter();
@@ -124,6 +125,7 @@ public class StatementOfAssetsPercentageTotalsTest
     {
         assertPercentages(category("A"), (500d - 150) / (1000 + 1500), (500d - 100) / (1000 + 1500));
         assertPercentages(category("B"), -0.1, -200d / 3000);
+        assertPercentages(category(Classification.UNASSIGNED_ID), -0.1, -200d / 3000);
     }
 
     @Test
