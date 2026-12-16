@@ -349,10 +349,11 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:off
                                         // Gewinn/Verlust            0,00 EUR    **Einbeh. Steuer               -1,00 EUR
                                         // Gewinn/Verlust:        1.112,18 EUR   **Einbeh. KESt  :            -305,85 EUR
+                                        // Gewinn/Verlust: -15.670,39 EUR ** Einbeh. KESt: -4.309,36 EUR
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("taxRefund", "currency", "type") //
-                                                        .match("^.* [\\*]+Einbeh\\. (Steuer|KESt)[:\\s]{1,}\\-(?<taxRefund>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
+                                                        .match("^.* [\\*]+[\\s]*Einbeh\\. (Steuer|KESt)[:\\s]{1,}\\-(?<taxRefund>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
                                                         .match("^(.* )?Endbetrag([:\\s]+)?(?<type>[\\s|\\-]{1,})[\\.,\\d]+ [A-Z]{3}$") //
                                                         .assign((t, v) -> {
                                                             var isNegative = "-".equals(trim(v.get("type")));
@@ -377,11 +378,13 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                         // Gewinn/Verlust:            0,00 EUR   **Einbeh. Steuer:              -1,00 EUR
                                         // Devisenkurs   : 1,192200(x)             Provision     :
                                         // Gewinn/Verlust:        1.112,18 EUR   **Einbeh. KESt  :            -305,85 EUR
+                                        // Devisenkurs: 1,000000 Eigene Spesen: 0,00 EUR
+                                        // Gewinn/Verlust: -15.670,39 EUR ** Einbeh. KESt: -4.309,36 EUR
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("taxRefund", "currency", "exchangeRate", "type") //
                                                         .match("^Devisenkurs[:\\s]{1,}(?<exchangeRate>[\\.,\\d]+).*$") //
-                                                        .match("^.* [\\*]+Einbeh\\. (Steuer|KESt)[:\\s]{1,}\\-(?<taxRefund>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
+                                                        .match("^.* [\\*]+[\\s]*Einbeh\\. (Steuer|KESt)[:\\s]{1,}\\-(?<taxRefund>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
                                                         .match("^(.* )?Endbetrag([:\\s]+)?(?<type>[\\s|\\-]{1,})[\\.,\\d]+ [A-Z]{3}$") //
                                                         .assign((t, v) -> {
                                                             var isNegative = "-".equals(trim(v.get("type")));
@@ -2795,9 +2798,10 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                         // An den  Ausführungszeit   13:59 Häusern 5
                         // ZZZZ ZZ Ausführungszeit    17:30 Uhr.
                         // Max Mu Stermann Schlusstag        17.01.2019u Ausführungszeit   17:52 Uhr
+                        // Ausführungszeit 14:19 Uhr
                         // @formatter:on
                         .section("time").optional() //
-                        .match("^.* Ausf.hrungszeit[\\s]{1,}(?<time>[\\d]{2}:[\\d]{2}).*$") //
+                        .match("^.*Ausf.hrungszeit[\\s]{1,}(?<time>[\\d]{2}:[\\d]{2}).*$") //
                         .assign((t, v) -> v.getTransactionContext().putString("time", v.get("time")))
 
                         // @formatter:off
@@ -2881,11 +2885,13 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                         // Gewinn/Verlust            0,00 EUR    **Einbeh. Steuer                -1,00 EUR
                                         // Devisenkurs   :        1,000000         Eigene Spesen :               0,00 EUR
                                         // Gewinn/Verlust:        1.112,18 EUR   **Einbeh. KESt  :             -305,85 EUR
+                                        // Devisenkurs: 1,000000 Eigene Spesen: 0,00 EUR
+                                        // Gewinn/Verlust: -15.670,39 EUR ** Einbeh. KESt: -4.309,36 EUR
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("exchangeRate", "gross", "baseCurrency") //
                                                         .match("^Devisenkurs[:\\s]{1,}(?<exchangeRate>[\\.,\\d]+).*$") //
-                                                        .match("^.* [\\*]+Einbeh\\. (Steuer|KESt)[:\\s]{1,}\\-(?<gross>[\\.,\\d]+) (?<baseCurrency>[A-Z]{3})$") //
+                                                        .match("^.* [\\*]+[\\s]*Einbeh\\. (Steuer|KESt)[:\\s]{1,}\\-(?<gross>[\\.,\\d]+) (?<baseCurrency>[A-Z]{3})$") //
                                                         .assign((t, v) -> {
                                                             v.put("termCurrency", t.getSecurity().getCurrencyCode());
 
@@ -2912,10 +2918,11 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:off
                                         // Gewinn/Verlust            0,00 EUR    **Einbeh. Steuer                -1,00 EUR
                                         // Gewinn/Verlust:        1.112,18 EUR   **Einbeh. KESt  :            -305,85 EUR
+                                        // Gewinn/Verlust: -15.670,39 EUR ** Einbeh. KESt: -4.309,36 EUR
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("amount", "currency") //
-                                                        .match("^.* [\\*]+Einbeh\\. (Steuer|KESt)[:\\s]{1,}\\-(?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
+                                                        .match("^.* [\\*]+[\\s]*Einbeh\\. (Steuer|KESt)[:\\s]{1,}\\-(?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
                                                         .assign((t, v) -> {
                                                             v.getTransactionContext().putBoolean("negativeTax", true);
 

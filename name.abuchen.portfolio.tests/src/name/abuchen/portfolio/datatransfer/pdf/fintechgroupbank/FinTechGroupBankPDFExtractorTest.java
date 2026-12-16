@@ -4033,6 +4033,48 @@ public class FinTechGroupBankPDFExtractorTest
     }
 
     @Test
+    public void testFlatExDegiroVerkauf11()
+    {
+        var extractor = new FinTechGroupBankPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "FlatExDegiroVerkauf11.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(3));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("FR0014010HV4"), hasWkn("ETF888"), hasTicker(null), //
+                        hasName("AMUNDI MSCI WORLD (2X) LE"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check buy sell transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-12-11T14:19"), hasShares(51327.00), //
+                        hasSource("FlatExDegiroVerkauf11.txt"), //
+                        hasNote("Transaktion-Nr.: 5027555711"), //
+                        hasAmount("EUR", 253557.97 - 4309.36), hasGrossValue("EUR", 249269.58), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 19.90 + 1.07))));
+
+        // check tax refund transaction
+        assertThat(results, hasItem(taxRefund( //
+                        hasDate("2026-12-11T14:19"), //
+                        hasSource("FlatExDegiroVerkauf11.txt"), //
+                        hasNote("Transaktion-Nr.: 5027555711"), //
+                        hasAmount("EUR", 4309.36), hasGrossValue("EUR", 4309.36), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
     public void testCryptoVerkauf01()
     {
         List<Exception> errors = new ArrayList<>();
