@@ -58,3 +58,14 @@ Measure the runtime before and after when a change alters a calculation (perform
 - State the platform and machine you measured on.
 - Optimize only code paths that run in production, and justify micro-optimizations with a measurement.
 - Put the measured numbers in the pull request. Do not claim speedups that were not measured.
+
+## User Interface Changes
+
+Add screenshots before and after to the pull request when a change is visible in the user interface.
+
+- Take screenshots or recordings from the running application. Do not use mockups or rendered or generated images.
+- Show the same view with the same file and settings on `master` and on the branch.
+- For interactions such as drag and drop, resizing, hover, or keyboard navigation, add a short screen recording instead.
+- Test on at least one platform and state in the pull request which platforms were tested (Windows, macOS, Linux) and which were not. Not every contributor can test all three; naming the untested ones lets others step in.
+- If the change looks different per platform or in the dark theme, show the variants you tested.
+- Do not show personal data; use a demo or test file.
