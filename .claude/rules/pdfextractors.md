@@ -232,6 +232,13 @@ A reversed withholding tax (e.g. `Cancel Withholding Tax` in a statement) is a t
 - A line that is booked from somewhere else gets a specific message: `MsgErrorTransactionAlternativeDocumentRequired` if the bank provides another document for it, `MsgErrorTransactionIncludedInOtherTransaction` if it is already part of another transaction of the document (e.g. the withholding tax of a dividend). Use `MsgErrorTransactionTypeNotSupportedOrRequired` only for transactions that are not needed at all.
 - Taxes or fees that are already deducted from a booked amount (e.g. the taxes listed below an interest settlement) are units of that transaction; do not book them again as separate removals or taxes.
 
+**Cash credits without a security**
+- Book a cash credit without a security by what the money was paid for, not by its label in the document:
+  - money the user, another person or the state brings in from outside PP (e.g. a gift, a government allowance) is a `DEPOSIT`: it is new capital, not a return;
+  - cashback on private card payments (e.g. Trade Republic Saveback) is a `DEPOSIT` as well: it is a discount on private spending, not a return on the investment. The same applies to rewards for referring a friend;
+  - a refund of a fee or tax booked before is a `FEES_REFUND` or `TAX_REFUND`;
+  - a reward or compensation the broker pays for investing or for holding the account (e.g. welcome bonus, campaign bonus, cashback on an investment) is income and booked as `INTEREST`, the only income type PP has without a security. As a deposit it would count as invested capital and hide the gain from the performance. Keep the label of the document in the note so the user can tell these credits apart from real interest.
+
 **Bonds** — follow `ConsorsbankPDFExtractor`:
 - Convert the nominal of a bond quoted in percent into shares with `asBondNominal(..)` from `AbstractPDFExtractor`; do not divide a `double` by 100.
 - Accrued interest (Stückzinsen) is part of the gross value. Also add it to the note, e.g. `Stückzins 296 Tage 4,72 EUR`.
