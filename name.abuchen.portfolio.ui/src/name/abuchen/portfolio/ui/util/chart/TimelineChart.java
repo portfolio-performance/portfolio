@@ -240,7 +240,7 @@ public class TimelineChart extends Chart // NOSONAR
 
         String id = seriesAt(e.x, e.y);
 
-        // moves with the button down skip the hover update
+        // moves with the button down update the hover only while the tool tip is open
         hoverChanged(id);
 
         // a second click on the pinned line, or a click next to any line, removes the pin
@@ -270,13 +270,20 @@ public class TimelineChart extends Chart // NOSONAR
 
     private void onHoverMouseMove(Event e)
     {
-        // dragging: zooming, moving or measuring
-        if ((e.stateMask & SWT.BUTTON_MASK) != 0)
+        // dragging to zoom or with a chart tool; a drag with the tool tip open follows the lines
+        boolean dragging = (e.stateMask & SWT.BUTTON_MASK) != 0;
+        if (dragging && (chartTools.isToolActive() || !toolTip.isShown()))
             return;
 
         String id = seriesAt(e.x, e.y);
-        if (!Objects.equals(id, hoveredSeriesId))
-            hoverChanged(id);
+        if (Objects.equals(id, hoveredSeriesId))
+            return;
+
+        hoverChanged(id);
+
+        // the tool tip handled this move before, with the previous highlight
+        if (toolTip.isShown())
+            toolTip.refresh(e);
     }
 
     /** the id of the line series closest to the point, or null if none is closer than HOVER_DISTANCE */

@@ -53,6 +53,22 @@ public abstract class AbstractChartToolTip implements Listener
         }
     }
 
+    /**
+     * From the button press that opens the tool tip until the release, also
+     * while it is hidden because there is no data under the pointer.
+     */
+    public boolean isShown()
+    {
+        return showToolTip;
+    }
+
+    /** Updates the content, for example after the chart highlighted another series. */
+    public void refresh(Event event)
+    {
+        if (tip != null && !tip.isDisposed())
+            updateToolTip(event);
+    }
+
     protected abstract Object getFocusObjectAt(Event event);
 
     protected abstract void createComposite(Composite parent);
@@ -171,15 +187,7 @@ public abstract class AbstractChartToolTip implements Listener
         else if (focusObjectChanged && exists)
         {
             focus = newFocusObject;
-
-            var size = updateContent() ? relayout() : recreateContent();
-
-            Rectangle bounds = calculateBounds(event, size);
-            if (!bounds.equals(tip.getBounds()))
-                tip.setBounds(bounds);
-
-            // a freshly created control stays black until it is painted
-            tip.update();
+            updateToolTip(event);
         }
         else if (focusObjectChanged && !exists)
         {
@@ -194,6 +202,18 @@ public abstract class AbstractChartToolTip implements Listener
             if (location.x != bounds.x || location.y != bounds.y)
                 tip.setLocation(bounds.x, bounds.y);
         }
+    }
+
+    private void updateToolTip(Event event)
+    {
+        var size = updateContent() ? relayout() : recreateContent();
+
+        Rectangle bounds = calculateBounds(event, size);
+        if (!bounds.equals(tip.getBounds()))
+            tip.setBounds(bounds);
+
+        // a freshly created control stays black until it is painted
+        tip.update();
     }
 
     private Point recreateContent()
