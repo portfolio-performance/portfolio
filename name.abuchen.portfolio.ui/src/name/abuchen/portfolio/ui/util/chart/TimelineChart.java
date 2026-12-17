@@ -240,6 +240,9 @@ public class TimelineChart extends Chart // NOSONAR
 
         String id = seriesAt(e.x, e.y);
 
+        // moves with the button down skip the hover update
+        hoverChanged(id);
+
         // a second click on the pinned line, or a click next to any line, removes the pin
         String pinned = id != null && !id.equals(pinnedSeriesId) ? id : null;
 
