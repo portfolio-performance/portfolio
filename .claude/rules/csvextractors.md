@@ -34,6 +34,10 @@ The rules for bookings, messages and test assertions are the same as for PDF imp
 - No row disappears silently. Every row becomes a transaction, a failure item or a `SkippedItem`; a plain `return` without an item is not allowed.
 - Rows with a type the importer does not know become failure items that show the type of the export (see `createFailureItem` in `TradeRepublicCSVExtractor`), not exceptions.
 - Zero amounts: purchases, inbound deliveries and deposits with `0.00` are never imported. Mark them as failure or skip them with `MsgErrorTransactionTypeNotSupportedOrRequired`. A dividend whose net amount drops to `0.00` because of taxes or fees is a regular dividend.
+- Book a cash credit without a security by who brought the money in, not by the name of the type in the export:
+  - money the user or another person transferred in from outside PP (e.g. a gift) is a `DEPOSIT`: it is new capital, not a return;
+  - a refund of a fee or tax booked before is a `FEES_REFUND` or `TAX_REFUND`;
+  - money the broker or a business partner credits as a reward or compensation without the user paying it in (bonus, allowance, cashback, referral reward, compensation) is income and booked as `INTEREST`, the only income type PP has without a security. As a deposit it would count as invested capital and hide the gain from the performance. Keep the label of the export in the note so the user can tell these credits apart from real interest.
 - A missing amount is not calculated from shares × price. The booked amount of real exports differs from that product (fractional shares, rounding, costs), so mark the row as failure instead.
 - Cancellations get `MsgErrorTransactionOrderCancellationUnsupported`, splits `MsgErrorTransactionSplitUnsupported`, rows that are already part of another transaction a specific message (`MsgErrorTransactionIncludedInOtherTransaction` or an importer-specific one). Use `MsgErrorTransactionTypeNotSupportedOrRequired` only for rows that are not needed at all.
 - A sale or maturity without shares is a failure item, never a sale of `0` shares.
