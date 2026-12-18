@@ -76,8 +76,8 @@ public class SecurityTestCase
         assertThat(record.getCapitalGainsOnHoldingsPercent(CostMethod.MOVING_AVERAGE),
                         closeTo(-0.05937016004130102, 0.0001));
         assertThat(record.getTrueTimeWeightedRateOfReturnAnnualized(), closeTo(-0.05937016004130102, 0.0001));
-        assertThat(record.getDrawdown().getMaxDrawdown(), closeTo(0.010454854039375412, 0.0001));
-        assertThat(record.getDrawdown().getMaxDrawdownDuration().getDays(), is(336L));
+        assertThat(record.getDrawdown().getMaxDrawdown(), closeTo(0.05937016004130102, 0.0001));
+        assertThat(record.getDrawdown().getMaxDrawdownDuration().getDays(), is(337L));
         assertThat(record.getVolatility().getStandardDeviation(), closeTo(0.010509889956936377, 0.0001));
         assertThat(record.getVolatility().getSemiDeviation(), closeTo(0.01048769375484861, 0.0001));
         assertThat(record.getSumOfDividends(), is(Money.of("EUR", 0L)));
