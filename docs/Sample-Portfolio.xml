@@ -1,0 +1,521 @@
+<client>
+  <version>70</version>
+  <baseCurrency>EUR</baseCurrency>
+  <securities>
+    <security>
+      <uuid>4f80b77a-d8ee-4fb6-a920-4fb16c426f65</uuid>
+      <name>Northwind Global ETF</name>
+      <currencyCode>EUR</currencyCode>
+      <tickerSymbol>NWLD</tickerSymbol>
+      <prices>
+        <price t="2026-12-15" v="12845000000"/>
+        <price t="2026-12-16" v="13120000000"/>
+        <price t="2026-12-17" v="13480000000"/>
+      </prices>
+      <latest t="2026-12-17" v="13480000000">
+        <high>0</high>
+        <low>0</low>
+        <volume>0</volume>
+      </latest>
+      <isRetired>false</isRetired>
+      <updatedAt>2026-12-19T19:56:05.735349200Z</updatedAt>
+    </security>
+    <security>
+      <uuid>90d0026b-f6f4-47b9-a4a4-b78e633e6c8b</uuid>
+      <name>Harbor Industrial</name>
+      <currencyCode>EUR</currencyCode>
+      <tickerSymbol>HARB</tickerSymbol>
+      <prices>
+        <price t="2026-12-15" v="4210000000"/>
+        <price t="2026-12-16" v="4460000000"/>
+        <price t="2026-12-17" v="4625000000"/>
+      </prices>
+      <latest t="2026-12-17" v="4625000000">
+        <high>0</high>
+        <low>0</low>
+        <volume>0</volume>
+      </latest>
+      <isRetired>false</isRetired>
+      <updatedAt>2026-12-19T19:56:05.735848200Z</updatedAt>
+    </security>
+    <security>
+      <uuid>9b645542-f68f-4f19-9fcc-1b0efe28ba9d</uuid>
+      <name>City Apartment</name>
+      <currencyCode>EUR</currencyCode>
+      <tickerSymbol>HOME</tickerSymbol>
+      <prices>
+        <price t="2026-12-15" v="25000000000000"/>
+        <price t="2026-12-16" v="25200000000000"/>
+        <price t="2026-12-17" v="25500000000000"/>
+      </prices>
+      <latest t="2026-12-17" v="25500000000000">
+        <high>0</high>
+        <low>0</low>
+        <volume>0</volume>
+      </latest>
+      <isRetired>false</isRetired>
+      <updatedAt>2026-12-19T19:56:05.735848200Z</updatedAt>
+    </security>
+  </securities>
+  <watchlists>
+    <watchlist>
+      <name>Ideas</name>
+      <securities>
+        <security reference="../../../../securities/security"/>
+      </securities>
+    </watchlist>
+  </watchlists>
+  <accounts>
+    <account>
+      <uuid>ece9969f-9399-47f1-b25f-97cb1d4d67c6</uuid>
+      <name>Everyday Cash</name>
+      <currencyCode>EUR</currencyCode>
+      <isRetired>false</isRetired>
+      <transactions>
+        <account-transaction>
+          <uuid>e7a2bf35-48f8-41d9-a3e0-53535024df2b</uuid>
+          <date>2025-01-03T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>2500000</amount>
+          <shares>0</shares>
+          <note>Opening deposit</note>
+          <updatedAt>2026-12-19T19:56:05.745871300Z</updatedAt>
+          <type>DEPOSIT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>bd3adff5-7444-4dac-aa37-e36e2d5c5f33</uuid>
+          <date>2025-01-08T10:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>504000</amount>
+          <security reference="../../../../../securities/security"/>
+          <crossEntry class="buysell">
+            <portfolio>
+              <uuid>d13845e8-8db2-4743-95a1-f624701256ca</uuid>
+              <name>Long-term Investments</name>
+              <isRetired>false</isRetired>
+              <referenceAccount reference="../../../../.."/>
+              <transactions>
+                <portfolio-transaction>
+                  <uuid>02bf860e-ab44-4034-8db1-a6de04891c4a</uuid>
+                  <date>2025-01-08T10:00</date>
+                  <currencyCode>EUR</currencyCode>
+                  <amount>504000</amount>
+                  <security reference="../../../../../../../../../securities/security"/>
+                  <crossEntry class="buysell" reference="../../../.."/>
+                  <shares>4000000000</shares>
+                  <updatedAt>2026-12-19T19:56:05.747882400Z</updatedAt>
+                  <type>BUY</type>
+                </portfolio-transaction>
+                <portfolio-transaction>
+                  <uuid>12502a72-a34e-4446-bab4-3d953377c095</uuid>
+                  <date>2025-02-12T10:00</date>
+                  <currencyCode>EUR</currencyCode>
+                  <amount>336800</amount>
+                  <security reference="../../../../../../../../../securities/security[2]"/>
+                  <crossEntry class="buysell">
+                    <portfolio reference="../../../.."/>
+                    <portfolioTransaction reference="../.."/>
+                    <account reference="../../../../../../../.."/>
+                    <accountTransaction>
+                      <uuid>4043de6b-14d9-4098-ab81-dd5b89981e40</uuid>
+                      <date>2025-02-12T10:00</date>
+                      <currencyCode>EUR</currencyCode>
+                      <amount>336800</amount>
+                      <security reference="../../../../../../../../../../../securities/security[2]"/>
+                      <crossEntry class="buysell" reference="../.."/>
+                      <shares>0</shares>
+                      <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+                      <type>BUY</type>
+                    </accountTransaction>
+                  </crossEntry>
+                  <shares>8000000000</shares>
+                  <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+                  <type>BUY</type>
+                </portfolio-transaction>
+                <portfolio-transaction>
+                  <uuid>c48c5070-d0b5-4c3d-9108-33552f5145f2</uuid>
+                  <date>2025-03-01T10:00</date>
+                  <currencyCode>EUR</currencyCode>
+                  <amount>25000000</amount>
+                  <security reference="../../../../../../../../../securities/security[3]"/>
+                  <crossEntry class="buysell">
+                    <portfolio reference="../../../.."/>
+                    <portfolioTransaction reference="../.."/>
+                    <account reference="../../../../../../../.."/>
+                    <accountTransaction>
+                      <uuid>5f002b90-c851-466c-ad0a-a4b918e17d22</uuid>
+                      <date>2025-03-01T10:00</date>
+                      <currencyCode>EUR</currencyCode>
+                      <amount>25000000</amount>
+                      <security reference="../../../../../../../../../../../securities/security[3]"/>
+                      <crossEntry class="buysell" reference="../.."/>
+                      <shares>0</shares>
+                      <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+                      <type>BUY</type>
+                    </accountTransaction>
+                  </crossEntry>
+                  <shares>100000000</shares>
+                  <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+                  <type>BUY</type>
+                </portfolio-transaction>
+              </transactions>
+              <updatedAt>2026-12-19T19:56:05.734349300Z</updatedAt>
+            </portfolio>
+            <portfolioTransaction reference="../portfolio/transactions/portfolio-transaction"/>
+            <account reference="../../../.."/>
+            <accountTransaction reference="../.."/>
+          </crossEntry>
+          <shares>0</shares>
+          <updatedAt>2026-12-19T19:56:05.747882400Z</updatedAt>
+          <type>BUY</type>
+        </account-transaction>
+        <account-transaction reference="../account-transaction[2]/crossEntry/portfolio/transactions/portfolio-transaction[2]/crossEntry/accountTransaction"/>
+        <account-transaction reference="../account-transaction[2]/crossEntry/portfolio/transactions/portfolio-transaction[3]/crossEntry/accountTransaction"/>
+        <account-transaction>
+          <uuid>bc9dbd39-d114-4d2c-92dd-fac2e8836a74</uuid>
+          <date>2025-06-15T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>6240</amount>
+          <security reference="../../../../../securities/security"/>
+          <shares>0</shares>
+          <note>Dividend</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>DIVIDENDS</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>b124b0d2-1e09-4780-8c53-14a0c65c5f5c</uuid>
+          <date>2025-09-15T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>4810</amount>
+          <security reference="../../../../../securities/security[2]"/>
+          <shares>0</shares>
+          <note>Dividend</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>DIVIDENDS</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>c1afadb9-ad79-4eed-b22c-67e81f9c1c1d</uuid>
+          <date>2026-01-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>3fb3100c-7628-420f-accc-791baf0ec754</uuid>
+          <date>2026-02-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>8246c0fd-d5fa-40c8-890e-ebeba0494db4</uuid>
+          <date>2026-03-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>79a6270e-1bc6-468d-abae-dd9319d59b54</uuid>
+          <date>2026-04-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>916ef788-e795-4dbc-8645-f48b50fe8734</uuid>
+          <date>2026-05-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>17fc37a3-2114-42a2-b424-79e847fc65df</uuid>
+          <date>2026-06-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>4d9b8696-7f5d-406a-b0a2-2d405585f0d7</uuid>
+          <date>2026-07-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>dee3e9ba-ab0c-4c16-bace-14b74158d28e</uuid>
+          <date>2026-08-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>1340e850-4713-45fb-95aa-95dc37604f7b</uuid>
+          <date>2026-09-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>583472cf-871c-4794-a048-99f48df9813e</uuid>
+          <date>2026-10-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>e8324f68-1e97-4748-a8c2-e70aba04be52</uuid>
+          <date>2026-11-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>3f5f0c77-62da-45b6-ab8b-765476e8f904</uuid>
+          <date>2026-12-01T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>98500</amount>
+          <security reference="../../../../../securities/security[3]"/>
+          <shares>0</shares>
+          <note>Monthly rent</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>RENT</type>
+        </account-transaction>
+      </transactions>
+      <updatedAt>2026-12-19T19:56:05.734349300Z</updatedAt>
+    </account>
+    <account>
+      <uuid>ee29a6e9-6c6f-4190-b589-1e9089a18946</uuid>
+      <name>Savings</name>
+      <currencyCode>EUR</currencyCode>
+      <isRetired>false</isRetired>
+      <transactions>
+        <account-transaction>
+          <uuid>9a237ae6-e35e-4b9c-8bd8-953765c766a5</uuid>
+          <date>2025-01-03T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>800000</amount>
+          <shares>0</shares>
+          <note>Emergency fund</note>
+          <updatedAt>2026-12-19T19:56:05.745871300Z</updatedAt>
+          <type>DEPOSIT</type>
+        </account-transaction>
+        <account-transaction>
+          <uuid>d43ae777-d4c4-486d-b47b-140a97e6bbb3</uuid>
+          <date>2025-06-30T09:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>8640</amount>
+          <shares>0</shares>
+          <note>Interest</note>
+          <updatedAt>2026-12-19T19:56:05.745871300Z</updatedAt>
+          <type>INTEREST</type>
+        </account-transaction>
+      </transactions>
+      <updatedAt>2026-12-19T19:56:05.734349300Z</updatedAt>
+    </account>
+  </accounts>
+  <portfolios>
+    <portfolio reference="../../accounts/account/transactions/account-transaction[2]/crossEntry/portfolio"/>
+  </portfolios>
+  <plans/>
+  <taxonomies/>
+  <dashboards/>
+  <properties/>
+  <settings>
+    <bookmarks>
+      <bookmark>
+        <label>finance.yahoo.com</label>
+        <pattern>https://finance.yahoo.com/quote/{tickerSymbol}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>onvista.de</label>
+        <pattern>https://www.onvista.de/suche.html?SEARCH_VALUE={isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>finanzen.net</label>
+        <pattern>https://www.finanzen.net/suchergebnis.asp?frmAktiensucheTextfeld={isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>ariva.de</label>
+        <pattern>https://www.ariva.de/{isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>justetf.com  (ETF)</label>
+        <pattern>https://www.justetf.com/etf-profile.html?isin={isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>fondsweb.com</label>
+        <pattern>https://www.fondsweb.com/{isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>morningstar.de</label>
+        <pattern>https://www.morningstar.de/de/funds/SecuritySearchResults.aspx?type=ALL&amp;search={isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>extraETF.com (ETF)</label>
+        <pattern>https://extraetf.com/etf-profile/{isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>alleaktien.de (Ação)</label>
+        <pattern>https://www.alleaktien.de/data/{isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>comdirect.de (Ação)</label>
+        <pattern>https://www.comdirect.de/inf/aktien/{isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>comdirect.de (ETF)</label>
+        <pattern>https://www.comdirect.de/inf/etfs/{isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>divvydiary.com</label>
+        <pattern>https://divvydiary.com/symbols/{isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>trackingdifferences.com (ETF)</label>
+        <pattern>https://www.trackingdifferences.com/ETF/ISIN/{isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>tradingview.com</label>
+        <pattern>https://www.tradingview.com/chart/?symbol=XETR:{tickerSymbolPrefix}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>cnbc.com (Ação)</label>
+        <pattern>https://www.cnbc.com/quotes/{tickerSymbolPrefix}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>nasdaq.com (Ação)</label>
+        <pattern>https://www.nasdaq.com/market-activity/stocks/{tickerSymbolPrefix}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>aktienfinder.net (Ação)</label>
+        <pattern>https://aktienfinder.net/aktien-profil/{isin}</pattern>
+      </bookmark>
+      <bookmark>
+        <label>aktien.guide (Ação)</label>
+        <pattern>http://aktien.guide/isin/aktien/{isin}</pattern>
+      </bookmark>
+    </bookmarks>
+    <attributeTypes>
+      <attribute-type>
+        <id>logo</id>
+        <name>Logo</name>
+        <columnLabel>Logotipo</columnLabel>
+        <target>name.abuchen.portfolio.model.Security</target>
+        <type>java.lang.String</type>
+        <converterClass>name.abuchen.portfolio.model.AttributeType$ImageConverter</converterClass>
+      </attribute-type>
+      <attribute-type>
+        <id>logo</id>
+        <name>Logo</name>
+        <columnLabel>Logotipo</columnLabel>
+        <target>name.abuchen.portfolio.model.Account</target>
+        <type>java.lang.String</type>
+        <converterClass>name.abuchen.portfolio.model.AttributeType$ImageConverter</converterClass>
+      </attribute-type>
+      <attribute-type>
+        <id>logo</id>
+        <name>Logo</name>
+        <columnLabel>Logotipo</columnLabel>
+        <target>name.abuchen.portfolio.model.Portfolio</target>
+        <type>java.lang.String</type>
+        <converterClass>name.abuchen.portfolio.model.AttributeType$ImageConverter</converterClass>
+      </attribute-type>
+      <attribute-type>
+        <id>logo</id>
+        <name>Logo</name>
+        <columnLabel>Logotipo</columnLabel>
+        <target>name.abuchen.portfolio.model.InvestmentPlan</target>
+        <type>java.lang.String</type>
+        <converterClass>name.abuchen.portfolio.model.AttributeType$ImageConverter</converterClass>
+      </attribute-type>
+      <attribute-type>
+        <id>ter</id>
+        <name>Rácio Total de Despesas (TER)</name>
+        <columnLabel>TER</columnLabel>
+        <source>ter</source>
+        <target>name.abuchen.portfolio.model.Security</target>
+        <type>java.lang.Double</type>
+        <converterClass>name.abuchen.portfolio.model.AttributeType$PercentConverter</converterClass>
+      </attribute-type>
+      <attribute-type>
+        <id>aum</id>
+        <name>Ativos sob Gestão</name>
+        <columnLabel>ASG</columnLabel>
+        <target>name.abuchen.portfolio.model.Security</target>
+        <type>java.lang.Long</type>
+        <converterClass>name.abuchen.portfolio.model.AttributeType$AmountPlainConverter</converterClass>
+      </attribute-type>
+      <attribute-type>
+        <id>vendor</id>
+        <name>Fornecedor</name>
+        <columnLabel>Fornecedor</columnLabel>
+        <source>vendor</source>
+        <target>name.abuchen.portfolio.model.Security</target>
+        <type>java.lang.String</type>
+        <converterClass>name.abuchen.portfolio.model.AttributeType$StringConverter</converterClass>
+      </attribute-type>
+      <attribute-type>
+        <id>acquisitionFee</id>
+        <name>Comissão de Aquisição (percentagem)</name>
+        <columnLabel>Comissão de Aquisição</columnLabel>
+        <target>name.abuchen.portfolio.model.Security</target>
+        <type>java.lang.Double</type>
+        <converterClass>name.abuchen.portfolio.model.AttributeType$PercentConverter</converterClass>
+      </attribute-type>
+      <attribute-type>
+        <id>managementFee</id>
+        <name>Comissão de Gestão (percentagem)</name>
+        <columnLabel>Comissão de Gestão</columnLabel>
+        <target>name.abuchen.portfolio.model.Security</target>
+        <type>java.lang.Double</type>
+        <converterClass>name.abuchen.portfolio.model.AttributeType$PercentConverter</converterClass>
+      </attribute-type>
+    </attributeTypes>
+    <configurationSets/>
+  </settings>
+</client>
