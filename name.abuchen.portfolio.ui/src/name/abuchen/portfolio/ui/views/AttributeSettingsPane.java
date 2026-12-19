@@ -83,7 +83,7 @@ public class AttributeSettingsPane implements InformationPanePage
     private void createAttributSettingsView(AttributeType attribute, Composite parent)
     {
         Class<?> type = attribute.getType();
-        if (type == LimitPrice.class)
+        if (LimitPrice.class.isAssignableFrom(type))
         {
             LimitPriceSettingsViewFactory.createView(attribute, parent, stylingEngine, client);
         }

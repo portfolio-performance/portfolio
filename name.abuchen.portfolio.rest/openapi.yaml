@@ -569,8 +569,8 @@ paths:
         The user-defined and built-in attribute types that apply to an
         instrument. A client uses this to resolve an attribute id to its
         display name and value `type`. Compound types (`limit-price`,
-        `bookmark`, `image`) are listed with `supported: false`; the API
-        does not read or write them in v1.
+        `limit-price-relative`, `bookmark`, `image`) are listed with
+        `supported: false`; the API does not read or write them in v1.
       responses:
         "200":
           description: The applicable attribute definitions.
@@ -1894,7 +1894,8 @@ components:
             e.g. 0.007 for 0.7%), `number` (an unscaled decimal; where the
             desktop reads such an attribute as a percentage — the expected
             dividends column — 5 means 5%). Compound — `limit-price`,
-            `bookmark`, `image` — appear with `supported: false`.
+            `limit-price-relative`, `bookmark`, `image` — appear with
+            `supported: false`.
 
             **Open set:** new types may be added within v1, as the application
             gains them. Treat an unknown type as `supported: false`.
@@ -1908,6 +1909,7 @@ components:
             - percent
             - number
             - limit-price
+            - limit-price-relative
             - bookmark
             - image
         supported:

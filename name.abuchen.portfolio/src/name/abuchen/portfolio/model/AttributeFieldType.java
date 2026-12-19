@@ -27,6 +27,10 @@ public enum AttributeFieldType
     SHARE(Long.class, ShareConverter.class), //
     DATE(LocalDate.class, DateConverter.class), //
     BOOLEAN(Boolean.class, BooleanConverter.class), //
+    // must be declared before LIMIT_PRICE: of() returns the first constant whose
+    // converter/type match via isAssignableFrom, and a relative limit price
+    // matches both (its converter extends LimitPriceConverter)
+    LIMIT_PRICE_RELATIVE(LimitPriceRelative.class, LimitPriceRelativeConverter.class, Security.class), //
     LIMIT_PRICE(LimitPrice.class, LimitPriceConverter.class, Security.class), //
     BOOKMARK(Bookmark.class, BookmarkConverter.class), //
     IMAGE(String.class, ImageConverter.class);

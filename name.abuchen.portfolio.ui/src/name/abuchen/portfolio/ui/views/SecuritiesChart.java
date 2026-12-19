@@ -51,6 +51,7 @@ import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.LimitPrice;
+import name.abuchen.portfolio.model.LimitPriceRelativeResolver;
 import name.abuchen.portfolio.model.Named;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
@@ -1336,12 +1337,12 @@ public class SecuritiesChart
 
     private void addLimitLines(ChartRange range, Security security)
     {
+        LimitPriceRelativeResolver resolver = new LimitPriceRelativeResolver(client, converter);
+
         security.getAttributes().getMap().forEach((key, val) -> {
             // null OR not Limit Price --> ignore
-            if (val == null || val.getClass() != LimitPrice.class)
+            if (val == null || !(val instanceof LimitPrice limitAttribute))
                 return;
-
-            LimitPrice limitAttribute = (LimitPrice) val;
 
             // unwrap because ReadOnlyClient only contains/provides default
             // attributes
@@ -1350,6 +1351,10 @@ public class SecuritiesChart
 
             // could not find name of limit attribute --> don't draw
             if (attributeName.isEmpty())
+                return;
+
+            Optional<LimitPrice> resolved = resolver.resolve(limitAttribute, security);
+            if (resolved.isEmpty())
                 return;
 
             String lineID = attributeName.get().getName() + " (" + limitAttribute.toString() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
@@ -1361,7 +1366,7 @@ public class SecuritiesChart
 
             // both points with same y-value
             double[] values = new double[2];
-            values[0] = values[1] = limitAttribute.getValue() / Values.Quote.divider();
+            values[0] = values[1] = resolved.get().getValue() / Values.Quote.divider();
 
             @SuppressWarnings("unchecked")
             ILineSeries<Integer> lineSeriesLimit = (ILineSeries<Integer>) chart.getSeriesSet()

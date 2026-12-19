@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import org.eclipse.swt.SWT;
@@ -18,6 +19,7 @@ import name.abuchen.portfolio.model.AttributeFieldType;
 import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.Dashboard.Widget;
 import name.abuchen.portfolio.model.LimitPrice;
+import name.abuchen.portfolio.model.LimitPriceRelativeResolver;
 import name.abuchen.portfolio.model.LimitPriceSettings;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
@@ -57,7 +59,8 @@ public class LimitExceededWidget extends AbstractSecurityListWidget<LimitExceede
     {
         super(widget, data);
 
-        addConfig(new AttributesConfig(this, t -> t.getTarget() == Security.class && t.getType() == LimitPrice.class));
+        addConfig(new AttributesConfig(this,
+                        t -> t.getTarget() == Security.class && LimitPrice.class.isAssignableFrom(t.getType())));
         addConfig(new ChartHeightConfig(this));
     }
 
@@ -67,6 +70,8 @@ public class LimitExceededWidget extends AbstractSecurityListWidget<LimitExceede
         return () -> {
 
             List<AttributeType> types = get(AttributesConfig.class).getTypes();
+            LimitPriceRelativeResolver resolver = new LimitPriceRelativeResolver(getClient(),
+                            getDashboardData().getCurrencyConverter());
 
             List<LimitItem> items = new ArrayList<>();
 
@@ -78,10 +83,14 @@ public class LimitExceededWidget extends AbstractSecurityListWidget<LimitExceede
                     if (!(attribute instanceof LimitPrice limit))
                         continue;
 
+                    Optional<LimitPrice> resolved = resolver.resolve(limit, security);
+                    if (resolved.isEmpty())
+                        continue;
+
                     SecurityPrice latest = security.getSecurityPrice(LocalDate.now());
-                    if (latest != null && limit.isExceeded(latest))
+                    if (latest != null && resolved.get().isExceeded(latest))
                     {
-                        items.add(new LimitItem(security, limit, latest, t));
+                        items.add(new LimitItem(security, resolved.get(), latest, t));
                     }
                 }
             }
