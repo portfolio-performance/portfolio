@@ -156,6 +156,12 @@ public class ChartToolsManager
         this.color = color;
     }
 
+    /** Whether the crosshair or the measurement tool is on: they use the mouse buttons. */
+    public boolean isToolActive()
+    {
+        return activeTool != ChartTools.NONE;
+    }
+
     public void addButtons(ToolBarManager toolBar)
     {
         createActions().forEach(p -> {
