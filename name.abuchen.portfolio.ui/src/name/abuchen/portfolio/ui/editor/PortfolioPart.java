@@ -32,9 +32,9 @@ import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.e4.ui.services.IStylingEngine;
 import org.eclipse.e4.ui.workbench.modeling.EPartService;
 import org.eclipse.jface.action.IMenuManager;
+import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.dialogs.MessageDialog;
-import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.jface.preference.IPreferenceStore;
@@ -164,16 +164,17 @@ public class PortfolioPart implements ClientInputListener
 
     private boolean confirmOpenIfHeldElsewhere(Shell shell, File file)
     {
-        var holder = OpenFileMarker.holder(file.toPath());
-        if (holder.isEmpty())
+        var found = OpenFileMarker.holder(file.toPath());
+        if (found.isEmpty())
             return true;
 
-        var host = holder.get().host() != null ? holder.get().host() : Messages.LabelUnknown;
-        var since = holder.get().since() != null
-                        ? Values.DateTime.format(LocalDateTime.ofInstant(holder.get().since(), ZoneId.systemDefault()))
+        var holder = found.get();
+        var host = holder.host() != null ? holder.host() : Messages.LabelUnknown;
+        var since = holder.since() != null
+                        ? Values.DateTime.format(LocalDateTime.ofInstant(holder.since(), ZoneId.systemDefault()))
                         : Messages.LabelUnknown;
         var message = MessageFormat.format(Messages.MsgFileOpenElsewhere, file.getName(), host, since,
-                        holder.get().marker());
+                        holder.marker());
 
         var dialog = new MessageDialog(shell, Messages.LabelFileOpenElsewhere, null, message, MessageDialog.WARNING,
                         1, Messages.LabelOpenAnyway, IDialogConstants.CANCEL_LABEL);
@@ -483,7 +484,8 @@ public class PortfolioPart implements ClientInputListener
 
     public Client getClient()
     {
-        return clientInput.getClient();
+        // null until the file is chosen to open, and for good after the user cancels opening it
+        return clientInput != null ? clientInput.getClient() : null;
     }
 
     /**

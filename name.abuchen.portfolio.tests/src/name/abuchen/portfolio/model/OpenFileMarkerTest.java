@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.function.LongPredicate;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -35,8 +36,35 @@ public class OpenFileMarkerTest
 
     private static OpenFileMarker.Context context(String host, long pid)
     {
-        return new OpenFileMarker.Context(host, pid, p -> false, OpenFileMarker.Context.SYSTEM.locker(),
+        return context(host, pid, p -> false);
+    }
+
+    private static OpenFileMarker.Context context(String host, long pid, LongPredicate isAlive)
+    {
+        return new OpenFileMarker.Context(host, pid, isAlive, OpenFileMarker.Context.SYSTEM.locker(),
                         Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private static OpenFileMarker.Context withoutLocking(String host, long pid)
+    {
+        return new OpenFileMarker.Context(host, pid, p -> p == pid, (channel, shared) -> {
+            throw new IOException("locks not supported");
+        }, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private Path markerPath()
+    {
+        return clientFile.resolveSibling(".portfolio.xml.pp-open");
+    }
+
+    private void writeMarker(String content) throws IOException
+    {
+        Files.writeString(markerPath(), content);
+    }
+
+    private void writeMarker(String mode, String host, long pid) throws IOException
+    {
+        writeMarker("mode=" + mode + "\nhost=" + host + "\npid=" + pid + "\nsince=2026-12-01T08:00:00Z\n");
     }
 
     @Test
@@ -56,7 +84,24 @@ public class OpenFileMarkerTest
             assertThat(holder.host(), is("alpha"));
             assertThat(holder.pid(), is(42L));
             assertThat(holder.since(), is(NOW));
-            assertThat(holder.marker(), is(clientFile.resolveSibling(".portfolio.xml.pp-open")));
+            assertThat(holder.marker(), is(markerPath()));
+        }
+        finally
+        {
+            marker.release();
+        }
+    }
+
+    @Test
+    public void fileHeldInThisProcessIsHeldUnderAnySpellingOfItsPath() throws IOException
+    {
+        var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        try
+        {
+            var alias = clientFile.getParent().resolve(".").resolve(clientFile.getFileName());
+
+            assertThat(OpenFileMarker.holder(alias, context("alpha", 7)).orElseThrow().pid(), is(42L));
+            assertThat(OpenFileMarker.acquire(alias, context("alpha", 7)), is(Optional.empty()));
         }
         finally
         {
@@ -67,7 +112,7 @@ public class OpenFileMarkerTest
     @Test
     public void lockedModeMarkerWithoutLockFromThisMachineIsStale() throws IOException
     {
-        writeMarker("mode=locked\nhost=alpha\npid=42\nsince=2026-12-01T08:00:00Z\n");
+        writeMarker("locked", "alpha", 42);
 
         assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)), is(Optional.empty()));
     }
@@ -75,7 +120,7 @@ public class OpenFileMarkerTest
     @Test
     public void markerFromAnotherMachineIsHeldWhateverItsLock() throws IOException
     {
-        writeMarker("mode=locked\nhost=beta\npid=42\nsince=2026-12-01T08:00:00Z\n");
+        writeMarker("locked", "beta", 42);
 
         var holder = OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow();
 
@@ -97,48 +142,26 @@ public class OpenFileMarkerTest
     @Test
     public void unlockedModeMarkerIsHeldWhileItsProcessRuns() throws IOException
     {
-        writeMarker("mode=unlocked\nhost=alpha\npid=42\nsince=2026-12-01T08:00:00Z\n");
+        writeMarker("unlocked", "alpha", 42);
 
-        var alive = new OpenFileMarker.Context("alpha", 7, p -> p == 42, OpenFileMarker.Context.SYSTEM.locker(),
-                        Clock.fixed(NOW, ZoneOffset.UTC));
-
-        assertThat(OpenFileMarker.holder(clientFile, alive).orElseThrow().pid(), is(42L));
+        assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7, p -> p == 42)).orElseThrow().pid(),
+                        is(42L));
         assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)), is(Optional.empty()));
     }
 
     @Test
     public void acquireDoesNotTakeOverAMarkerHeldElsewhere() throws IOException
     {
-        writeMarker("mode=locked\nhost=beta\npid=42\nsince=2026-12-01T08:00:00Z\n");
+        writeMarker("locked", "beta", 42);
 
         assertThat(OpenFileMarker.acquire(clientFile, context("alpha", 7)), is(Optional.empty()));
         assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow().host(), is("beta"));
     }
 
     @Test
-    public void releaseLeavesAMarkerThatIsNoLongerItsOwn() throws IOException
-    {
-        var marker = OpenFileMarker.acquire(clientFile, withoutLocking("alpha", 42)).orElseThrow();
-        writeMarker("mode=unlocked\nhost=beta\npid=42\nsince=2026-12-01T08:00:00Z\n");
-
-        marker.release();
-
-        assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow().host(), is("beta"));
-    }
-
-    @Test
-    public void releaseDeletesItsOwnMarker() throws IOException
-    {
-        OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow().release();
-
-        assertThat(Files.exists(clientFile.resolveSibling(".portfolio.xml.pp-open")), is(false));
-        assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)), is(Optional.empty()));
-    }
-
-    @Test
     public void acquireTakesOverAStaleMarker() throws IOException
     {
-        writeMarker("mode=locked\nhost=alpha\npid=13\nsince=2026-12-01T08:00:00Z\n");
+        writeMarker("locked", "alpha", 13);
 
         var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
         try
@@ -152,29 +175,37 @@ public class OpenFileMarkerTest
     }
 
     @Test
-    public void withoutLocksTheMarkerIsHeldWhileItsProcessRuns() throws IOException
+    public void releaseDeletesItsOwnMarker() throws IOException
+    {
+        OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow().release();
+
+        assertThat(Files.exists(markerPath()), is(false));
+        assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)), is(Optional.empty()));
+    }
+
+    @Test
+    public void releaseLeavesAMarkerThatIsNoLongerItsOwn() throws IOException
+    {
+        var marker = OpenFileMarker.acquire(clientFile, withoutLocking("alpha", 42)).orElseThrow();
+        writeMarker("unlocked", "beta", 42);
+
+        marker.release();
+
+        assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow().host(), is("beta"));
+    }
+
+    @Test
+    public void withoutLocksTheMarkerSaysUnlockedAndNamesItsProcess() throws IOException
     {
         var marker = OpenFileMarker.acquire(clientFile, withoutLocking("alpha", 42)).orElseThrow();
         try
         {
-            assertThat(OpenFileMarker.holder(clientFile, withoutLocking("alpha", 42)).orElseThrow().pid(), is(42L));
-            assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)), is(Optional.empty()));
+            assertThat(Files.readString(markerPath()),
+                            is("mode=unlocked\nhost=alpha\npid=42\nsince=2026-12-19T10:15:30Z\n"));
         }
         finally
         {
             marker.release();
         }
-    }
-
-    private static OpenFileMarker.Context withoutLocking(String host, long pid)
-    {
-        return new OpenFileMarker.Context(host, pid, p -> p == pid, (channel, shared) -> {
-            throw new IOException("locks not supported");
-        }, Clock.fixed(NOW, ZoneOffset.UTC));
-    }
-
-    private void writeMarker(String content) throws IOException
-    {
-        Files.writeString(clientFile.resolveSibling(".portfolio.xml.pp-open"), content);
     }
 }

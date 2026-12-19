@@ -11,13 +11,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.text.MessageFormat;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongPredicate;
+
+import name.abuchen.portfolio.PortfolioLog;
 
 /**
  * A hidden <code>.&lt;file name&gt;.pp-open</code> next to a client file that
@@ -63,7 +67,7 @@ public final class OpenFileMarker
             }
             catch (UnknownHostException e)
             {
-                return "unknown";
+                return "";
             }
         }
     }
@@ -77,6 +81,12 @@ public final class OpenFileMarker
     private static final String HOST = "host"; //$NON-NLS-1$
     private static final String PID = "pid"; //$NON-NLS-1$
     private static final String SINCE = "since"; //$NON-NLS-1$
+
+    /**
+     * Markers this JVM holds. On Linux and macOS closing any channel on a file
+     * frees every lock the process has on it, so these are never opened again.
+     */
+    private static final Map<Path, Holder> HELD_HERE = new ConcurrentHashMap<>();
 
     private final FileChannel channel;
     private final FileLock lock;
@@ -102,6 +112,10 @@ public final class OpenFileMarker
         if (!Files.exists(marker))
             return Optional.empty();
 
+        var heldHere = HELD_HERE.get(identity(marker));
+        if (heldHere != null)
+            return Optional.of(heldHere);
+
         Map<String, String> fields;
         try
         {
@@ -112,7 +126,8 @@ public final class OpenFileMarker
             fields = Map.of();
         }
 
-        var holder = new Holder(marker, fields.get(HOST), parseLong(fields.get(PID)), parseInstant(fields.get(SINCE)));
+        var host = fields.get(HOST);
+        var holder = new Holder(marker, host == null || host.isBlank() ? null : host, parseLong(fields.get(PID)), parseInstant(fields.get(SINCE)));
 
         if (holder.host() == null || holder.pid() == null || !context.host().equals(holder.host()))
             return Optional.of(holder);
@@ -194,10 +209,15 @@ public final class OpenFileMarker
             channel.truncate(0);
             channel.write(ByteBuffer.wrap(written.getBytes(StandardCharsets.UTF_8)));
             channel.force(false);
+
+            HELD_HERE.put(identity(marker), new Holder(marker, context.host().isBlank() ? null : context.host(), context.pid(),
+                            context.clock().instant()));
             return Optional.of(new OpenFileMarker(marker, channel, lock, written));
         }
         catch (IOException e)
         {
+            PortfolioLog.warning(MessageFormat.format("Could not write open-file marker {0}: {1}", marker, //$NON-NLS-1$
+                            e.getMessage()));
             closeQuietly(channel);
             return Optional.empty();
         }
@@ -205,13 +225,17 @@ public final class OpenFileMarker
 
     private static void hideOnWindows(Path marker)
     {
+        // elsewhere the leading dot hides the file, and Linux's dos view would open it again
+        if (!System.getProperty("os.name", "").startsWith("Windows")) //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+            return;
+
         try
         {
             Files.setAttribute(marker, "dos:hidden", Boolean.TRUE); //$NON-NLS-1$
         }
-        catch (UnsupportedOperationException | IOException e)
+        catch (IOException e)
         {
-            // no DOS attributes outside Windows, where the leading dot hides the file
+            // a visible marker works just as well
         }
     }
 
@@ -233,8 +257,8 @@ public final class OpenFileMarker
     {
         try
         {
-            // deleted while still locked, so no one can take the marker in between
-            if (written.equals(Files.readString(marker, StandardCharsets.UTF_8)))
+            // read through the held channel and deleted while still locked, so no one can take the marker in between
+            if (written.equals(readOwn()))
                 Files.delete(marker);
         }
         catch (IOException ignore)
@@ -253,6 +277,27 @@ public final class OpenFileMarker
                 // closing the channel releases the lock as well
             }
             closeQuietly(channel);
+            HELD_HERE.values().removeIf(h -> h.marker().equals(marker));
+        }
+    }
+
+    private String readOwn() throws IOException
+    {
+        var buffer = ByteBuffer.allocate((int) Math.min(channel.size(), 4096));
+        channel.read(buffer, 0);
+        return new String(buffer.array(), 0, buffer.position(), StandardCharsets.UTF_8);
+    }
+
+    /** The same marker under any spelling of its path. */
+    private static Path identity(Path marker)
+    {
+        try
+        {
+            return marker.toRealPath();
+        }
+        catch (IOException e)
+        {
+            return marker.toAbsolutePath().normalize();
         }
     }
 
@@ -267,12 +312,7 @@ public final class OpenFileMarker
             lock.release();
             return false;
         }
-        catch (OverlappingFileLockException e)
-        {
-            // this JVM holds the lock
-            return true;
-        }
-        catch (IOException e)
+        catch (OverlappingFileLockException | IOException e)
         {
             return true;
         }
