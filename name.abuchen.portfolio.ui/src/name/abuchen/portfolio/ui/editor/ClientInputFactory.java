@@ -17,6 +17,7 @@ import org.eclipse.e4.core.services.events.IEventBroker;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.OpenFileMarker;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 
 @Creatable
@@ -46,10 +47,17 @@ public class ClientInputFactory
 
         cache.put(answer, new AtomicInteger());
 
+        OpenFileMarker.acquire(clientFile.toPath()).ifPresent(answer::holdMarker);
+
         if (!ClientFactory.isEncrypted(clientFile))
             new LoadClientThread(answer, broker, new ProgressProvider(answer), null).start();
 
         return answer;
+    }
+
+    public synchronized boolean isOpen(File clientFile)
+    {
+        return cache.keySet().stream().anyMatch(i -> clientFile.equals(i.getFile()));
     }
 
     public synchronized ClientInput create(String label, Client client)
