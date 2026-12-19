@@ -45,3 +45,27 @@ Leave existing comments alone unless your change makes them wrong. In reviews, f
 Add or update tests for any business logic change, especially in `name.abuchen.portfolio`. Core coverage belongs in `name.abuchen.portfolio.tests`; UI behavior belongs in `name.abuchen.portfolio.ui.tests`. Prefer focused regression tests over broad fixture churn. If changing importers, include realistic sanitized samples and matching extractor tests.
 
 Rules for importers: PDF importers follow `.claude/rules/pdfextractors.md`, CSV broker importers (e.g. `TradeRepublicCSVExtractor`) follow `.claude/rules/csvextractors.md`; the generic CSV import in `datatransfer/csv/` has no rules file. Read the matching file before changing or reviewing an importer.
+
+## Performance
+
+Measure the runtime before and after when a change alters a calculation (performance figures, valuations, snapshots, currency conversion) or adds a feature that iterates over transactions, prices, or reporting periods.
+
+- Measure in the running application, not in a unit test or a synthetic setup. Micro-benchmarks may complement this; they do not replace it.
+- Measure the user-facing action (opening a view, switching the reporting period, recalculating after a price update): `master` against the branch, same file, same settings.
+- Use a small file and a large one (many securities, transactions, and years of prices) to see how the cost grows with the data.
+- If the result depends on the reporting period, measure a short period (for example one year) and a long one (the full history).
+- Run each case several times, discard the first run (JIT warm-up), and report the median.
+- State the platform and machine you measured on.
+- Optimize only code paths that run in production, and justify micro-optimizations with a measurement.
+- Put the measured numbers in the pull request. Do not claim speedups that were not measured.
+
+## User Interface Changes
+
+Add screenshots before and after to the pull request when a change is visible in the user interface.
+
+- Take screenshots or recordings from the running application. Do not use mockups or rendered or generated images.
+- Show the same view with the same file and settings on `master` and on the branch.
+- For interactions such as drag and drop, resizing, hover, or keyboard navigation, add a short screen recording instead.
+- Test on at least one platform and state in the pull request which platforms were tested (Windows, macOS, Linux) and which were not. Not every contributor can test all three; naming the untested ones lets others step in.
+- If the change looks different per platform or in the dark theme, show the variants you tested.
+- Do not show personal data; use a demo or test file.
