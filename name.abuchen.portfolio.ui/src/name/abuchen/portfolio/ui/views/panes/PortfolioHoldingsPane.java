@@ -7,6 +7,7 @@ import java.util.Collections;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
+import org.eclipse.jface.action.ToolBarManager;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.widgets.Composite;
@@ -25,6 +26,7 @@ import name.abuchen.portfolio.snapshot.filter.PortfolioClientFilter;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.util.ClientFilterMenu;
+import name.abuchen.portfolio.ui.util.TimeMachineDropDown;
 import name.abuchen.portfolio.ui.views.IPieChart;
 import name.abuchen.portfolio.ui.views.holdings.HoldingsPieChartSWT;
 
@@ -39,6 +41,8 @@ public class PortfolioHoldingsPane implements InformationPanePage
 
     private Object genericAccount;
     private IPieChart chart;
+    @Inject
+    private TimeMachineDropDown timeMachine;
 
     @Override
     public String getLabel()
@@ -57,15 +61,22 @@ public class PortfolioHoldingsPane implements InformationPanePage
     }
 
     @Override
+    public void addButtons(ToolBarManager toolBar)
+    {
+        toolBar.add(timeMachine);
+    }
+
+    @Override
     public void setInput(Object input)
     {
         CurrencyConverter converter = new CurrencyConverterImpl(factory, client.getBaseCurrency());
+        LocalDate date = timeMachine.getTimeMachineDate().orElse(LocalDate.now());
 
         if (input instanceof Portfolio portfolio)
         {
             genericAccount = Adaptor.adapt(Portfolio.class, input);
             ClientFilter clientFilter = new PortfolioClientFilter(portfolio);
-            ClientSnapshot snapshot = ClientSnapshot.create(clientFilter.filter(client), converter, LocalDate.now(),
+            ClientSnapshot snapshot = ClientSnapshot.create(clientFilter.filter(client), converter, date,
                             portfolio.getName());
             chart.refresh(snapshot);
         }
@@ -73,7 +84,7 @@ public class PortfolioHoldingsPane implements InformationPanePage
         {
             genericAccount = Adaptor.adapt(ClientFilterMenu.Item.class, input);
             ClientFilter clientFilter = item.getFilter();
-            ClientSnapshot snapshot = ClientSnapshot.create(clientFilter.filter(client), converter, LocalDate.now(),
+            ClientSnapshot snapshot = ClientSnapshot.create(clientFilter.filter(client), converter, date,
                             item.getLabel());
             chart.refresh(snapshot);
         }
@@ -81,7 +92,7 @@ public class PortfolioHoldingsPane implements InformationPanePage
         {
             genericAccount = Adaptor.adapt(Account.class, input);
             ClientFilter clientFilter = new PortfolioClientFilter(Collections.emptyList(), Arrays.asList(account));
-            ClientSnapshot snapshot = ClientSnapshot.create(clientFilter.filter(client), converter, LocalDate.now(),
+            ClientSnapshot snapshot = ClientSnapshot.create(clientFilter.filter(client), converter, date,
                             account.getName());
             chart.refresh(snapshot);
         }
