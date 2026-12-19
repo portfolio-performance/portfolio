@@ -39,18 +39,19 @@ public class PaymentsViewModel
     {
         DIVIDENDS(Messages.LabelDividends, AccountTransaction.Type.DIVIDENDS), //
         INTEREST(Messages.LabelInterest, AccountTransaction.Type.INTEREST, AccountTransaction.Type.INTEREST_CHARGE), //
+        RENT(Messages.LabelRent, AccountTransaction.Type.RENT), //
         EARNINGS(Messages.LabelEarnings, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST,
-                        AccountTransaction.Type.INTEREST_CHARGE), //
+                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.RENT), //
         TAXES(Messages.ColumnTaxes, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST,
-                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.TAXES,
-                        AccountTransaction.Type.TAX_REFUND), //
+                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.RENT,
+                        AccountTransaction.Type.TAXES, AccountTransaction.Type.TAX_REFUND), //
         FEES(Messages.ColumnFees, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST,
-                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.FEES,
-                        AccountTransaction.Type.FEES_REFUND), //
+                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.RENT,
+                        AccountTransaction.Type.FEES, AccountTransaction.Type.FEES_REFUND), //
         TRADES(Messages.LabelPaymentsTradeProfitLoss, null), //
         ALL("\u2211", AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST, //$NON-NLS-1$
-                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.TAXES,
-                        AccountTransaction.Type.TAX_REFUND, AccountTransaction.Type.FEES,
+                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.RENT,
+                        AccountTransaction.Type.TAXES, AccountTransaction.Type.TAX_REFUND, AccountTransaction.Type.FEES,
                         AccountTransaction.Type.FEES_REFUND), //
         SAVING(Messages.LabelSaving, AccountTransaction.Type.DEPOSIT, AccountTransaction.Type.REMOVAL);
 

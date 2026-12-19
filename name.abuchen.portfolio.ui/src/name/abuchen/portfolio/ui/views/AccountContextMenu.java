@@ -39,7 +39,8 @@ public class AccountContextMenu
                         AccountTransaction.Type.FEES, //
                         AccountTransaction.Type.FEES_REFUND, //
                         AccountTransaction.Type.INTEREST, //
-                        AccountTransaction.Type.INTEREST_CHARGE))
+                        AccountTransaction.Type.INTEREST_CHARGE, //
+                        AccountTransaction.Type.RENT))
         {
             new OpenDialogAction(owner, type.toString() + "...") //$NON-NLS-1$
                             .type(AccountTransactionDialog.class) //
@@ -92,6 +93,13 @@ public class AccountContextMenu
             new OpenDialogAction(owner, Messages.SecurityMenuDividends + "...") //$NON-NLS-1$
                             .type(AccountTransactionDialog.class) //
                             .parameters(AccountTransaction.Type.DIVIDENDS) //
+                            .with(account) //
+                            .with(security) //
+                            .addTo(manager);
+
+            new OpenDialogAction(owner, Messages.SecurityMenuRent + "...") //$NON-NLS-1$
+                            .type(AccountTransactionDialog.class) //
+                            .parameters(AccountTransaction.Type.RENT) //
                             .with(account) //
                             .with(security) //
                             .addTo(manager);

@@ -91,6 +91,7 @@ public class DataSeriesSet
                         ClientDataSeries.FEES, //
                         ClientDataSeries.INTEREST, //
                         ClientDataSeries.INTEREST_CHARGE, //
+                        ClientDataSeries.RENT, //
                         ClientDataSeries.TAXES, //
                         ClientDataSeries.TRANSFERALS);
 
@@ -208,6 +209,15 @@ public class DataSeriesSet
 
         series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.INTEREST_CHARGE_ACCUMULATED,
                         Messages.LabelAccumulatedInterestCharge, colors.interestChargeAccumulatedColor().getRGB());
+        availableSeries.add(series);
+
+        series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.RENT, Messages.LabelRent,
+                        colors.dividendsColor().getRGB());
+        series.setLineChart(false);
+        availableSeries.add(series);
+
+        series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.RENT_ACCUMULATED,
+                        Messages.LabelAccumulatedRent, colors.dividendsAccumulatedColor().getRGB());
         availableSeries.add(series);
 
         series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.EARNINGS, Messages.LabelEarnings,

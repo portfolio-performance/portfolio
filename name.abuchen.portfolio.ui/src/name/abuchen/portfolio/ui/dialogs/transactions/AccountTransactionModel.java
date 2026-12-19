@@ -88,7 +88,7 @@ public class AccountTransactionModel extends AbstractModel
     {
         switch (type)
         {
-            case DEPOSIT, REMOVAL, FEES, FEES_REFUND, TAXES, TAX_REFUND, INTEREST, INTEREST_CHARGE, DIVIDENDS:
+            case DEPOSIT, REMOVAL, FEES, FEES_REFUND, TAXES, TAX_REFUND, INTEREST, INTEREST_CHARGE, DIVIDENDS, RENT:
                 return;
             case BUY, SELL, TRANSFER_IN, TRANSFER_OUT:
             default:
@@ -191,12 +191,13 @@ public class AccountTransactionModel extends AbstractModel
 
     public boolean supportsShares()
     {
-        return type == AccountTransaction.Type.DIVIDENDS;
+        return type == AccountTransaction.Type.DIVIDENDS || type == AccountTransaction.Type.RENT;
     }
 
     public boolean supportsSecurity()
     {
         return type == Type.DIVIDENDS //
+                        || type == Type.RENT //
                         || type == Type.TAXES //
                         || type == Type.TAX_REFUND //
                         || type == Type.FEES //
@@ -205,7 +206,8 @@ public class AccountTransactionModel extends AbstractModel
 
     public boolean supportsOptionalSecurity()
     {
-        return type == Type.TAXES //
+        return type == Type.RENT //
+                        || type == Type.TAXES //
                         || type == Type.TAX_REFUND //
                         || type == Type.FEES //
                         || type == Type.FEES_REFUND;
@@ -213,12 +215,13 @@ public class AccountTransactionModel extends AbstractModel
 
     public boolean supportsTaxUnits()
     {
-        return type == AccountTransaction.Type.DIVIDENDS || type == AccountTransaction.Type.INTEREST;
+        return type == AccountTransaction.Type.DIVIDENDS || type == AccountTransaction.Type.INTEREST
+                        || type == AccountTransaction.Type.RENT;
     }
 
     public boolean supportsFees()
     {
-        return type == AccountTransaction.Type.DIVIDENDS;
+        return type == AccountTransaction.Type.DIVIDENDS || type == AccountTransaction.Type.RENT;
     }
 
     public void setSource(Account account, AccountTransaction transaction)

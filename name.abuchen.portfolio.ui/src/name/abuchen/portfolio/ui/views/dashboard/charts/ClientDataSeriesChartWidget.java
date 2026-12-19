@@ -59,6 +59,8 @@ public class ClientDataSeriesChartWidget extends WidgetDelegate<PerformanceIndex
         INTEREST_ACCUMULATED(Messages.LabelAccumulatedInterest), //
         INTEREST_CHARGE(Messages.LabelInterestCharge), //
         INTEREST_CHARGE_ACCUMULATED(Messages.LabelAccumulatedInterestCharge), //
+        RENT(Messages.LabelRent), //
+        RENT_ACCUMULATED(Messages.LabelAccumulatedRent), //
         EARNINGS(Messages.LabelEarnings), //
         EARNINGS_ACCUMULATED(Messages.LabelAccumulatedEarnings), //
         FEES(Messages.LabelFees), //
@@ -265,15 +267,30 @@ public class ClientDataSeriesChartWidget extends WidgetDelegate<PerformanceIndex
                                 Messages.LabelAccumulatedInterestCharge);
             }
 
+            if (metrics.contains(ClientDataSeriesType.RENT))
+            {
+                double[] values = toDouble(index.getRent(), Values.Amount.divider());
+                addBarSerie(values, index.getDates(), colors.dividendsColor(), Messages.LabelRent);
+            }
+
+            if (metrics.contains(ClientDataSeriesType.RENT_ACCUMULATED))
+            {
+                double[] values = accumulateAndToDouble(index.getRent(), Values.Amount.divider());
+                addLineSerie(values, index.getDates(), colors.dividendsAccumulatedColor(),
+                                Messages.LabelAccumulatedRent);
+            }
+
             if (metrics.contains(ClientDataSeriesType.EARNINGS))
             {
-                double[] values = toDouble(add(index.getDividends(), index.getInterest()), Values.Amount.divider());
+                double[] values = toDouble(add(add(index.getDividends(), index.getInterest()), index.getRent()),
+                                Values.Amount.divider());
                 addBarSerie(values, index.getDates(), colors.earningsColor(), Messages.LabelEarnings);
             }
 
             if (metrics.contains(ClientDataSeriesType.EARNINGS_ACCUMULATED))
             {
-                double[] values = accumulateAndToDouble(add(index.getDividends(), index.getInterest()),
+                double[] values = accumulateAndToDouble(
+                                add(add(index.getDividends(), index.getInterest()), index.getRent()),
                                 Values.Amount.divider());
                 addLineSerie(values, index.getDates(), colors.earningsAccumulatedColor(),
                                 Messages.LabelAccumulatedEarnings);

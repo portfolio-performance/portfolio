@@ -173,17 +173,18 @@ import name.abuchen.portfolio.money.Money;
             case TAXES, TAX_REFUND:
             case FEES, FEES_REFUND:
             case INTEREST, INTEREST_CHARGE:
+            case RENT:
                 var t = new AccountTransaction();
                 t.setType(type);
                 t.setAmount(Math.abs(amount.getAmount()));
                 t.setCurrencyCode(amount.getCurrencyCode());
-                if (type == Type.DIVIDENDS || type == Type.TAXES || type == Type.TAX_REFUND || type == Type.FEES
-                                || type == Type.FEES_REFUND)
+                if (type == Type.DIVIDENDS || type == Type.RENT || type == Type.TAXES || type == Type.TAX_REFUND
+                                || type == Type.FEES || type == Type.FEES_REFUND)
                     t.setSecurity(security);
                 t.setDateTime(date);
                 t.setNote(note);
 
-                if (type == Type.DIVIDENDS)
+                if (type == Type.DIVIDENDS || type == Type.RENT)
                 {
                     if (shares != null)
                         t.setShares(Math.abs(shares));

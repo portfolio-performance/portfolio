@@ -53,6 +53,7 @@ public class PerformanceIndex
     protected long[] fees;
     protected long[] interest;
     protected long[] interestCharge;
+    protected long[] rent;
     protected long[] buys;
     protected long[] sells;
     protected double[] accumulated;
@@ -337,6 +338,11 @@ public class PerformanceIndex
     public long[] getInterestCharge()
     {
         return interestCharge;
+    }
+
+    public long[] getRent()
+    {
+        return rent;
     }
 
     public long[] getBuys()

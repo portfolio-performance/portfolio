@@ -148,4 +148,57 @@ public class ProtobufWriterAdditionalTest
         assertThat(reloadedTransaction.getMonetaryAmount(),
                         is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(100))));
     }
+
+    @Test
+    public void testRentIncomeRoundtrip() throws IOException
+    {
+        var client = new Client();
+
+        var account = new Account();
+        account.setName("Account");
+        account.setCurrencyCode(CurrencyUnit.EUR);
+        client.addAccount(account);
+
+        var property = new Security();
+        property.setName("Rental Property");
+        property.setCurrencyCode(CurrencyUnit.EUR);
+        client.addSecurity(property);
+
+        var rentWithSecurity = new AccountTransaction();
+        rentWithSecurity.setType(AccountTransaction.Type.RENT);
+        rentWithSecurity.setDateTime(LocalDateTime.now());
+        rentWithSecurity.setCurrencyCode(CurrencyUnit.EUR);
+        rentWithSecurity.setAmount(Values.Amount.factorize(800));
+        rentWithSecurity.setSecurity(property);
+        account.addTransaction(rentWithSecurity);
+
+        var rentWithoutSecurity = new AccountTransaction();
+        rentWithoutSecurity.setType(AccountTransaction.Type.RENT);
+        rentWithoutSecurity.setDateTime(LocalDateTime.now());
+        rentWithoutSecurity.setCurrencyCode(CurrencyUnit.EUR);
+        rentWithoutSecurity.setAmount(Values.Amount.factorize(250));
+        account.addTransaction(rentWithoutSecurity);
+
+        var protobufWriter = new ProtobufWriter();
+        var stream = new ByteArrayOutputStream();
+        protobufWriter.save(client, stream);
+        stream.close();
+
+        Client reloadedClient = protobufWriter.load(new ByteArrayInputStream(stream.toByteArray()));
+
+        assertThat(reloadedClient.getAccounts().get(0).getTransactions().size(), is(2));
+
+        var reloadedWithSecurity = reloadedClient.getAccounts().get(0).getTransactions().stream()
+                        .filter(t -> t.getSecurity() != null).findFirst().orElseThrow();
+        assertThat(reloadedWithSecurity.getType(), is(AccountTransaction.Type.RENT));
+        assertThat(reloadedWithSecurity.getSecurity().getName(), is("Rental Property"));
+        assertThat(reloadedWithSecurity.getMonetaryAmount(),
+                        is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(800))));
+
+        var reloadedWithoutSecurity = reloadedClient.getAccounts().get(0).getTransactions().stream()
+                        .filter(t -> t.getSecurity() == null).findFirst().orElseThrow();
+        assertThat(reloadedWithoutSecurity.getType(), is(AccountTransaction.Type.RENT));
+        assertThat(reloadedWithoutSecurity.getMonetaryAmount(),
+                        is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(250))));
+    }
 }

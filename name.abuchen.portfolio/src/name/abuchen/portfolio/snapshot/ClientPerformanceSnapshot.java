@@ -448,6 +448,7 @@ public class ClientPerformanceSnapshot
                 {
                     case DIVIDENDS:
                     case INTEREST:
+                    case RENT:
                         addEarningTransaction(account, t, mEarnings, earningsBySecurity, mFees, mTaxes, feesBySecurity,
                                         taxesBySecurity);
                         break;
@@ -624,6 +625,7 @@ public class ClientPerformanceSnapshot
                 {
                     case DIVIDENDS:
                     case INTEREST:
+                    case RENT:
                     case DEPOSIT:
                     case TAX_REFUND:
                     case SELL:

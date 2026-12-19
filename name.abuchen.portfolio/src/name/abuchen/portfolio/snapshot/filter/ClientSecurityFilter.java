@@ -111,6 +111,7 @@ public class ClientSecurityFilter implements ClientFilter
         switch (type)
         {
             case DIVIDENDS:
+            case RENT:
                 long taxes = t.getUnitSum(Unit.Type.TAX).getAmount();
                 long amount = t.getAmount();
 

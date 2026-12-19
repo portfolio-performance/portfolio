@@ -90,6 +90,14 @@ public class SecurityContextMenu
                         .with(portfolio) //
                         .addTo(manager);
 
+        new OpenDialogAction(owner, Messages.SecurityMenuRent + "...") //$NON-NLS-1$
+                        .type(AccountTransactionDialog.class) //
+                        .parameters(AccountTransaction.Type.RENT) //
+                        .with(portfolio != null ? portfolio.getReferenceAccount() : null) //
+                        .with(security) //
+                        .with(portfolio) //
+                        .addTo(manager);
+
         new OpenDialogAction(owner, AccountTransaction.Type.TAXES + "...") //$NON-NLS-1$
                         .type(AccountTransactionDialog.class) //
                         .parameters(AccountTransaction.Type.TAXES) //

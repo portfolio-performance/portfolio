@@ -309,7 +309,17 @@ public class ClientClassificationFilter implements ClientFilter
                     break;
 
                 case DIVIDENDS:
-                    if (!state.isCategorized(t.getSecurity()))
+                case RENT:
+                    if (t.getSecurity() == null)
+                    {
+                        long rentTaxes = value(t.getUnitSum(Unit.Type.TAX).getAmount(), accountWeight);
+                        state.asReadOnly(account).internalAddTransaction(new AccountTransaction(t.getDateTime(),
+                                        t.getCurrencyCode(), amount + rentTaxes, null, t.getType()));
+                        if (rentTaxes != 0)
+                            state.asReadOnly(account).internalAddTransaction(new AccountTransaction(t.getDateTime(),
+                                            t.getCurrencyCode(), rentTaxes, null, AccountTransaction.Type.REMOVAL));
+                    }
+                    else if (!state.isCategorized(t.getSecurity()))
                         state.asReadOnly(account).internalAddTransaction(new AccountTransaction(t.getDateTime(),
                                         t.getCurrencyCode(), amount, null, AccountTransaction.Type.DEPOSIT));
                     else
@@ -493,6 +503,7 @@ public class ClientClassificationFilter implements ClientFilter
             switch (t.getType())
             {
                 case DIVIDENDS:
+                case RENT:
                     long taxes = value(t.getUnitSum(Unit.Type.TAX).getAmount(), weight);
                     long amount = value(t.getAmount(), weight);
 

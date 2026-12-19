@@ -274,9 +274,9 @@ public interface CalculationLineItem
 
     public static CalculationLineItem of(TransactionPair<?> transaction)
     {
-        boolean isDividendPayment = transaction.getTransaction() instanceof AccountTransaction
-                        && ((AccountTransaction) transaction.getTransaction())
-                                        .getType() == AccountTransaction.Type.DIVIDENDS;
+        boolean isDividendPayment = transaction.getTransaction() instanceof AccountTransaction at
+                        && (at.getType() == AccountTransaction.Type.DIVIDENDS
+                                        || at.getType() == AccountTransaction.Type.RENT);
 
         return isDividendPayment ? new DividendPayment(transaction) : new TransactionItem(transaction);
     }

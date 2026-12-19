@@ -88,11 +88,19 @@ public class StatementOfAssetsSeriesBuilder extends AbstractChartSeriesBuilder
             case INTEREST_CHARGE_ACCUMULATED:
                 values = accumulateAndToDouble(clientIndex.getInterestCharge(), Values.Amount.divider());
                 break;
+            case RENT:
+                values = toDouble(clientIndex.getRent(), Values.Amount.divider());
+                break;
+            case RENT_ACCUMULATED:
+                values = accumulateAndToDouble(clientIndex.getRent(), Values.Amount.divider());
+                break;
             case EARNINGS:
-                values = toDouble(add(clientIndex.getDividends(), clientIndex.getInterest()), Values.Amount.divider());
+                values = toDouble(add(add(clientIndex.getDividends(), clientIndex.getInterest()), clientIndex.getRent()),
+                                Values.Amount.divider());
                 break;
             case EARNINGS_ACCUMULATED:
-                values = accumulateAndToDouble(add(clientIndex.getDividends(), clientIndex.getInterest()),
+                values = accumulateAndToDouble(
+                                add(add(clientIndex.getDividends(), clientIndex.getInterest()), clientIndex.getRent()),
                                 Values.Amount.divider());
                 break;
             case FEES:

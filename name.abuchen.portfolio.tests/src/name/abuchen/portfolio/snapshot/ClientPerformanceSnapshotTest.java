@@ -130,6 +130,30 @@ public class ClientPerformanceSnapshotTest
     }
 
     @Test
+    public void testEarningsFromRent()
+    {
+        Client client = new Client();
+
+        Security security = new Security();
+        client.addSecurity(security);
+
+        Account account = new Account();
+        client.addAccount(account);
+
+        account.addTransaction(new AccountTransaction(LocalDateTime.of(2011, Month.JANUARY, 31, 0, 0), CurrencyUnit.EUR,
+                        80_00, security, AccountTransaction.Type.RENT));
+        account.addTransaction(new AccountTransaction(LocalDateTime.of(2011, Month.FEBRUARY, 28, 0, 0), CurrencyUnit.EUR,
+                        20_00, null, AccountTransaction.Type.RENT));
+
+        CurrencyConverter converter = new TestCurrencyConverter();
+        ClientPerformanceSnapshot snapshot = new ClientPerformanceSnapshot(client, converter,
+                        LocalDate.of(2010, Month.DECEMBER, 31), LocalDate.of(2011, Month.DECEMBER, 31));
+
+        assertThat(snapshot.getValue(CategoryType.EARNINGS), is(Money.of(CurrencyUnit.EUR, 100_00)));
+        assertThat(account.getCurrentAmount(LocalDateTime.of(2011, Month.DECEMBER, 31, 0, 0)), is(100_00L));
+    }
+
+    @Test
     public void testEarningsFromSecurity()
     {
         Client client = new Client();

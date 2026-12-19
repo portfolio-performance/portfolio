@@ -51,6 +51,7 @@ public class NewTransactionMenuContribution
         items.add(MMenuFactory.INSTANCE.createMenuSeparator());
 
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.DIVIDENDS));
+        items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.RENT));
 
         items.add(MMenuFactory.INSTANCE.createMenuSeparator());
 

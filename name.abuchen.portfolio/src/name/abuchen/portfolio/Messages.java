@@ -158,6 +158,7 @@ public class Messages extends NLS
     public static String LabelGBPLIBOR3M;
     public static String LabelHTMLTable;
     public static String LabelInterest;
+    public static String LabelRent;
     public static String LabelInverseExchangeRate;
     public static String LabelJointPortfolio;
     public static String LabelJPYGBBY10Y;

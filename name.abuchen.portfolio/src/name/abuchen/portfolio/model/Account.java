@@ -164,6 +164,7 @@ public class Account implements TransactionOwner<AccountTransaction>, Investment
                                 case DEPOSIT:
                                 case DIVIDENDS:
                                 case INTEREST:
+                                case RENT:
                                 case SELL:
                                 case TRANSFER_IN:
                                 case TAX_REFUND:

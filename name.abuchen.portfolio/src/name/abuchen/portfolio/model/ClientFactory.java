@@ -947,6 +947,8 @@ public class ClientFactory
                 removeSourceAttributeFromTaxonomy(client);
             case 68: // NOSONAR
                 // added exDate date field
+            case 69: // NOSONAR
+                // added RENT account transaction type
 
                 client.setVersion(Client.CURRENT_VERSION);
                 break;
@@ -1205,6 +1207,7 @@ public class ClientFactory
                     {
                         case DIVIDENDS:
                         case INTEREST:
+                        case RENT:
                             Long shares = account2shares.get(t.getOwner());
                             accountTransaction.setShares(shares != null ? shares : 0);
                             break;

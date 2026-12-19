@@ -14,6 +14,7 @@ public class AccountTransaction extends Transaction
         DEPOSIT(false), REMOVAL(true), //
         INTEREST(false), INTEREST_CHARGE(true), //
         DIVIDENDS(false), //
+        RENT(false), //
         FEES(true), FEES_REFUND(false), //
         TAXES(true), TAX_REFUND(false), //
         BUY(true), SELL(false), //

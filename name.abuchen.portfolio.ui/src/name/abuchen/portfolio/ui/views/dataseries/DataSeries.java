@@ -48,6 +48,8 @@ public final class DataSeries implements Adaptable
         INTEREST_ACCUMULATED(Messages.LabelAccumulatedInterest), //
         INTEREST_CHARGE(Messages.LabelInterestCharge), //
         INTEREST_CHARGE_ACCUMULATED(Messages.LabelAccumulatedInterestCharge), //
+        RENT(Messages.LabelRent), //
+        RENT_ACCUMULATED(Messages.LabelAccumulatedRent), //
         EARNINGS(Messages.LabelEarnings), //
         EARNINGS_ACCUMULATED(Messages.LabelAccumulatedEarnings), //
         FEES(Messages.LabelFees), //

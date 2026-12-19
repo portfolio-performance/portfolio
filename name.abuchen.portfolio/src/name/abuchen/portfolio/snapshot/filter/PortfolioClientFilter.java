@@ -223,6 +223,7 @@ public class PortfolioClientFilter implements ClientFilter
                     // security must be non-null -> tax refund is relevant for
                     // performance of security
                 case DIVIDENDS:
+                case RENT:
                     if (!processedDividendTx.contains(t))
                     {
                         pseudoAccount.internalAddTransaction(t);
@@ -289,6 +290,7 @@ public class PortfolioClientFilter implements ClientFilter
                         pseudoAccount.internalAddTransaction(convertTo(t, AccountTransaction.Type.REMOVAL));
                     break;
                 case DIVIDENDS:
+                case RENT:
                 case TAX_REFUND:
                 case FEES_REFUND:
                     if (t.getSecurity() == null || usedSecurities.contains(t.getSecurity()))

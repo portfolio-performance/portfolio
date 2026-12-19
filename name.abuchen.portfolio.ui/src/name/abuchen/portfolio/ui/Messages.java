@@ -551,6 +551,7 @@ public class Messages extends NLS
     public static String LabelAccumulatedEarnings;
     public static String LabelAccumulatedInterest;
     public static String LabelAccumulatedInterestCharge;
+    public static String LabelAccumulatedRent;
     public static String LabelAccumulatedTaxes;
     public static String LabelAccumulatedTransferals;
     public static String LabelActiveSecurities;
@@ -754,6 +755,7 @@ public class Messages extends NLS
     public static String LabelInstallationDetails;
     public static String LabelInterest;
     public static String LabelInterestCharge;
+    public static String LabelRent;
     public static String LabelInvestedCapital;
     public static String LabelInvestmentPlans;
     public static String LabelIRR;
@@ -1350,6 +1352,7 @@ public class Messages extends NLS
     public static String SecurityMenuDeleteSingleSecurity;
     public static String SecurityMenuDeleteSingleSecurityConfirm;
     public static String SecurityMenuDividends;
+    public static String SecurityMenuRent;
     public static String SecurityMenuEditSecurity;
     public static String SecurityMenuEmptyInstrument;
     public static String SecurityMenuErrorMessageRoundingMustBeBetween0AndX;

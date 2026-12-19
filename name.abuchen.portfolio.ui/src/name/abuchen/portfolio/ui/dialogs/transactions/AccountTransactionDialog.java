@@ -553,6 +553,7 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
             case INTEREST:
             case TAX_REFUND:
             case DIVIDENDS:
+            case RENT:
             case DEPOSIT:
             case FEES_REFUND:
                 return Messages.ColumnCreditNote;

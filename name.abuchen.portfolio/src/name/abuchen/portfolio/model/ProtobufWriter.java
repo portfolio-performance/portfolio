@@ -507,6 +507,16 @@ import name.abuchen.portfolio.money.Money;
 
                     break;
 
+                case RENT:
+                    AccountTransaction rent = new AccountTransaction(newTransaction.getUuid());
+                    rent.setType(AccountTransaction.Type.RENT);
+                    if (newTransaction.hasExDate())
+                        rent.setExDate(fromLocalDateTime(newTransaction.getExDate()));
+                    loadCommonTransaction(newTransaction, rent, lookup, false);
+                    lookup.getAccount(newTransaction.getAccount()).addTransaction(rent);
+
+                    break;
+
                 case TAX:
                     AccountTransaction tax = new AccountTransaction(newTransaction.getUuid());
                     tax.setType(AccountTransaction.Type.TAXES);
@@ -1130,6 +1140,11 @@ import name.abuchen.portfolio.money.Money;
                 break;
             case DIVIDENDS:
                 newTransaction.setTypeValue(PTransaction.Type.DIVIDEND_VALUE);
+                if (t.getExDate() != null)
+                    newTransaction.setExDate(asLocalDateTime(t.getExDate()));
+                break;
+            case RENT:
+                newTransaction.setTypeValue(PTransaction.Type.RENT_VALUE);
                 if (t.getExDate() != null)
                     newTransaction.setExDate(asLocalDateTime(t.getExDate()));
                 break;

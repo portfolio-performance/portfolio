@@ -25,15 +25,17 @@ public class GroupEarningsByAccount
         private final Money dividends;
         private final Money fees;
         private final Money interest;
+        private final Money rent;
         private final Money sum;
         private final Money taxes;
 
-        public Item(Account account, Money dividends, Money fees, Money interest, Money sum, Money taxes)
+        public Item(Account account, Money dividends, Money fees, Money interest, Money rent, Money sum, Money taxes)
         {
             this.account = account;
             this.dividends = dividends;
             this.fees = fees;
             this.interest = interest;
+            this.rent = rent;
             this.sum = sum;
             this.taxes = taxes;
         }
@@ -56,6 +58,11 @@ public class GroupEarningsByAccount
         public Money getInterest()
         {
             return interest;
+        }
+
+        public Money getRent()
+        {
+            return rent;
         }
 
         public Money getSum()
@@ -88,6 +95,7 @@ public class GroupEarningsByAccount
             MutableMoney dividends = MutableMoney.of(account.getCurrencyCode());
             MutableMoney fees = MutableMoney.of(account.getCurrencyCode());
             MutableMoney interest = MutableMoney.of(account.getCurrencyCode());
+            MutableMoney rent = MutableMoney.of(account.getCurrencyCode());
             MutableMoney sum = MutableMoney.of(account.getCurrencyCode());
             MutableMoney taxes = MutableMoney.of(account.getCurrencyCode());
 
@@ -105,6 +113,12 @@ public class GroupEarningsByAccount
                             break;
                         case INTEREST:
                             interest.add(at.getGrossValue());
+                            sum.add(at.getGrossValue());
+                            taxes.add(at.getUnitSum(Unit.Type.TAX));
+                            fees.add(at.getUnitSum(Unit.Type.FEE));
+                            break;
+                        case RENT:
+                            rent.add(at.getGrossValue());
                             sum.add(at.getGrossValue());
                             taxes.add(at.getUnitSum(Unit.Type.TAX));
                             fees.add(at.getUnitSum(Unit.Type.FEE));
@@ -154,10 +168,11 @@ public class GroupEarningsByAccount
 
             }
 
-            if (!dividends.isZero() || !fees.isZero() || !interest.isZero() || !sum.isZero() || !taxes.isZero())
+            if (!dividends.isZero() || !fees.isZero() || !interest.isZero() || !rent.isZero() || !sum.isZero()
+                            || !taxes.isZero())
             {
-                Item item = new Item(account, dividends.toMoney(), fees.toMoney(), interest.toMoney(), sum.toMoney(),
-                                taxes.toMoney());
+                Item item = new Item(account, dividends.toMoney(), fees.toMoney(), interest.toMoney(), rent.toMoney(),
+                                sum.toMoney(), taxes.toMoney());
                 items.add(item);
             }
         }
