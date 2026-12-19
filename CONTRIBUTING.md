@@ -183,7 +183,7 @@ mvn -f portfolio-app/pom.xml verify -o \
   -Dtest=<fully qualified test class name>
 ```
 
-You can use the profile `-Plocal-dev` for a faster locale build. However, keep in mind that this skips the translation bundles, checkstyle checks, and other checks.
+You can use the profile `-Plocal-dev` for a faster locale build. However, keep in mind that this skips the translation bundles, code coverage, and other checks.
 
 ## Contributing Code
 

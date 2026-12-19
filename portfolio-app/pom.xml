@@ -30,6 +30,7 @@
 		<applesigner.skip>true</applesigner.skip>
 		<installer.skip>true</installer.skip>
 		<exesigner.skip>true</exesigner.skip>
+		<checkstyle.skip>false</checkstyle.skip>
 		<tsaurl>http://time.certum.pl/</tsaurl>
 		<sonar.skippedModules>name.abuchen.portfolio.feature</sonar.skippedModules>
 		<sonar.exclusions>**/Messages.java,**/name/abuchen/portfolio/model/proto/**</sonar.exclusions>
@@ -88,7 +89,6 @@
 			<properties>
 				<target-file-name>portfolio-target-definition</target-file-name>
 				<jacoco.skip>false</jacoco.skip>
-				<checkstyle.skip>false</checkstyle.skip>
 				<protobuf.execution.phase>generate-sources</protobuf.execution.phase>
 			</properties>
 			<modules>
@@ -101,14 +101,13 @@
 				
 			    The profile can be used for local development, to speed up the build:
 			    * use a target platform without the babel translation bundles
-			    * skip code coverage and checkstyle checks
+			    * skip code coverage
 			    * skip protobuf generation
 			-->
 			<id>local-dev</id>
 			<properties>
 				<target-file-name>portfolio-target-definition-local-dev</target-file-name>
 				<jacoco.skip>true</jacoco.skip>
-				<checkstyle.skip>true</checkstyle.skip>
 				<protobuf.execution.phase>none</protobuf.execution.phase>
 			</properties>
 		</profile>
