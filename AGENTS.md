@@ -6,7 +6,7 @@ This repository is an Eclipse RCP application built as modular OSGi bundles. Use
 
 ## Build, Test, and Development Commands
 
-Set `JAVA_HOME` to a Java 21 JDK before building.
+Set `JAVA_HOME` to a Java 25 JDK before building.
 
 - `mvn -f portfolio-app/pom.xml clean verify`: full CI-style Maven/Tycho build.
 - `mvn -f portfolio-app/pom.xml clean verify -Plocal-dev`: faster local build; skips coverage, Checkstyle, and translation-related checks.
@@ -20,7 +20,7 @@ Eclipse is the preferred IDE for launching the RCP app and JUnit Plug-in Tests.
 
 ## Coding Style & Naming Conventions
 
-Follow the existing Eclipse formatter and organize imports automatically. Use Java 21 features conservatively; prefer `var` for obvious local types. Keep package names lowercase and mirror the existing bundle structure. Name tests `*Test.java`; PDF importer pairs should follow `BankNamePDFExtractor.java` and `BankNamePDFExtractorTest.java`. Do not mass-reformat unrelated files. For PDF extractor sources, preserve manual alignment and use `@formatter:off` only where necessary.
+Follow the existing Eclipse formatter and organize imports automatically. Use Java 25 features conservatively; prefer `var` for obvious local types. Keep package names lowercase and mirror the existing bundle structure. Name tests `*Test.java`; PDF importer pairs should follow `BankNamePDFExtractor.java` and `BankNamePDFExtractorTest.java`. Do not mass-reformat unrelated files. For PDF extractor sources, preserve manual alignment and use `@formatter:off` only where necessary.
 
 ## Comments
 

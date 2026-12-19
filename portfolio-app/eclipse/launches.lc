@@ -25,7 +25,7 @@ eclipse configuration PortfolioPerformance {
 	
     memory min=512M max=2G;
     
-    execution-environment 'JavaSE-21';
+    execution-environment 'JavaSE-25';
     
     argument "-consoleLog";
     
