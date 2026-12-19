@@ -32,6 +32,9 @@ import name.abuchen.portfolio.money.Values;
  *              XXX_Format01
  *           and
  *              XXX_Format02
+ *
+ * @implNote The document contains only a "Pflichtinformation" (mandatory information), not an invoice.
+ *           Therefore, this booking is skipped. As a precaution, the amount is also set to 0.00 EUR.
  * @formatter:on
  */
 
@@ -39,6 +42,7 @@ import name.abuchen.portfolio.money.Values;
 public class DkbPDFExtractor extends AbstractPDFExtractor
 {
     private static final String IS_JOINT_ACCOUNT = "isJointAccount";
+    private static final String SKIP_TRANSACTION = "skipTransaction";
 
     BiConsumer<DocumentContext, String[]> isJointAccount = (context, lines) -> {
         var pJointAccount = Pattern.compile("^Anteilige Berechnungsgrundlage f.r \\([\\d]{2},[\\d]{2}[\\s]*%\\).*$");
@@ -65,6 +69,7 @@ public class DkbPDFExtractor extends AbstractPDFExtractor
         addDividendTransaction();
         addTransferOutTransaction();
         addAdvanceTaxTransaction();
+        addWithholdingTaxCorporateActionTransaction();
         addBuyTransactionFundsSavingsPlan();
         addAccountStatementTransaction_Format01();
         addAccountStatementTransaction_Format02();
@@ -634,6 +639,97 @@ public class DkbPDFExtractor extends AbstractPDFExtractor
                         });
     }
 
+    private void addWithholdingTaxCorporateActionTransaction()
+    {
+        final var type = new DocumentType("Quellensteuerbelastung in Folge einer Kapitalmaßnahme", //
+                        documentContext -> documentContext //
+                                        // @formatter:off
+                                        // Nominale Wertpapierbezeichnung ISIN (WKN)
+                                        // Stück 350 LOUIS HACHETTE GROUP FR001400TL40 (A40V35)
+                                        // ACTIONS PORT. EO -,20
+                                        // @formatter:on
+                                        .section("name", "isin", "wkn", "nameContinued") //
+                                        .find("Nominale Wertpapierbezeichnung ISIN \\(WKN\\)") //
+                                        .match("^Stück [\\.,\\d]+ (?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) \\((?<wkn>[A-Z0-9]{6})\\)$") //
+                                        .match("^(?<nameContinued>.*)$") //
+                                        .assign((ctx, v) -> {
+                                            ctx.put("name", trim(v.get("name")));
+                                            ctx.put("isin", v.get("isin"));
+                                            ctx.put("wkn", v.get("wkn"));
+                                            ctx.put("nameContinued", trim(v.get("nameContinued")));
+                                        })
+
+                                        // @formatter:off
+                                        // Einbehaltene Quellensteuer 25,00% auf 259,00 EUR 64,75- EUR
+                                        // @formatter:on
+                                        .section("currency") //
+                                        .match("^Einbehaltene Quellensteuer [\\.,\\d]+% auf [\\.,\\d]+ (?<currency>[A-Z]{3}) [\\.,\\d]+\\- [A-Z]{3}$") //
+                                        .assign((ctx, v) -> ctx.put("currency", asCurrencyCode(v.get("currency")))));
+
+        this.addDocumentTyp(type);
+
+        var taxesBlock = new Block("^Einbehaltene Quellensteuer .*$");
+        type.addBlock(taxesBlock);
+        taxesBlock.set(new Transaction<AccountTransaction>()
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAXES))
+
+                        // @formatter:off
+                        // Einbehaltene Quellensteuer 25,00% auf 259,00 EUR 64,75- EUR
+                        // @formatter:on
+                        .section("note") //
+                        .documentContext("name", "isin", "wkn", "nameContinued", "currency") //
+                        .match("^(?<note>Einbehaltene Quellensteuer [\\.,\\d]+% auf [\\.,\\d]+ [A-Z]{3}) [\\.,\\d]+\\- [A-Z]{3}$") //
+                        .assign((t, v) -> {
+                            t.setSecurity(getOrCreateSecurity(v));
+                            t.setNote(trim(v.get("note")));
+                        })
+
+                        // @formatter:off
+                        // Ausmachender Betrag 64,75- EUR
+                        // Den Gegenwert buchen wir mit Valuta 27.12.2024 zu Lasten des Kontos 2361177033
+                        // @formatter:on
+                        .section("amount", "currency", "date") //
+                        .match("^Ausmachender Betrag (?<amount>[\\.,\\d]+)\\- (?<currency>[A-Z]{3})$") //
+                        .match("^Den Gegenwert buchen wir mit Valuta (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) zu Lasten .*$") //
+                        .assign((t, v) -> {
+                            t.setDateTime(asDate(v.get("date")));
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
+                            t.setAmount(asAmount(v.get("amount")));
+                        })
+
+                        .wrap(TransactionItem::new));
+
+        var taxRefundBlock = new Block("^Steuerausgleich [\\.,\\d]+ [A-Z]{3}$");
+        type.addBlock(taxRefundBlock);
+        taxRefundBlock.set(new Transaction<AccountTransaction>()
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAX_REFUND))
+
+                        // @formatter:off
+                        // Steuerausgleich 14,02 EUR
+                        // @formatter:on
+                        .section("amount", "currency") //
+                        .match("^Steuerausgleich (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
+                        .assign((t, v) -> {
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
+                            t.setAmount(asAmount(v.get("amount")));
+                        })
+
+                        // @formatter:off
+                        // Den ausmachenden Betrag buchen wir mit Valuta 14.01.2025 zu Gunsten des Kontos 1702408062
+                        // @formatter:on
+                        .section("date") //
+                        .documentContext("name", "isin", "wkn", "nameContinued", "currency") //
+                        .match("^Den ausmachenden Betrag buchen wir mit Valuta (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) zu Gunsten .*$") //
+                        .assign((t, v) -> {
+                            t.setDateTime(asDate(v.get("date")));
+                            t.setSecurity(getOrCreateSecurity(v));
+                        })
+
+                        .wrap(TransactionItem::new));
+    }
+
     private void addBuyTransactionFundsSavingsPlan()
     {
         final var type = new DocumentType("Halbjahresabrechnung Sparplan", //
@@ -1032,15 +1128,23 @@ public class DkbPDFExtractor extends AbstractPDFExtractor
                                         .assign((ctx, v) -> ctx.put("currency", asCurrencyCode(v.get("currency"))))
 
                                         // @formatter:off
-                                        // This is for interest charge
+                                        // This is for interest charge:
+                                        // "Pflichtinformation" is not an invoice or a relevant transaction. Skip processing and set the
+                                        // amount to 0.00 EUR as a precaution.
                                         //
                                         // 02.10.2023 Abrechnung 29.09.2023 / Wert: 01.10.2023
                                         // 01.07.2024 Abrechnung 28.06.2024
                                         //  01.04.2025 Abrechnung 31.03.2025                -0,04
+                                        // 01.12.2026 Pflichtinformation / Wert: 30.11.2026                 0,00
                                         // @formatter:on
-                                        .section("date").optional() //
-                                        .match("^(?<date>[\\d\\s]{1,4}\\.[\\d]{2}\\.[\\d]{4}) Abrechnung [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}.*") //
-                                        .assign((ctx, v) -> ctx.put("date", stripBlanks(v.get("date")))));
+                                        .section("date", "type").optional() //
+                                        .match("^(?<date>[\\d\\s]{1,4}\\.[\\d]{2}\\.[\\d]{4}) (?<type>(Abrechnung|Pflichtinformation))( \\/ Wert:)? [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}.*") //
+                                        .assign((ctx, v) -> {
+                                            if ("Pflichtinformation".equals(v.get("type")))
+                                                ctx.put(SKIP_TRANSACTION, Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+
+                                            ctx.put("date", stripBlanks(v.get("date")));
+                                        }));
 
         this.addDocumentTyp(type);
 
@@ -1539,8 +1643,18 @@ public class DkbPDFExtractor extends AbstractPDFExtractor
                         })
 
                         .wrap(t -> {
+                            var item = new TransactionItem(t);
+
+                            if (type.getCurrentContext().containsKey(SKIP_TRANSACTION))
+                            {
+                                type.getCurrentContext().remove(SKIP_TRANSACTION);
+                                t.setAmount(0L);
+                                return new SkippedItem(item, Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+                            }
+
                             if (t.getCurrencyCode() != null && t.getAmount() != 0)
-                                return new TransactionItem(t);
+                                return item;
+
                             return null;
                         }));
 

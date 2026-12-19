@@ -8,6 +8,7 @@ import org.eclipse.e4.core.di.annotations.Optional;
 import org.eclipse.e4.core.di.extensions.Preference;
 import org.eclipse.e4.core.services.events.IEventBroker;
 
+import name.abuchen.portfolio.money.DiscreetMode;
 import name.abuchen.portfolio.online.Factory;
 import name.abuchen.portfolio.online.impl.AlphavantageQuoteFeed;
 import name.abuchen.portfolio.online.impl.CoinGeckoQuoteFeed;
@@ -25,12 +26,10 @@ import name.abuchen.portfolio.online.impl.TwelveDataQuoteFeed;
 import name.abuchen.portfolio.online.impl.TwelveDataSearchProvider;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.dialogs.transactions.PresetValues;
-import name.abuchen.portfolio.ui.preferences.Experiments;
 import name.abuchen.portfolio.ui.util.ValueColorScheme;
 import name.abuchen.portfolio.ui.util.chart.ChartLineWidth;
 import name.abuchen.portfolio.util.FormatHelper;
 import name.abuchen.portfolio.util.TradeCalendarManager;
-import name.abuchen.portfolio.util.WebAccess;
 
 public class Preference2EnvAddon
 {
@@ -57,6 +56,19 @@ public class Preference2EnvAddon
 
         if (broker != null && currentWidth != ChartLineWidth.get())
             broker.post(UIConstants.Event.Global.CHART_LINE_WIDTH_CHANGED, ChartLineWidth.get());
+    }
+
+    @Inject
+    @Optional
+    public void setDiscreetMode(@Preference(value = UIConstants.Preferences.DISCREET_MODE) boolean active)
+    {
+        // pass the mode to the statically used DiscreetMode and let the views re-render
+
+        boolean current = DiscreetMode.isActive();
+        DiscreetMode.setActive(active);
+
+        if (broker != null && current != DiscreetMode.isActive())
+            broker.post(UIConstants.Event.Global.DISCREET_MODE, DiscreetMode.isActive());
     }
 
     @Inject
@@ -183,14 +195,5 @@ public class Preference2EnvAddon
     public void setTimePreset(@Preference(value = UIConstants.Preferences.PRESET_VALUE_TIME) String timePresetValue)
     {
         PresetValues.setTimePreset(timePresetValue);
-    }
-
-    @Inject
-    @Optional
-    public void setExperiments(@Preference(value = UIConstants.Preferences.EXPERIMENTS) String experiments)
-    {
-        // the parameter only triggers the injection whenever the experiments
-        // change; the Experiments class reads the same preference
-        WebAccess.setReuseConnections(new Experiments().isEnabled(Experiments.Feature.OCT26_REUSE_HTTP_CONNECTIONS));
     }
 }
