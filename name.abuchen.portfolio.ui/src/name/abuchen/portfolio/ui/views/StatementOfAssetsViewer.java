@@ -1716,7 +1716,7 @@ public class StatementOfAssetsViewer
                 {
                     Money moneyValue = (Money) value;
                     return Money.of(moneyValue.getCurrencyCode(),
-                                    Math.round(moneyValue.getAmount() * positionShares / (double) totalShares));
+                                    Math.round((double) moneyValue.getAmount() * positionShares / totalShares));
                 }
                 else
                 {

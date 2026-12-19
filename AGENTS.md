@@ -6,7 +6,7 @@ This repository is an Eclipse RCP application built as modular OSGi bundles. Use
 
 ## Build, Test, and Development Commands
 
-Set `JAVA_HOME` to a Java 21 JDK before building.
+Set `JAVA_HOME` to a Java 25 JDK before building; the bundles still target Java 21 (`JavaSE-21`).
 
 - `mvn -f portfolio-app/pom.xml clean verify`: full CI-style Maven/Tycho build.
 - `mvn -f portfolio-app/pom.xml clean verify -Plocal-dev`: faster local build; skips coverage, Checkstyle, and translation-related checks.

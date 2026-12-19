@@ -42,7 +42,7 @@ Thanks for your interest in contributing! We welcome improvements of all sizes â
 Eclipse IDE is required for Portfolio Performance development as the application is built on Eclipse RCP (Rich Client Platform).
 
 **Prerequisites**
-- **Java 21** - Required minimum version ([Download from Azul](https://www.azul.com/downloads/))
+- **Java 25** - JDK for the Maven build and the bundled runtime; the code targets Java 21 ([Download from Azul](https://www.azul.com/downloads/))
 - **[Eclipse IDE for RCP and RAP Developers](https://www.eclipse.org/downloads/packages/)** - Download the RCP package
 
 **Plugins from the Eclipse Marketplace**
@@ -80,7 +80,7 @@ Note: depending on your Eclipse package, some of these may already be installed.
     - `name.abuchen.portfolio.datatransfer.ExtractorTestUtilities`
     - `name.abuchen.portfolio.junit.TestUtilities`
 - `Java` â†’ `Installed JREs`
-  - Add Java 21 JDK
+  - Add a Java 21 JDK (the projects and launch configurations use the JavaSE-21 execution environment)
 
 **Project Setup**
 
@@ -110,7 +110,7 @@ Portfolio Performance is built on **Eclipse RCP (Rich Client Platform)** with an
 - **Eclipse RCP** - Rich Client Platform framework
 - **OSGi Bundles** - Modular plugin architecture with clear separation of concerns
 - **Maven + Tycho** - Eclipse-specific build system
-- **Java 21** - Minimum required version
+- **Java 21** - Language level of the code (bundles target JavaSE-21; the product ships a Java 25 runtime)
 - **Dependency Injection** - Jakarta annotations (@Inject, @PostConstruct, @PreDestroy)
 - **Event-driven communication** - E4 event broker + PropertyChangeSupport
 
@@ -152,7 +152,7 @@ name.abuchen.portfolio.ui.tests  # UI module tests
 Maven is used for CI/CD builds. Local development can use Eclipse or Maven.
 
 **Prerequisites:**
-- `JAVA_HOME` points to Java 21 JDK
+- `JAVA_HOME` points to a Java 25 JDK (as in CI)
 - Maven installed
 
 **Standard Build:**
