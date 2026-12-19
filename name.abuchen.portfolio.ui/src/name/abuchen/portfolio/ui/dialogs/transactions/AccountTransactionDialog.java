@@ -110,6 +110,20 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
         if (model().supportsSecurity())
             securities = setupSecurities(editArea);
 
+        ComboInput categories = null;
+        if (model().supportsCategory())
+        {
+            categories = new ComboInput(editArea, Messages.ColumnCashflowCategory);
+            var type = model().getType();
+            categories.value.setInput(type == AccountTransaction.Type.EXPENSE || type == AccountTransaction.Type.REMOVAL
+                            ? name.abuchen.portfolio.model.CashflowCategory.expenseCategories()
+                            : name.abuchen.portfolio.model.CashflowCategory.incomeCategories());
+            if (type == AccountTransaction.Type.REMOVAL)
+                categories.bindOptionalValue(Properties.category.name());
+            else
+                categories.bindValue(Properties.category.name(), Messages.MsgMissingCashflowCategory);
+        }
+
         // account
 
         ComboInput accounts = new ComboInput(editArea, Messages.ColumnAccount);
@@ -236,8 +250,9 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
         // measuring the width requires that the font has been applied before
         stylingEngine.style(editArea);
 
-        int widest = widest(securities != null ? securities.label : null, accounts.label, dateTime.label, shares.label,
-                        taxes.label, fees.label, total.label, lblNote, fxGrossAmount.label);
+        int widest = widest(securities != null ? securities.label : null, categories != null ? categories.label : null,
+                        accounts.label, dateTime.label, shares.label, taxes.label, fees.label, total.label, lblNote,
+                        fxGrossAmount.label);
 
         FormDataFactory forms;
         if (securities != null)
@@ -245,6 +260,12 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
             forms = startingWith(securities.value.getControl(), securities.label).suffix(securities.currency)
                             .thenBelow(accounts.value.getControl()).label(accounts.label).suffix(accounts.currency);
             startingWith(securities.label).width(widest);
+        }
+        else if (categories != null)
+        {
+            forms = startingWith(categories.value.getControl(), categories.label).suffix(categories.currency)
+                            .thenBelow(accounts.value.getControl()).label(accounts.label).suffix(accounts.currency);
+            startingWith(categories.label).width(widest);
         }
         else
         {
@@ -549,11 +570,13 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
             case FEES:
             case INTEREST_CHARGE:
             case REMOVAL:
+            case EXPENSE:
                 return Messages.ColumnDebitNote;
             case INTEREST:
             case TAX_REFUND:
             case DIVIDENDS:
             case RENT:
+            case INCOME:
             case DEPOSIT:
             case FEES_REFUND:
                 return Messages.ColumnCreditNote;

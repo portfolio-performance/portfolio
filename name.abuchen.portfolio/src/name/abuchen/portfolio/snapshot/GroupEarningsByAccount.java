@@ -157,6 +157,8 @@ public class GroupEarningsByAccount
                             break;
                         case DEPOSIT:
                         case REMOVAL:
+                        case INCOME:
+                        case EXPENSE:
                         case TRANSFER_IN:
                         case TRANSFER_OUT:
                             // no operation

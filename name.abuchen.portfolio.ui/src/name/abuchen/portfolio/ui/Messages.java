@@ -130,6 +130,8 @@ public class Messages extends NLS
     public static String ColumnCapitalGainsPercent_Description;
     public static String ColumnCapitalGainsPercent_Option;
     public static String ColumnCategoryKey;
+    public static String ColumnCashflowCategory;
+    public static String ColumnCashflowKind;
     public static String ColumnChangeOnPrevious;
     public static String ColumnChangeOnPrevious_MenuLabel;
     public static String ColumnChangeOnPrevious_MenuLabelAmount;
@@ -586,6 +588,8 @@ public class Messages extends NLS
     public static String LabelAchievements;
     public static String LabelAchievementsCount;
     public static String LabelActiveSecurities;
+    public static String LabelAddExpense;
+    public static String LabelAddIncome;
     public static String LabelAdditionsAndModifications;
     public static String LabelAdhocFilter;
     public static String LabelAfterTaxAndFees;
@@ -742,6 +746,10 @@ public class Messages extends NLS
     public static String LabelExpandAll;
     public static String LabelExpandCurrentMonth;
     public static String LabelExpenses;
+    public static String LabelExpensesAndIncome;
+    public static String LabelExpensesAndIncomeByMonth;
+    public static String LabelExpensesAndIncomeSelectStartYear;
+    public static String LabelExpensesAndIncomeSummary;
     public static String LabelExport;
     public static String LabelFees;
     public static String LabelFeesAccumulated;
@@ -780,6 +788,7 @@ public class Messages extends NLS
     public static String LabelImportNotesFromSource;
     public static String LabelIncludeSecuritiesInPieChart;
     public static String LabelIncludeUnassignedCategoryInCharts;
+    public static String LabelIncome;
     public static String LabelInfo;
     public static String LabelInProgress;
     public static String LabelInputValidationFailed;
@@ -968,6 +977,8 @@ public class Messages extends NLS
     public static String LabelToolTipTransactionSummary;
     public static String LabelTotalsAtTheBottom;
     public static String LabelTotalsAtTheTop;
+    public static String LabelTotalExpenses;
+    public static String LabelTotalIncome;
     public static String LabelTotalSum;
     public static String LabelTopAndBottomCount;
     public static String LabelTopContributorsReturn;
@@ -1183,6 +1194,7 @@ public class Messages extends NLS
     public static String MsgJavaVersionTooOldForLetsEncrypt;
     public static String MsgLoadingFile;
     public static String MsgMissingAccount;
+    public static String MsgMissingCashflowCategory;
     public static String MsgMissingPortfolio;
     public static String MsgMissingReferenceAccount;
     public static String MsgMissingSecurity;

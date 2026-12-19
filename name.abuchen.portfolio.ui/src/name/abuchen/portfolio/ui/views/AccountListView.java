@@ -380,10 +380,10 @@ public class AccountListView extends AbstractFinanceView implements Modification
             var type = transaction.getType();
             switch (type)
             {
-                case DEPOSIT, INTEREST, DIVIDENDS, RENT, TAX_REFUND, SELL, TRANSFER_IN, FEES_REFUND:
+                case DEPOSIT, INTEREST, DIVIDENDS, RENT, INCOME, TAX_REFUND, SELL, TRANSFER_IN, FEES_REFUND:
                     balance.add(transaction.getMonetaryAmount());
                     break;
-                case REMOVAL, FEES, INTEREST_CHARGE, TAXES, BUY, TRANSFER_OUT:
+                case REMOVAL, EXPENSE, FEES, INTEREST_CHARGE, TAXES, BUY, TRANSFER_OUT:
                     balance.subtract(transaction.getMonetaryAmount());
                     break;
                 default:

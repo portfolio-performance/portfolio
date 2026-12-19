@@ -173,6 +173,8 @@ public class WithoutTaxesFilter implements ClientFilter
                 case FEES:
                 case DEPOSIT:
                 case REMOVAL:
+                case INCOME:
+                case EXPENSE:
                 case INTEREST_CHARGE:
                     pseudoAccount.internalAddTransaction(t);
                     break;

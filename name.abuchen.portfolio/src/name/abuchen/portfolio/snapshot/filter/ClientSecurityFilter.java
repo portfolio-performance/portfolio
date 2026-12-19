@@ -145,6 +145,8 @@ public class ClientSecurityFilter implements ClientFilter
             case SELL:
             case DEPOSIT:
             case REMOVAL:
+            case INCOME:
+            case EXPENSE:
             case TRANSFER_IN:
             case TRANSFER_OUT:
             case INTEREST:

@@ -517,6 +517,22 @@ import name.abuchen.portfolio.money.Money;
 
                     break;
 
+                case INCOME:
+                    AccountTransaction income = new AccountTransaction(newTransaction.getUuid());
+                    income.setType(AccountTransaction.Type.INCOME);
+                    loadCommonTransaction(newTransaction, income, lookup, false);
+                    lookup.getAccount(newTransaction.getAccount()).addTransaction(income);
+
+                    break;
+
+                case EXPENSE:
+                    AccountTransaction expense = new AccountTransaction(newTransaction.getUuid());
+                    expense.setType(AccountTransaction.Type.EXPENSE);
+                    loadCommonTransaction(newTransaction, expense, lookup, false);
+                    lookup.getAccount(newTransaction.getAccount()).addTransaction(expense);
+
+                    break;
+
                 case TAX:
                     AccountTransaction tax = new AccountTransaction(newTransaction.getUuid());
                     tax.setType(AccountTransaction.Type.TAXES);
@@ -566,6 +582,8 @@ import name.abuchen.portfolio.money.Money;
             t.setNote(newTransaction.getNote());
         if (newTransaction.hasSource())
             t.setSource(newTransaction.getSource());
+        if (t instanceof AccountTransaction accountTransaction && newTransaction.hasCategory())
+            accountTransaction.setCategory(newTransaction.getCategory());
 
         t.setShares(newTransaction.getShares());
 
@@ -1148,6 +1166,12 @@ import name.abuchen.portfolio.money.Money;
                 if (t.getExDate() != null)
                     newTransaction.setExDate(asLocalDateTime(t.getExDate()));
                 break;
+            case INCOME:
+                newTransaction.setTypeValue(PTransaction.Type.INCOME_VALUE);
+                break;
+            case EXPENSE:
+                newTransaction.setTypeValue(PTransaction.Type.EXPENSE_VALUE);
+                break;
             case FEES:
                 newTransaction.setTypeValue(PTransaction.Type.FEE_VALUE);
                 break;
@@ -1191,6 +1215,8 @@ import name.abuchen.portfolio.money.Money;
             newTransaction.setNote(t.getNote());
         if (t.getSource() != null)
             newTransaction.setSource(t.getSource());
+        if (t instanceof AccountTransaction accountTransaction && accountTransaction.getCategory() != null)
+            newTransaction.setCategory(accountTransaction.getCategory());
 
         newTransaction.setShares(t.getShares());
 

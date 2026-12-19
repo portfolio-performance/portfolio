@@ -278,4 +278,21 @@ public interface PTransactionOrBuilder extends
    * <code>optional .name.abuchen.portfolio.PLocalDateTime exDate = 18;</code>
    */
   name.abuchen.portfolio.model.proto.v1.PLocalDateTimeOrBuilder getExDateOrBuilder();
+
+  /**
+   * <code>optional string category = 19;</code>
+   * @return Whether the category field is set.
+   */
+  boolean hasCategory();
+  /**
+   * <code>optional string category = 19;</code>
+   * @return The category.
+   */
+  java.lang.String getCategory();
+  /**
+   * <code>optional string category = 19;</code>
+   * @return The bytes for category.
+   */
+  com.google.protobuf.ByteString
+      getCategoryBytes();
 }

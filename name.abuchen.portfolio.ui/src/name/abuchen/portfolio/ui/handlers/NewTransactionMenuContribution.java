@@ -57,6 +57,8 @@ public class NewTransactionMenuContribution
 
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.DEPOSIT));
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.REMOVAL));
+        items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.INCOME));
+        items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.EXPENSE));
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.INTEREST));
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.INTEREST_CHARGE));
         items.add(create(portfolioPart, AccountTransactionDialog.class, AccountTransaction.Type.FEES));

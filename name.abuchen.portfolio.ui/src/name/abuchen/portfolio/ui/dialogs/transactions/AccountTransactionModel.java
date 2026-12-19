@@ -33,7 +33,7 @@ public class AccountTransactionModel extends AbstractModel
     public enum Properties
     {
         security, account, date, exDate, time, shares, fxGrossAmount, dividendAmount, exchangeRate, inverseExchangeRate, grossAmount, // NOSONAR
-        fxTaxes, taxes, fxFees, fees, total, note, exchangeRateCurrencies, inverseExchangeRateCurrencies, // NOSONAR
+        fxTaxes, taxes, fxFees, fees, total, note, category, exchangeRateCurrencies, inverseExchangeRateCurrencies, // NOSONAR
         accountCurrencyCode, securityCurrencyCode, fxCurrencyCode, calculationStatus; // NOSONAR
     }
 
@@ -67,6 +67,7 @@ public class AccountTransactionModel extends AbstractModel
     private long total;
 
     private String note;
+    private name.abuchen.portfolio.model.CashflowCategory category;
 
     private IStatus calculationStatus = ValidationStatus.ok();
 
@@ -74,6 +75,7 @@ public class AccountTransactionModel extends AbstractModel
     {
         this.client = client;
         this.type = type;
+        this.category = name.abuchen.portfolio.model.CashflowCategory.defaultFor(type);
 
         checkType();
     }
@@ -88,7 +90,7 @@ public class AccountTransactionModel extends AbstractModel
     {
         switch (type)
         {
-            case DEPOSIT, REMOVAL, FEES, FEES_REFUND, TAXES, TAX_REFUND, INTEREST, INTEREST_CHARGE, DIVIDENDS, RENT:
+            case DEPOSIT, REMOVAL, FEES, FEES_REFUND, TAXES, TAX_REFUND, INTEREST, INTEREST_CHARGE, DIVIDENDS, RENT, INCOME, EXPENSE:
                 return;
             case BUY, SELL, TRANSFER_IN, TRANSFER_OUT:
             default:
@@ -139,6 +141,7 @@ public class AccountTransactionModel extends AbstractModel
         t.setAmount(total);
         t.setType(type);
         t.setNote(note);
+        t.setCashflowCategory(supportsCategory() ? category : null);
 
         t.clearUnits();
 
@@ -185,6 +188,7 @@ public class AccountTransactionModel extends AbstractModel
         setTaxes(0);
         setFxTaxes(0);
         setNote(null);
+        setCategory(name.abuchen.portfolio.model.CashflowCategory.defaultFor(type));
         setTime(PresetValues.getTime());
         setExDate(null);
     }
@@ -222,6 +226,12 @@ public class AccountTransactionModel extends AbstractModel
     public boolean supportsFees()
     {
         return type == AccountTransaction.Type.DIVIDENDS || type == AccountTransaction.Type.RENT;
+    }
+
+    public boolean supportsCategory()
+    {
+        return type == AccountTransaction.Type.EXPENSE || type == AccountTransaction.Type.INCOME
+                        || type == AccountTransaction.Type.REMOVAL;
     }
 
     public void setSource(Account account, AccountTransaction transaction)
@@ -287,6 +297,9 @@ public class AccountTransactionModel extends AbstractModel
         this.dividendAmount = calculateDividendAmount();
 
         this.note = transaction.getNote();
+        this.category = transaction.getCashflowCategory();
+        if (this.category == null)
+            this.category = name.abuchen.portfolio.model.CashflowCategory.defaultFor(type);
     }
 
     @Override
@@ -708,6 +721,16 @@ public class AccountTransactionModel extends AbstractModel
     public void setNote(String note)
     {
         firePropertyChange(Properties.note.name(), this.note, this.note = note); // NOSONAR
+    }
+
+    public name.abuchen.portfolio.model.CashflowCategory getCategory()
+    {
+        return category;
+    }
+
+    public void setCategory(name.abuchen.portfolio.model.CashflowCategory category)
+    {
+        firePropertyChange(Properties.category.name(), this.category, this.category = category); // NOSONAR
     }
 
     public String getAccountCurrencyCode()

@@ -117,7 +117,9 @@ import name.abuchen.portfolio.ui.selection.SelectionService;
                         AccountTransaction.Type.INTEREST, //
                         AccountTransaction.Type.INTEREST_CHARGE, //
                         AccountTransaction.Type.DIVIDENDS, //
-                        AccountTransaction.Type.RENT))
+                        AccountTransaction.Type.RENT, //
+                        AccountTransaction.Type.INCOME, //
+                        AccountTransaction.Type.EXPENSE))
         {
             elements.add(new AccountTransactionElement(AccountTransactionDialog.class, type, selection));
         }

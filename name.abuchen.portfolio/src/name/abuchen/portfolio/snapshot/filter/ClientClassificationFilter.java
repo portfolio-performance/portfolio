@@ -382,6 +382,8 @@ public class ClientClassificationFilter implements ClientFilter
 
                 case DEPOSIT:
                 case REMOVAL:
+                case INCOME:
+                case EXPENSE:
                 case INTEREST:
                 case INTEREST_CHARGE:
                     long taxes = value(t.getUnitSum(Unit.Type.TAX).getAmount(), accountWeight); // for INTEREST
@@ -538,6 +540,8 @@ public class ClientClassificationFilter implements ClientFilter
                 case TRANSFER_OUT:
                 case DEPOSIT:
                 case REMOVAL:
+                case INCOME:
+                case EXPENSE:
                 case INTEREST:
                 case INTEREST_CHARGE:
                     // do nothing

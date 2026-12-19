@@ -174,6 +174,7 @@ import name.abuchen.portfolio.money.Money;
             case FEES, FEES_REFUND:
             case INTEREST, INTEREST_CHARGE:
             case RENT:
+            case INCOME, EXPENSE:
                 var t = new AccountTransaction();
                 t.setType(type);
                 t.setAmount(Math.abs(amount.getAmount()));

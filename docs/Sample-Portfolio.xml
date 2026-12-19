@@ -325,6 +325,83 @@
           <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
           <type>RENT</type>
         </account-transaction>
+        <account-transaction>
+          <uuid>a11ce001-1111-4111-8111-111111111101</uuid>
+          <date>2026-12-01T08:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>280000</amount>
+          <shares>0</shares>
+          <note>December salary</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>INCOME</type>
+          <category>SALARY</category>
+        </account-transaction>
+        <account-transaction>
+          <uuid>a11ce001-1111-4111-8111-111111111102</uuid>
+          <date>2026-12-03T18:20</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>8640</amount>
+          <shares>0</shares>
+          <note>Weekly groceries</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>EXPENSE</type>
+          <category>GROCERIES</category>
+        </account-transaction>
+        <account-transaction>
+          <uuid>a11ce001-1111-4111-8111-111111111103</uuid>
+          <date>2026-12-05T12:10</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>6200</amount>
+          <shares>0</shares>
+          <note>Fuel</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>EXPENSE</type>
+          <category>FUEL</category>
+        </account-transaction>
+        <account-transaction>
+          <uuid>a11ce001-1111-4111-8111-111111111104</uuid>
+          <date>2026-12-06T19:00</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>3990</amount>
+          <shares>0</shares>
+          <note>Gym membership</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>EXPENSE</type>
+          <category>GYM</category>
+        </account-transaction>
+        <account-transaction>
+          <uuid>a11ce001-1111-4111-8111-111111111105</uuid>
+          <date>2026-12-08T20:15</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>4550</amount>
+          <shares>0</shares>
+          <note>Dinner out</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>EXPENSE</type>
+          <category>DINING</category>
+        </account-transaction>
+        <account-transaction>
+          <uuid>a11ce001-1111-4111-8111-111111111106</uuid>
+          <date>2026-12-10T09:30</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>1299</amount>
+          <shares>0</shares>
+          <note>Streaming subscription</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>EXPENSE</type>
+          <category>SUBSCRIPTIONS</category>
+        </account-transaction>
+        <account-transaction>
+          <uuid>a11ce001-1111-4111-8111-111111111107</uuid>
+          <date>2026-12-12T18:40</date>
+          <currencyCode>EUR</currencyCode>
+          <amount>5420</amount>
+          <shares>0</shares>
+          <note>Grocery removal</note>
+          <updatedAt>2026-12-19T19:56:05.748382500Z</updatedAt>
+          <type>REMOVAL</type>
+          <category>GROCERIES</category>
+        </account-transaction>
       </transactions>
       <updatedAt>2026-12-19T19:56:05.734349300Z</updatedAt>
     </account>

@@ -125,7 +125,7 @@ import name.abuchen.portfolio.util.Interval;
                     break;
                 case BUY, SELL:
                     break;
-                case DEPOSIT, REMOVAL, TRANSFER_IN, TRANSFER_OUT, INTEREST_CHARGE:
+                case DEPOSIT, REMOVAL, INCOME, EXPENSE, TRANSFER_IN, TRANSFER_OUT, INTEREST_CHARGE:
                 default:
                     throw new IllegalArgumentException(t.toString());
             }

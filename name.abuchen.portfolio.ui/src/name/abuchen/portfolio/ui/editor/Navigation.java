@@ -43,6 +43,7 @@ import name.abuchen.portfolio.ui.util.swt.ActiveShell;
 import name.abuchen.portfolio.ui.views.AccountListView;
 import name.abuchen.portfolio.ui.views.AchievementsView;
 import name.abuchen.portfolio.ui.views.AllTransactionsView;
+import name.abuchen.portfolio.ui.views.ExpensesIncomeView;
 import name.abuchen.portfolio.ui.views.BrowserTestView;
 import name.abuchen.portfolio.ui.views.GroupedAccountsListView;
 import name.abuchen.portfolio.ui.views.InvestmentPlanListView;
@@ -505,6 +506,7 @@ public final class Navigation
         performance.add(new Item(Messages.LabelPayments, PaymentsView.class, true));
         performance.add(new Item(Messages.LabelTrades, TradeDetailsView.class));
         section.add(new Item(Messages.LabelAchievements, AchievementsView.class));
+        section.add(new Item(Messages.LabelExpensesAndIncome, ExpensesIncomeView.class));
     }
 
     private void createTaxonomyDataSection(Client client)

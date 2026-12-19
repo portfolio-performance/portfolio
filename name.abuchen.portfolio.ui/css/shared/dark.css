@@ -1,72 +1,124 @@
 
-/* Common DARK styles */
+/* Common DARK styles — piano black surfaces */
 
-.MPartStack {
-    padding: 0px;
+Shell,
+.MTrimmedWindow,
+.MTrimBar,
+.MPartSashContainer,
+.MPartStack,
+.MPart,
+Composite,
+ScrolledComposite,
+CTabFolder,
+CTabFolder Canvas,
+ToolBar,
+CoolBar,
+Sash,
+Group,
+Label,
+CLabel,
+Link,
+Button {
+	background-color: #050505;
+	color: #F5F5F7;
+}
+
+Menu,
+MenuItem {
+	background-color: #0A0A0A;
+	color: #F5F5F7;
+}
+
+Text,
+Combo,
+List,
+Spinner,
+CCombo,
+StyledText {
+	background-color: #0A0A0A;
+	color: #F5F5F7;
 }
 
 .MPartStack {
-	swt-unselected-hot-tab-color-background: #383A3D;
     padding: 0px;
+	swt-unselected-tabs-color: #050505 #0A0A0A #050505 100% 100%;
+	swt-selected-tab-fill: #0A0A0A #050505 100% 100%;
+	swt-unselected-hot-tab-color-background: #141414;
 }
 
 .MPartStack.active {
 	swt-selected-tab-highlight: none;
+	swt-selected-tab-fill: #0A0A0A #050505 100% 100%;
 }
 
 CTabFolder {
     padding: 0px;
+    swt-tab-outline: #1A1A1A;
+    swt-outer-keyline-color: #1A1A1A;
+    swt-unselected-tabs-color: #050505 #0A0A0A #050505 100% 100%;
+    swt-selected-tab-fill: #0A0A0A;
 }
 
 .MPart Composite,
-.MPart Label {
-	background-color: #1C1C1E;
+.MPart Composite > *,
+.MPart Composite > * > *,
+.MPart Label,
+.MPart Table,
+.MPart Tree,
+.MPart Browser,
+.MPart ViewForm,
+.MPart Sash,
+.MPart Button,
+.MPart Group,
+.MPart SashForm,
+.MPart ScrolledComposite {
+	background-color: #050505;
 	color: #F5F5F7;
 }
 
 .MPart .sidebar,
 .MPart .sidebar Label {
 	color: #F5F5F7;
-	background-color: #2C2C2E;
+	background-color: #0A0A0A;
 	selection-color: #FFFFFF;
 	selection-background-color: #0A84FF;
 }
 
 .MPart .sidebarBorder {
-	background-color: #3A3A3C;
+	background-color: #1A1A1A;
 }
 
 .tooltip Label,
 .tooltip Composite,
 .tooltip Text {
 	color: #F5F5F7;
-	background-color: #2C2C2E;
+	background-color: #0A0A0A;
 }
 
 .hoverbutton Shell,
 .hoverbutton ImageHyperlink {
-	background-color: #2C2C2E;
+	background-color: #0A0A0A;
 }
 
 .chart {
-	background-color: #1C1C1E;
+	background-color: #050505;
 	axis-color: #8E8E93;
-	grid-color: #3A3A3C;
+	grid-color: #1A1A1A;
 	highlight-color: #F5F5F7;
 	measurement-color: #0A84FF;
 }
 
 Table,
 Tree {
-	background-color: #1C1C1E;
+	background-color: #050505;
 	color: #F5F5F7;
 	swt-lines-visible: false;
 }
 
 CustomColors {
 	default-foreground: #F5F5F7;
-	default-background: #1C1C1E;
-	chip-background: #3A3A3C;
+	default-background: #050505;
+	chip-background: #1A1A1A;
 	warning-foreground: #FFD60A;
 	warning-background: #3A3420;
 	red-background: #FF453A;

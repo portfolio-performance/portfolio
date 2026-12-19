@@ -18,7 +18,7 @@ public class JTransaction
 {
     public enum Type
     {
-        PURCHASE, SALE, INBOUND_DELIVERY, OUTBOUND_DELIVERY, SECURITY_TRANSFER, CASH_TRANSFER, DEPOSIT, REMOVAL, DIVIDEND, INTEREST, INTEREST_CHARGE, RENT, TAX, TAX_REFUND, FEE, FEE_REFUND
+        PURCHASE, SALE, INBOUND_DELIVERY, OUTBOUND_DELIVERY, SECURITY_TRANSFER, CASH_TRANSFER, DEPOSIT, REMOVAL, DIVIDEND, INTEREST, INTEREST_CHARGE, RENT, INCOME, EXPENSE, TAX, TAX_REFUND, FEE, FEE_REFUND
     }
 
     private Type type;
@@ -35,6 +35,8 @@ public class JTransaction
     private double amount;
 
     private String note;
+
+    private String category;
 
     private Double shares;
 
@@ -142,6 +144,16 @@ public class JTransaction
         this.note = note;
     }
 
+    public String getCategory()
+    {
+        return category;
+    }
+
+    public void setCategory(String category)
+    {
+        this.category = category;
+    }
+
     public double getShares()
     {
         return shares;
@@ -201,6 +213,10 @@ public class JTransaction
 
         jtx.setNote(transaction.getTransaction().getNote());
 
+        if (transaction.getTransaction() instanceof AccountTransaction accountTransaction
+                        && accountTransaction.getCategory() != null)
+            jtx.category = accountTransaction.getCategory();
+
         if (transaction.getTransaction().getSecurity() != null)
             jtx.setSecurity(JSecurity.from(transaction.getTransaction().getSecurity()));
 
@@ -247,6 +263,12 @@ public class JTransaction
                 break;
             case RENT:
                 jtx.type = JTransaction.Type.RENT;
+                break;
+            case INCOME:
+                jtx.type = JTransaction.Type.INCOME;
+                break;
+            case EXPENSE:
+                jtx.type = JTransaction.Type.EXPENSE;
                 break;
             case TAXES:
                 jtx.type = JTransaction.Type.TAX;

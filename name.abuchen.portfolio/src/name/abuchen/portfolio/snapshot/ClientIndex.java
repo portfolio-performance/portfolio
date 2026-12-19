@@ -132,9 +132,11 @@ import name.abuchen.portfolio.util.Interval;
                                 switch (t.getType())
                                 {
                                     case DEPOSIT:
+                                    case INCOME:
                                         addValue(inboundTransferals, t.getCurrencyCode(), t.getAmount(), interval, d);
                                         break;
                                     case REMOVAL:
+                                    case EXPENSE:
                                         addValue(outboundTransferals, t.getCurrencyCode(), t.getAmount(), interval, d);
                                         break;
                                     case TAXES:

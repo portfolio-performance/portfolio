@@ -165,6 +165,7 @@ public class Account implements TransactionOwner<AccountTransaction>, Investment
                                 case DIVIDENDS:
                                 case INTEREST:
                                 case RENT:
+                                case INCOME:
                                 case SELL:
                                 case TRANSFER_IN:
                                 case TAX_REFUND:
@@ -174,6 +175,7 @@ public class Account implements TransactionOwner<AccountTransaction>, Investment
                                 case INTEREST_CHARGE:
                                 case TAXES:
                                 case REMOVAL:
+                                case EXPENSE:
                                 case BUY:
                                 case TRANSFER_OUT:
                                     return -t.getAmount();

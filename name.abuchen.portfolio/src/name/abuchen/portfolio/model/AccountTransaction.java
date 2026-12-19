@@ -15,6 +15,7 @@ public class AccountTransaction extends Transaction
         INTEREST(false), INTEREST_CHARGE(true), //
         DIVIDENDS(false), //
         RENT(false), //
+        INCOME(false), EXPENSE(true), //
         FEES(true), FEES_REFUND(false), //
         TAXES(true), TAX_REFUND(false), //
         BUY(true), SELL(false), //
@@ -47,6 +48,11 @@ public class AccountTransaction extends Transaction
     }
 
     private Type type;
+
+    /**
+     * Optional cash-flow category used by expense and income tracking.
+     */
+    private String category;
 
     /**
      * Ex-date of this transaction.
@@ -93,6 +99,30 @@ public class AccountTransaction extends Transaction
     {
         this.type = type;
         setUpdatedAt(Instant.now());
+    }
+
+    public String getCategory()
+    {
+        return category;
+    }
+
+    public void setCategory(String category)
+    {
+        this.category = category;
+        setUpdatedAt(Instant.now());
+    }
+
+    public CashflowCategory getCashflowCategory()
+    {
+        var parsed = CashflowCategory.parse(category);
+        if (parsed != null)
+            return parsed;
+        return CashflowCategory.defaultFor(type);
+    }
+
+    public void setCashflowCategory(CashflowCategory cashflowCategory)
+    {
+        setCategory(cashflowCategory != null ? cashflowCategory.name() : null);
     }
 
     public LocalDateTime getExDate()

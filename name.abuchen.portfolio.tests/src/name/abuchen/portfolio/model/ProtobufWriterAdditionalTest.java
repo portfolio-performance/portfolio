@@ -201,4 +201,50 @@ public class ProtobufWriterAdditionalTest
         assertThat(reloadedWithoutSecurity.getMonetaryAmount(),
                         is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(250))));
     }
+
+    @Test
+    public void testExpenseAndIncomeWithCategory() throws IOException
+    {
+        var client = new Client();
+
+        var account = new Account();
+        account.setName("Account");
+        account.setCurrencyCode(CurrencyUnit.EUR);
+        client.addAccount(account);
+
+        var groceries = new AccountTransaction();
+        groceries.setType(AccountTransaction.Type.EXPENSE);
+        groceries.setDateTime(LocalDateTime.now());
+        groceries.setCurrencyCode(CurrencyUnit.EUR);
+        groceries.setAmount(Values.Amount.factorize(42));
+        groceries.setCashflowCategory(name.abuchen.portfolio.model.CashflowCategory.GROCERIES);
+        account.addTransaction(groceries);
+
+        var salary = new AccountTransaction();
+        salary.setType(AccountTransaction.Type.INCOME);
+        salary.setDateTime(LocalDateTime.now());
+        salary.setCurrencyCode(CurrencyUnit.EUR);
+        salary.setAmount(Values.Amount.factorize(1500));
+        salary.setCashflowCategory(name.abuchen.portfolio.model.CashflowCategory.SALARY);
+        account.addTransaction(salary);
+
+        var protobufWriter = new ProtobufWriter();
+        var stream = new ByteArrayOutputStream();
+        protobufWriter.save(client, stream);
+        stream.close();
+
+        Client reloadedClient = protobufWriter.load(new ByteArrayInputStream(stream.toByteArray()));
+        var transactions = reloadedClient.getAccounts().get(0).getTransactions();
+        assertThat(transactions.size(), is(2));
+
+        var reloadedExpense = transactions.stream().filter(t -> t.getType() == AccountTransaction.Type.EXPENSE)
+                        .findFirst().orElseThrow();
+        assertThat(reloadedExpense.getCategory(), is("GROCERIES"));
+        assertThat(reloadedExpense.getMonetaryAmount(), is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(42))));
+
+        var reloadedIncome = transactions.stream().filter(t -> t.getType() == AccountTransaction.Type.INCOME).findFirst()
+                        .orElseThrow();
+        assertThat(reloadedIncome.getCategory(), is("SALARY"));
+        assertThat(reloadedIncome.getMonetaryAmount(), is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(1500))));
+    }
 }

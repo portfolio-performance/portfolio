@@ -54,6 +54,19 @@ import name.abuchen.portfolio.money.MutableMoney;
             case FEES_REFUND:
                 delta.add(t.getMonetaryAmount().with(converter.at(t.getDateTime())));
                 break;
+            case DEPOSIT:
+            case REMOVAL:
+            case INCOME:
+            case EXPENSE:
+            case INTEREST:
+            case INTEREST_CHARGE:
+            case DIVIDENDS:
+            case RENT:
+            case BUY:
+            case SELL:
+            case TRANSFER_IN:
+            case TRANSFER_OUT:
+                break;
             default:
                 throw new IllegalArgumentException("unsupported type " + type); //$NON-NLS-1$
         }

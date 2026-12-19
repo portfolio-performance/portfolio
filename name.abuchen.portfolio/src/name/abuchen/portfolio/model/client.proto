@@ -164,6 +164,8 @@ message PTransaction {
     FEE = 13;
     FEE_REFUND = 14;
     RENT = 15;
+    INCOME = 16;
+    EXPENSE = 17;
   }
 	
   string uuid = 1;
@@ -191,6 +193,7 @@ message PTransaction {
   
   optional string source = 17;
   optional PLocalDateTime exDate = 18;
+  optional string category = 19;
 }
 
 message PInvestmentPlan {

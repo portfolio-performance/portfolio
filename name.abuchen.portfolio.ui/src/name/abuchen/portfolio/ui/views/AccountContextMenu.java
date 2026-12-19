@@ -40,7 +40,9 @@ public class AccountContextMenu
                         AccountTransaction.Type.FEES_REFUND, //
                         AccountTransaction.Type.INTEREST, //
                         AccountTransaction.Type.INTEREST_CHARGE, //
-                        AccountTransaction.Type.RENT))
+                        AccountTransaction.Type.RENT, //
+                        AccountTransaction.Type.INCOME, //
+                        AccountTransaction.Type.EXPENSE))
         {
             new OpenDialogAction(owner, type.toString() + "...") //$NON-NLS-1$
                             .type(AccountTransactionDialog.class) //

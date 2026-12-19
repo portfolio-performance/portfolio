@@ -458,9 +458,11 @@ public class ClientPerformanceSnapshot
                         earningsBySecurity.computeIfAbsent(null, s -> MutableMoney.of(termCurrency)).subtract(value);
                         break;
                     case DEPOSIT:
+                    case INCOME:
                         mDeposits.add(value);
                         break;
                     case REMOVAL:
+                    case EXPENSE:
                         mRemovals.add(value);
                         break;
                     case FEES:
@@ -627,12 +629,14 @@ public class ClientPerformanceSnapshot
                     case INTEREST:
                     case RENT:
                     case DEPOSIT:
+                    case INCOME:
                     case TAX_REFUND:
                     case SELL:
                     case FEES_REFUND:
                         value.subtract(t.getMonetaryAmount().with(converter.at(t.getDateTime())));
                         break;
                     case REMOVAL:
+                    case EXPENSE:
                     case FEES:
                     case INTEREST_CHARGE:
                     case TAXES:

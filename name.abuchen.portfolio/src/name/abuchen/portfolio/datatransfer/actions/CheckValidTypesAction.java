@@ -27,6 +27,8 @@ public class CheckValidTypesAction implements ImportAction
             case INTEREST:
             case INTEREST_CHARGE:
             case RENT:
+            case INCOME:
+            case EXPENSE:
             case TAX_REFUND:
             case TAXES:
             case REMOVAL:

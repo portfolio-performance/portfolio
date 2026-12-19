@@ -248,6 +248,8 @@ public class PortfolioClientFilter implements ClientFilter
                 case TRANSFER_OUT:
                 case DEPOSIT:
                 case REMOVAL:
+                case INCOME:
+                case EXPENSE:
                 case INTEREST:
                 case INTEREST_CHARGE:
                     // do nothing
@@ -307,6 +309,8 @@ public class PortfolioClientFilter implements ClientFilter
                     break;
                 case DEPOSIT:
                 case REMOVAL:
+                case INCOME:
+                case EXPENSE:
                 case INTEREST:
                 case INTEREST_CHARGE:
                     pseudoAccount.internalAddTransaction(t);

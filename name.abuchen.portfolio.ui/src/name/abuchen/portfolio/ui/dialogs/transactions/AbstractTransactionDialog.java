@@ -188,6 +188,14 @@ public abstract class AbstractTransactionDialog extends TitleAreaDialog
             return targetObservable;
         }
 
+        public IObservableValue<Object> bindOptionalValue(String property)
+        {
+            IObservableValue<Object> targetObservable = ViewerProperties.singleSelection().observe(value);
+            IObservableValue<Object> modelObservable = BeanProperties.value(property).observe(model);
+            context.bindValue(targetObservable, modelObservable);
+            return targetObservable;
+        }
+
         public void bindCurrency(String property)
         {
             IObservableValue<?> targetObservable = WidgetProperties.text().observe(currency);

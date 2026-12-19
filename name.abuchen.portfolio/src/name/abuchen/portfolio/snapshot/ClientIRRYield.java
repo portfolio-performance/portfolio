@@ -90,6 +90,8 @@ public class ClientIRRYield
                                 {
                                     case DEPOSIT:
                                     case REMOVAL:
+                                    case INCOME:
+                                    case EXPENSE:
                                     case TRANSFER_IN:
                                     case TRANSFER_OUT:
                                         transactions.add(t);
