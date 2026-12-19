@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?pde version="3.5"?>
 
-<product name="Portfolio Performance" uid="name.abuchen.portfolio.product" id="name.abuchen.portfolio.bootstrap.product" application="org.eclipse.e4.ui.workbench.swt.E4Application" version="0.84.2.qualifier" type="features" includeLaunchers="true" autoIncludeRequirements="true">
+<product name="Portfolio Tracker Max" uid="name.abuchen.portfolio.product" id="name.abuchen.portfolio.bootstrap.product" application="org.eclipse.e4.ui.workbench.swt.E4Application" version="0.84.2.qualifier" type="features" includeLaunchers="true" autoIncludeRequirements="true">
 
 
    <configIni use="default">
@@ -20,7 +20,7 @@
 
    <splash
       location="name.abuchen.portfolio.ui" />
-   <launcher name="PortfolioPerformance">
+   <launcher name="PortfolioTrackerMax">
       <linux icon="icons/icon.xpm"/>
       <macosx icon="icons/pp.icns"/>
       <win useIco="true">

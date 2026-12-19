@@ -1,9 +1,10 @@
 
-/* Common LIGHT styles */
+/* Common LIGHT styles — Apple-like light surfaces */
 
 .MPart Composite,
 .MPart Label {
-	background-color: white;
+	background-color: #F5F5F7;
+	color: #1D1D1F;
 }
 
 .MPart ToolBar {
@@ -11,90 +12,103 @@
 }
 
 .MPartStack {
-	swt-selected-tab-fill: #F5F5F5 #F9FAFA 100% 100%;
-	swt-unselected-tabs-color: #F9FAFA #F9FAFA 100% 100%;
-	swt-unselected-hot-tab-color-background: #E4E6E9;
+	swt-selected-tab-fill: #FFFFFF #F5F5F7 100% 100%;
+	swt-unselected-tabs-color: #F5F5F7 #F5F5F7 100% 100%;
+	swt-unselected-hot-tab-color-background: #E8E8ED;
     padding: 0px;
 }
 
 .MPartStack.active {
-	swt-selected-tab-fill: #E4E6E9 #F9FAFA 100% 100%;
-	swt-unselected-tabs-color: white white 100% 100%;
+	swt-selected-tab-fill: #E8E8ED #FFFFFF 100% 100%;
+	swt-unselected-tabs-color: #F5F5F7 #F5F5F7 100% 100%;
 	swt-selected-tab-highlight: none;
 }
 
 CTabFolder {
     swt-tab-renderer: url('bundleclass://org.eclipse.e4.ui.workbench.renderers.swt/org.eclipse.e4.ui.workbench.renderers.swt.CTabRendering');
     padding: 0px;
-    swt-tab-outline: '#org-eclipse-ui-workbench-ACTIVE_TAB_OUTLINE_COLOR';
-    swt-outer-keyline-color: '#org-eclipse-ui-workbench-ACTIVE_TAB_OUTER_KEYLINE_COLOR';
-    swt-unselected-tabs-color: '#org-eclipse-ui-workbench-ACTIVE_UNSELECTED_TABS_COLOR_START' '#org-eclipse-ui-workbench-ACTIVE_UNSELECTED_TABS_COLOR_END' 100% 100%;
-    swt-selected-tab-fill: white;
+    swt-tab-outline: #D2D2D7;
+    swt-outer-keyline-color: #D2D2D7;
+    swt-unselected-tabs-color: #F5F5F7 #F5F5F7 100% 100%;
+    swt-selected-tab-fill: #FFFFFF;
 	swt-selected-tab-highlight: none;
     swt-shadow-visible: false;
 }
 
 CTabItem {
-	color: #393E42;
+	color: #6E6E73;
 }
 
 CTabItem:selected {
-	color: #393E42;
+	color: #1D1D1F;
 }
 
 .MPart .sidebar,
 .MPart .sidebar Label {
-	color: #393E42;
-	background-color: #F9FAFA;
-	selection-color: #393E42;
-	selection-background-color: #E4E6E9;
+	color: #1D1D1F;
+	background-color: #F5F5F7;
+	selection-color: #FFFFFF;
+	selection-background-color: #007AFF;
 }
 
 .MPart .sidebarBorder {
-	background-color: #F4F5F5;
+	background-color: #E5E5EA;
 }
 
 .tooltip Label,
 .tooltip Composite,
 .tooltip Text {
-	color: black;
-	background-color: #ECECEC;
+	color: #1D1D1F;
+	background-color: #F2F2F7;
 }
 
 .hoverbutton Shell,
 .hoverbutton ImageHyperlink {
-	background-color: white;
+	background-color: #FFFFFF;
 }
 
 .chart {
-	background-color: white;
-	axis-color: black;
-	grid-color: lightgrey;
-	highlight-color: black;
-	measurement-color: #f18f01;
+	background-color: #FFFFFF;
+	axis-color: #6E6E73;
+	grid-color: #E5E5EA;
+	highlight-color: #1D1D1F;
+	measurement-color: #007AFF;
 }
 
 .dashboard Composite,
 .dashboard Label,
 .dashboard StyledLabel,
 .dashboard ImageHyperlink {
-	background-color: white;
+	background-color: #FFFFFF;
+}
+
+Table,
+Tree {
+	background-color: #FFFFFF;
+	color: #1D1D1F;
+	swt-lines-visible: false;
+}
+
+Text,
+Combo {
+	background-color: #FFFFFF;
+	color: #1D1D1F;
 }
 
 CustomColors {
-	default-foreground: black;
-	default-background: white;
-	chip-background: #E0E0E0;
-	warning-foreground: #F18F01;
-	warning-background: #FEDF6B;
-	red-background: #FE2B05;
-	green-background: #02F500;
+	default-foreground: #1D1D1F;
+	default-background: #F5F5F7;
+	chip-background: #E8E8ED;
+	warning-foreground: #FF9F0A;
+	warning-background: #FFF4D6;
+	red-background: #FF3B30;
+	green-background: #34C759;
 
-	red-foreground: #7f0000;
-	green-foreground: #377500;
-	gray-foreground: #707070;
+	red-foreground: #D70015;
+	green-foreground: #248A3D;
+	gray-foreground: #6E6E73;
 	
-	hyperlink: "#COLOR_LINK_FOREGROUND";
+	hyperlink: #007AFF;
 }
 
 ValueColorScheme.standard {
@@ -252,22 +266,23 @@ ColorPalette {
 }
 
 * {
-	font-family: "#systemfont";
+	font-family: "Segoe UI", "#systemfont";
 }
 
 .heading1 {
-	font-family: "#org.eclipse.jface.headerfont";
+	font-family: "Segoe UI", "#org.eclipse.jface.headerfont";
 	font-weight: bold;
-	color: #393E42;
+	color: #1D1D1F;
 }
 
 .heading2 {
-	font-family: "#systemfont";
+	font-family: "Segoe UI", "#systemfont";
 	font-weight: bold;
-	color: #393E42;
+	color: #1D1D1F;
 }
 
 .kpi {
-	font-family: "#systemfont";
+	font-family: "Segoe UI", "#systemfont";
 	font-weight: normal;
+	color: #1D1D1F;
 }

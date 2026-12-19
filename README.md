@@ -1,43 +1,39 @@
-# About
+# Portfolio Tracker Max
 
-[Portfolio Performance](https://www.portfolio-performance.info): Track and evaluate the performance of your investment portfolio across stocks, cryptocurrencies, and other assets.
+Portfolio Tracker Max is a desktop app for tracking investments, cash accounts, rent, and portfolio performance.
 
-## Status
+It is a personal edition built on [Portfolio Performance](https://www.portfolio-performance.info).
 
-[![Build Status](https://github.com/portfolio-performance/portfolio/workflows/CI/badge.svg)](https://github.com/portfolio-performance/portfolio/actions?query=workflow%3ACI) [![Latest Release](https://img.shields.io/github/release/buchen/portfolio.svg)](https://github.com/portfolio-performance/portfolio/releases/latest) [![Release Date](https://img.shields.io/github/release-date/buchen/portfolio?color=blue)](https://github.com/portfolio-performance/portfolio/releases/latest) [![License](https://img.shields.io/github/license/buchen/portfolio.svg)](https://github.com/portfolio-performance/portfolio/blob/master/LICENSE)
+## What this edition adds
 
-[![LOC](https://sonarcloud.io/api/project_badges/measure?project=name.abuchen.portfolio%3Aportfolio-app&metric=ncloc)](https://sonarcloud.io/dashboard?id=name.abuchen.portfolio%3Aportfolio-app) [![Bugs](https://sonarcloud.io/api/project_badges/measure?project=name.abuchen.portfolio%3Aportfolio-app&metric=bugs)](https://sonarcloud.io/project/issues?id=name.abuchen.portfolio%3Aportfolio-app&resolved=false&types=BUG) [![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=name.abuchen.portfolio%3Aportfolio-app&metric=vulnerabilities)](https://sonarcloud.io/project/issues?id=name.abuchen.portfolio%3Aportfolio-app&resolved=false&types=VULNERABILITY) [![Code Coverage](https://sonarcloud.io/api/project_badges/measure?project=name.abuchen.portfolio%3Aportfolio-app&metric=coverage)](https://sonarcloud.io/component_measures?id=name.abuchen.portfolio%3Aportfolio-app&metric=Coverage)
+- Rent income, booked as its own transaction type
+- An Achievements view under Reports
+- A Trading 212 CSV import under **File > Import > Trading 212 (CSV)**
+- The Portfolio Tracker Max name, icon, and a simpler visual style
 
+## Import a Trading 212 export
 
-## Links
+1. In Trading 212, export the account history as CSV.
+2. Open the portfolio in Portfolio Tracker Max.
+3. Choose **File > Import > Trading 212 (CSV)**.
+4. Select one or more CSV files and review the transactions before importing.
 
-* [Homepage](https://www.portfolio-performance.info)
-* [Downloads](https://github.com/portfolio-performance/portfolio/releases)
-* [Forum](https://forum.portfolio-performance.info/)
-* [Manual](https://help.portfolio-performance.info/en)
+The importer reads the Invest history export, including deposits, withdrawals, buys, sells, dividends, interest, card spending, and currency conversions.
 
+## Build
 
-## Contributing Source Code
+Java 21 and Maven are required.
 
-* [Development setup](CONTRIBUTING.md#development-setup)
-* [Project setup](CONTRIBUTING.md#eclipse-ide-setup)
-* [Contributing code](CONTRIBUTING.md#contributing-code)
-* [Images and Icons](CONTRIBUTING.md#images-and-icons)
-* [Translations](CONTRIBUTING.md#translations)
-* [Interactive Flex Query Importers](CONTRIBUTING.md#interactive-flex-query-importers)
-* [PDF Importers](CONTRIBUTING.md#pdf-importers)
-* [Trade Calendars](CONTRIBUTING.md#trade-calendars)
+```bash
+export MAVEN_OPTS="-Xmx4g"
+mvn -f portfolio-app/pom.xml clean verify -Plocal-dev
+```
 
-
-## Public GPG Key
-
-Fingerprint: `E46E 6F8F F02E 4C83 5690 8458 9239 277F 560C 95AC`
-
-* [OpenPGP](https://keys.openpgp.org/search?q=0xe46e6f8ff02e4c83569084589239277f560c95ac)
-* [Ubuntu Keyserver](https://keyserver.ubuntu.com/pks/lookup?search=e46e6f8ff02e4c83569084589239277f560c95ac&fingerprint=on&op=index)
-
+On Windows, set `JAVA_HOME` to a Java 21 JDK before running the same Maven command.
 
 ## License
 
-Eclipse Public License
-https://www.eclipse.org/legal/epl-v10.html
+This project is licensed under the Eclipse Public License 1.0.
+
+Portfolio Tracker Max is based on Portfolio Performance by Andreas Buchen.
+See [LICENSE](LICENSE) and the upstream project at [portfolio-performance/portfolio](https://github.com/portfolio-performance/portfolio).

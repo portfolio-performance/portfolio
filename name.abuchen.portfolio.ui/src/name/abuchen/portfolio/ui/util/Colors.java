@@ -172,14 +172,14 @@ public final class Colors
     public static final Color DARK_BLUE = getColor(149, 165, 180); // 95A5B4
     public static final Color LIGHT_GRAY = getColor(240, 240, 240);
 
-    public static final Color HEADINGS = getColor(57, 62, 66); // 393E42
+    public static final Color HEADINGS = getColor(29, 29, 31); // 1D1D1F
     public static final Color OTHER_CATEGORY = getColor(180, 180, 180);
-    public static final Color INFO_TOOLTIP_BACKGROUND = getColor(236, 235, 236);
+    public static final Color INFO_TOOLTIP_BACKGROUND = getColor(242, 242, 247);
 
-    public static final Color SIDEBAR_TEXT = getColor(57, 62, 66); // 393E42
-    public static final Color SIDEBAR_BACKGROUND = getColor(249, 250, 250); // F9FAFA
-    public static final Color SIDEBAR_BACKGROUND_SELECTED = getColor(228, 230, 233); // E4E6E9
-    public static final Color SIDEBAR_BORDER = getColor(244, 245, 245); // F4F5F5
+    public static final Color SIDEBAR_TEXT = getColor(29, 29, 31); // 1D1D1F
+    public static final Color SIDEBAR_BACKGROUND = getColor(245, 245, 247); // F5F5F7
+    public static final Color SIDEBAR_BACKGROUND_SELECTED = getColor(0, 122, 255); // 007AFF
+    public static final Color SIDEBAR_BORDER = getColor(229, 229, 234); // E5E5EA
 
     private static final Theme theme = new Theme();
 

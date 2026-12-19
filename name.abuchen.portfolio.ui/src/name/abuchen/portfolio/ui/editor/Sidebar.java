@@ -63,7 +63,7 @@ public final class Sidebar<I> extends Composite
 
     public static final int STEP = 10;
 
-    private Color selectionForeground = Colors.SIDEBAR_TEXT;
+    private Color selectionForeground = Colors.WHITE;
     private Color selectionBackground = Colors.SIDEBAR_BACKGROUND_SELECTED;
 
     private Font boldFont;
@@ -317,8 +317,10 @@ public final class Sidebar<I> extends Composite
 
     private class Entry extends Canvas // NOSONAR
     {
-        private static final int MARGIN_X = 6;
-        private static final int MARGIN_Y = 4;
+        private static final int MARGIN_X = 10;
+        private static final int MARGIN_Y = 6;
+        private static final int SELECTION_INSET = 6;
+        private static final int SELECTION_RADIUS = 10;
 
         private final PortfolioPart part;
         private final I subject;
@@ -455,8 +457,13 @@ public final class Sidebar<I> extends Composite
 
             if (Objects.equals(Sidebar.this.selection, this))
             {
-                gc.setBackground(Sidebar.this.selectionBackground);
+                gc.setBackground(Sidebar.this.getBackground());
                 gc.fillRectangle(bounds.x, bounds.y, bounds.width, bounds.height);
+
+                gc.setBackground(Sidebar.this.selectionBackground);
+                gc.setAntialias(SWT.ON);
+                gc.fillRoundRectangle(bounds.x + SELECTION_INSET, bounds.y + 1, bounds.width - (2 * SELECTION_INSET),
+                                bounds.height - 2, SELECTION_RADIUS, SELECTION_RADIUS);
 
                 gc.setForeground(Sidebar.this.selectionForeground);
                 gc.setFont(boldFont);

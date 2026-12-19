@@ -7,10 +7,10 @@
          point="org.eclipse.core.runtime.products">
       <product
             application="org.eclipse.e4.ui.workbench.swt.E4Application"
-            name="Portfolio Performance">
+            name="Portfolio Tracker Max">
          <property
                name="appName"
-               value="Portfolio Performance">
+               value="Portfolio Tracker Max">
          </property>
          <property
                name="cssTheme"

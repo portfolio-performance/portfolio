@@ -349,6 +349,10 @@ public class Messages extends NLS
     public static String TradeRepublicCSVMsgFileNotSupported;
     public static String TradeRepublicCSVMsgSkippedCoveredByOtherLines;
     public static String TradeRepublicCSVMsgUnsupportedTransactionType;
+    public static String Trading212CSVLabel;
+    public static String Trading212CSVMsgFileNotSupported;
+    public static String Trading212CSVMsgSkippedEmptyConversion;
+    public static String Trading212CSVMsgUnsupportedTransactionType;
     public static String SecurityBasedExchangeRateProvider;
     public static String VINISAppValueCapitalGainsCurrentYear;
     public static String VINISAppValueCapitalGainsLastYear;

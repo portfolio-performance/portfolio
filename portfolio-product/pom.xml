@@ -280,11 +280,11 @@
 					<properties>
 						<property>
 							<name>CFBundleName</name>
-							<value>Portfolio Performance</value>
+							<value>Portfolio Tracker Max</value>
 						</property>
 						<property>
 							<name>CFBundleDisplayName</name>
-							<value>Portfolio Performance</value>
+							<value>Portfolio Tracker Max</value>
 						</property>
 						<property>
 							<name>CFBundleGetInfoString</name>

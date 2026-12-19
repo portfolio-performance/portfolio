@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <feature
       id="name.abuchen.portfolio.feature"
-      label="Portfolio Performance"
+      label="Portfolio Tracker Max"
       version="0.84.2.qualifier"
       provider-name="Andreas Buchen">
 

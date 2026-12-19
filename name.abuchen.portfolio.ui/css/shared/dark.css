@@ -18,52 +18,65 @@ CTabFolder {
     padding: 0px;
 }
 
+.MPart Composite,
+.MPart Label {
+	background-color: #1C1C1E;
+	color: #F5F5F7;
+}
+
 .MPart .sidebar,
 .MPart .sidebar Label {
-	color: #D7D8D8;
-	background-color: #1D1F21;
-	selection-color: #D7D8D8;
-	selection-background-color: #383A3D;
+	color: #F5F5F7;
+	background-color: #2C2C2E;
+	selection-color: #FFFFFF;
+	selection-background-color: #0A84FF;
 }
 
 .MPart .sidebarBorder {
-	background-color: #15171A;
+	background-color: #3A3A3C;
 }
 
 .tooltip Label,
 .tooltip Composite,
 .tooltip Text {
-	color: #EEEEEE;
-	background-color: #515658;
+	color: #F5F5F7;
+	background-color: #2C2C2E;
 }
 
 .hoverbutton Shell,
 .hoverbutton ImageHyperlink {
-	background-color: #302E30;
+	background-color: #2C2C2E;
 }
 
 .chart {
-	background-color: #515658;
-	axis-color: #A0A0A0;
-	grid-color: #606060;
-	highlight-color: white;
-	measurement-color: #ffd562;
+	background-color: #1C1C1E;
+	axis-color: #8E8E93;
+	grid-color: #3A3A3C;
+	highlight-color: #F5F5F7;
+	measurement-color: #0A84FF;
+}
+
+Table,
+Tree {
+	background-color: #1C1C1E;
+	color: #F5F5F7;
+	swt-lines-visible: false;
 }
 
 CustomColors {
-	default-foreground: #EEEEEE;
-	default-background: #302E30;
-	chip-background: #7C8081;
-	warning-foreground: #F5A623;
-	warning-background: #6F6345;
-	red-background: #960000;
-	green-background: #004B00;
+	default-foreground: #F5F5F7;
+	default-background: #1C1C1E;
+	chip-background: #3A3A3C;
+	warning-foreground: #FFD60A;
+	warning-background: #3A3420;
+	red-background: #FF453A;
+	green-background: #30D158;
 
-	red-foreground: #fe2b05;
-	green-foreground: #02f500;
-	gray-foreground: #808080;
+	red-foreground: #FF6961;
+	green-foreground: #30D158;
+	gray-foreground: #8E8E93;
 	
-	hyperlink: #6FC5EE;
+	hyperlink: #0A84FF;
 }
 
 ValueColorScheme.standard {
@@ -219,22 +232,23 @@ ColorPalette {
 }
 
 * {
-	font-family: "#systemfont";
+	font-family: "Segoe UI", "#systemfont";
 }
 
 .heading1 {
-	font-family: "#org.eclipse.jface.headerfont";
+	font-family: "Segoe UI", "#org.eclipse.jface.headerfont";
 	font-weight: bold;
-	color: #D7D8D8;
+	color: #F5F5F7;
 }
 
 .heading2 {
-	font-family: "#systemfont";
+	font-family: "Segoe UI", "#systemfont";
 	font-weight: bold;
-	color: #D7D8D8;
+	color: #F5F5F7;
 }
 
 .kpi {
-	font-family: "#systemfont";
+	font-family: "Segoe UI", "#systemfont";
 	font-weight: normal;
+	color: #F5F5F7;
 }

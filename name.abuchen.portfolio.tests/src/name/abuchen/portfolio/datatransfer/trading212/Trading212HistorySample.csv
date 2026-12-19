@@ -1,0 +1,13 @@
+Action,Time (UTC),ISIN,Ticker,Name,Notes,ID,No. of shares,Price / share,Currency (Price / share),Exchange rate,Result,Currency (Result),Total,Currency (Total),Withholding tax,Currency (Withholding tax),Transaction fee,Finra fee,Currency conversion fee,Currency (Currency conversion fee),Currency (Transaction fee),Currency (Finra fee),Currency conversion from amount,Currency (Currency conversion from amount),Currency conversion to amount,Currency (Currency conversion to amount),Merchant name,Merchant category
+Deposit,2022-01-31 19:53:54+00:00,,,,Transaction ID: sample-deposit,deposit-1,,,,,,,40.00,EUR,,,,,,,,,,,,,,
+Market buy,2022-01-31 20:02:01+00:00,US0000000001,TEST,Sample Stock,,buy-1,1.0000000000,5.9200000000,USD,1.12333965,,,5.28,EUR,,,,,0.01,EUR,,,,,,,,
+Market sell,2022-10-14 13:39:06+00:00,US0000000002,SAMP,Sample Sale,,sell-1,18.0000000000,114.1800000000,USD,0.97534168,103.81,EUR,2103.99,EUR,,,0.05,0.00,3.16,EUR,EUR,EUR,,,,,,
+Dividend (Ordinary),2022-06-10 07:40:51+00:00,US0000000003,DIVI,Sample Dividend,,,0.1531695000,0.527000,USD,0.99107600,,,0.08,EUR,0.01,USD,,,,,,,,,,,,
+Interest on cash,2023-06-05 21:09:30+00:00,,,,Interest on cash,interest-1,,,,,,,0.02,EUR,,,,,,,,,,,,,,
+Withdrawal,2023-03-24 12:24:31+00:00,,,,,withdrawal-1,,,,,,,-100.00,EUR,,,,,,,,,,,,,,
+Card debit,2025-02-22 11:06:15+00:00,,,,,card-1,,,,,,,-23.66,EUR,,,,,,,,,,,,,Sample Merchant,RETAIL_STORES
+Spending cashback,2025-02-23 23:59:59+00:00,,,,,cashback-1,,,,,,,0.11,EUR,,,,,,,,,,,,,,
+Stock distribution,2025-10-06 14:38:54+00:00,US0000000004,SPIN,Sample Spinoff,,spin-1,2.3708331500,0E-10,USD,,,,0.00,EUR,,,,,,,,,,,,,,
+Dividend adjustment,2026-04-06 15:50:46+00:00,,,,US dividends withholding tax adjustment.,adjust-1,,,,,,,0.48,EUR,,,,,,,,,,,,,,
+Currency conversion,2026-06-23 00:19:16+00:00,,,,3000.00 USD -> 2626.00 EUR,fx-1,,,,,,,-3.94,EUR,,,,,-3.94,EUR,,,3000.00,USD,2626.00,EUR,,
+Mystery action,2026-06-24 00:19:16+00:00,,,,,unknown-1,,,,,,,1.00,EUR,,,,,,,,,,,,,,
