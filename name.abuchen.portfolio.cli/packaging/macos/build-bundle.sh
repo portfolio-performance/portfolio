@@ -6,7 +6,7 @@
 # (no pdfbox, no source jars, only the cocoa macosx aarch64 SWT fragment), builds a jlink runtime
 # and assembles target/pp-cli-macos-arm64/ next to the launcher and installer.
 #
-# Requires JAVA_HOME to point to a Java 21 JDK (with jmods) and an arm64 shell (not Rosetta).
+# Requires JAVA_HOME to point to a Java 25 JDK and an arm64 shell (not Rosetta).
 #
 # Usage: build-bundle.sh [--skip-maven]
 #   --skip-maven  reuse the last name.abuchen.portfolio.cli/target/dependencies-list.txt
@@ -28,12 +28,11 @@ esac
 die() { echo "$*" >&2; exit 1; }
 
 [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || die 'This bundle must be built on macOS arm64 (a Rosetta shell reports x86_64).'
-[ -n "${JAVA_HOME:-}" ] || die 'JAVA_HOME must point to a Java 21 JDK.'
+[ -n "${JAVA_HOME:-}" ] || die 'JAVA_HOME must point to a Java 25 JDK.'
 for tool in java jdeps jlink; do
     [ -x "$JAVA_HOME/bin/$tool" ] || die "$tool not found in $JAVA_HOME/bin. JAVA_HOME must be a JDK, not a JRE."
 done
-[ -d "$JAVA_HOME/jmods" ] || die "No jmods directory in $JAVA_HOME; jlink needs a full JDK."
-grep -Eq '^JAVA_VERSION="21(\.|")' "$JAVA_HOME/release" || die "Java 21 is required in JAVA_HOME ($JAVA_HOME)."
+grep -Eq '^JAVA_VERSION="25(\.|")' "$JAVA_HOME/release" || die "Java 25 is required in JAVA_HOME ($JAVA_HOME)."
 grep -Eq '^OS_ARCH="(aarch64|arm64)"' "$JAVA_HOME/release" || die "JAVA_HOME ($JAVA_HOME) must be an arm64 JDK; jlink would build an x64 runtime from it."
 
 if [ "$skip_maven" = false ]; then
@@ -73,7 +72,7 @@ mkdir -p "$lib_dir"
 printf '%s\n' "$jars" | cut -f2 | while IFS= read -r path; do cp "$path" "$lib_dir/"; done
 
 # Modules the classpath needs, plus the ones only reached reflectively or by service lookup
-deps=$("$JAVA_HOME/bin/jdeps" --multi-release 21 --ignore-missing-deps --print-module-deps -R \
+deps=$("$JAVA_HOME/bin/jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps -R \
     --class-path "$lib_dir/*" "$lib_dir"/name.abuchen.portfolio*.jar)
 modules=$(printf '%s,jdk.crypto.ec,jdk.localedata,jdk.unsupported\n' "$deps" | tr ',' '\n' | sort -u | paste -sd, -)
 "$JAVA_HOME/bin/jlink" --add-modules "$modules" --strip-debug --no-header-files --no-man-pages \

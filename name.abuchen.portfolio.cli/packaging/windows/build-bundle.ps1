@@ -8,7 +8,7 @@ tycho-dependency-tools:list-dependencies, keeps only what a flat classpath on Wi
 needs (no pdfbox, no source jars, only the win32 x86_64 SWT fragment), builds a jlink runtime
 and assembles target\pp-cli-windows-x64\ next to the launcher and installer.
 
-Requires JAVA_HOME to point to a Java 21 JDK (with jmods).
+Requires JAVA_HOME to point to a Java 25 JDK.
 
 .PARAMETER SkipMaven
 Reuse an existing name.abuchen.portfolio.cli\target\dependencies-list.txt.
@@ -25,14 +25,13 @@ $cliDir = Join-Path $repoRoot 'name.abuchen.portfolio.cli'
 $bundleDir = Join-Path $cliDir 'target\pp-cli-windows-x64'
 $swtFragment = 'org.eclipse.swt.win32.win32.x86_64'
 
-if (-not $env:JAVA_HOME) { throw 'JAVA_HOME must point to a Java 21 JDK.' }
+if (-not $env:JAVA_HOME) { throw 'JAVA_HOME must point to a Java 25 JDK.' }
 $jdkBin = Join-Path $env:JAVA_HOME 'bin'
 foreach ($tool in 'java.exe', 'jdeps.exe', 'jlink.exe') {
     if (-not (Test-Path (Join-Path $jdkBin $tool))) { throw "$tool not found in $jdkBin. JAVA_HOME must be a JDK, not a JRE." }
 }
-if (-not (Test-Path (Join-Path $env:JAVA_HOME 'jmods'))) { throw "No jmods directory in $env:JAVA_HOME; jlink needs a full JDK." }
 $javaVersion = Select-String -Path (Join-Path $env:JAVA_HOME 'release') -Pattern '^JAVA_VERSION="([^"]+)"'
-if (-not $javaVersion -or $javaVersion.Matches[0].Groups[1].Value -notmatch '^21(\.|$)') { throw "Java 21 is required in JAVA_HOME ($env:JAVA_HOME)." }
+if (-not $javaVersion -or $javaVersion.Matches[0].Groups[1].Value -notmatch '^25(\.|$)') { throw "Java 25 is required in JAVA_HOME ($env:JAVA_HOME)." }
 
 function Invoke-Native([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
@@ -71,7 +70,7 @@ New-Item -ItemType Directory -Force $libDir | Out-Null
 $jars | Copy-Item -Destination $libDir
 
 # Modules the classpath needs, plus the ones only reached reflectively or by service lookup
-$deps = & (Join-Path $jdkBin 'jdeps.exe') --multi-release 21 --ignore-missing-deps --print-module-deps -R --class-path "$libDir\*" (Get-ChildItem $libDir -Filter 'name.abuchen.portfolio*.jar').FullName
+$deps = & (Join-Path $jdkBin 'jdeps.exe') --multi-release 25 --ignore-missing-deps --print-module-deps -R --class-path "$libDir\*" (Get-ChildItem $libDir -Filter 'name.abuchen.portfolio*.jar').FullName
 if ($LASTEXITCODE -ne 0) { throw 'jdeps failed.' }
 $modules = @($deps.Trim().Split(',') + 'jdk.crypto.ec', 'jdk.localedata', 'jdk.unsupported') | Sort-Object -Unique
 Invoke-Native (Join-Path $jdkBin 'jlink.exe') @('--add-modules', ($modules -join ','), '--strip-debug', '--no-header-files', '--no-man-pages',

@@ -58,7 +58,7 @@ app before an agent writes to it, and reopen it afterwards.
 
 ### Prerequisites
 
-- A Java 21 JDK (with `jmods`) and `JAVA_HOME` pointing to it. This is needed to build only; the installed
+- A Java 25 JDK and `JAVA_HOME` pointing to it. This is needed to build only; the installed
   CLI uses its own runtime.
 - Maven on `PATH` and network access for the first build, as for any build of this repository.
 - Windows PowerShell 5.1 or PowerShell 7. Git for Windows is needed only for the Git Bash check.
@@ -159,8 +159,8 @@ on them. Close any running `pp-cli` first, and open a new terminal to see the `P
 ### Prerequisites
 
 - An Apple silicon Mac and an arm64 shell. A Rosetta shell reports `x86_64` and the build refuses it.
-- A Java 21 JDK (with `jmods`) and `JAVA_HOME` pointing to it, for example
-  `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`. This is needed to build only; the installed CLI uses
+- A Java 25 JDK and `JAVA_HOME` pointing to it, for example
+  `export JAVA_HOME=$(/usr/libexec/java_home -v 25)`. This is needed to build only; the installed CLI uses
   its own runtime.
 - Maven on `PATH` and network access for the first build, as for any build of this repository.
 
