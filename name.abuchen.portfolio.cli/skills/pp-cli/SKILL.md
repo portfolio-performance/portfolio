@@ -62,7 +62,7 @@ A failure is a problem+json document on stdout with a `code` and a non-zero exit
 | `reference-not-found` | List the entities of that kind (such as `pp-cli instruments --file "<path>"`) and confirm the right one with the user. |
 | `validation-failed` | Explain each entry of `failures`; `pp-cli apply --help <operation>` describes its code. Fix the batch with the user, and restart the write protocol. |
 | `consistency-check-failed` | Report the inconsistencies; nothing was written. |
-| `file-open-in-app` | Ask the user to close the file in Portfolio Performance, then retry. `--force` is the user's call alone. |
+| `file-open-in-app` | Ask the user to close the file in Portfolio Performance on the host that `detail` names, then retry. If the user says that app no longer has it open, they delete the marker file that `detail` names. `--force` is the user's call alone. |
 | `file-locked` | Report the lock file from `detail`; the user decides whether another `pp-cli` is still running. |
 | `file-changed` | Read the file again and restart the write protocol from the dry run. |
 | `write-failed`, `internal-error` | Report `detail` to the user as it is. |

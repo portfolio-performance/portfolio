@@ -55,7 +55,7 @@ Exit codes: 0 success; 2 usage error; 1 any other failure. A failure is a proble
   invalid-input  The --input batch is not valid JSON or not shaped as a batch.
   validation-failed  One or more operations of the batch failed validation; failures lists every one with its operationIndex, field and code. Nothing was written.
   consistency-check-failed  The change would introduce inconsistencies into the client file. Nothing was written.
-  file-open-in-app  Another process, probably the Portfolio Performance app, has the client file open. Nothing was written; close the file there first.
+  file-open-in-app  Portfolio Performance has the client file open, as the marker file it keeps next to the file says. Nothing was written; close the file there first, or delete the marker if the app named in the detail no longer has it open.
   file-locked  Another pp-cli is writing the client file, or crashed while doing so; the detail names the lock file.
   file-changed  The client file changed on disk after it was read. Nothing was written; run the command again.
   write-failed  The client file or its lock file could not be written. The file was not changed.

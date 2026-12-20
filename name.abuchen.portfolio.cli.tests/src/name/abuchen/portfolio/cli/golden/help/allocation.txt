@@ -23,6 +23,7 @@ Response data: The allocation at the date.
 Response meta: fileVersion, asOf, taxonomy, date, currency; optional: exchangeRates
 
 Warnings:
+  file-open-in-app  Open in the app; its unsaved changes are missing.
   stale-price  The latest price is more than 7 days old. Not emitted for retired instruments, instruments with a manual quote feed or instruments without a price.
   over-assigned  An instrument or cash account is assigned more than 100% in the taxonomy. It is counted as core counts it. Carries the instrument or cashAccount UUID and the totalWeight as a fraction.
   exchange-rate-missing  No usable exchange rate for a currency pair; its figures are left out. Carries baseCurrency, termCurrency and the count of affected items.

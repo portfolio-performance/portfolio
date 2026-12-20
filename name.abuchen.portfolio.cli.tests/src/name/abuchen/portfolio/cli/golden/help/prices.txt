@@ -29,6 +29,7 @@ Response data: The price history of one instrument.
 Response meta: fileVersion, asOf, limit, offset, sort, order, to; optional: from
 
 Warnings:
+  file-open-in-app  Open in the app; its unsaved changes are missing.
   stale-price  The latest price is more than 7 days old. Not emitted for retired instruments, instruments with a manual quote feed or instruments without a price.
 
 Error codes (meanings: pp-cli --help): unexpected-argument, unknown-option, option-value-required, option-required, invalid-option-value, invalid-date-range, file-required, file-not-found, file-unreadable, file-version-unsupported, password-required, incorrect-password, reference-not-found, reference-ambiguous, internal-error

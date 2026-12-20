@@ -10,6 +10,6 @@ For personal use, AI agents (Copilot, Claude Code) need to read and update clien
 
 **Consequences**
 
-- Writes assume the desktop app has the client file closed, so an open-in-app guard is required (ticket 06).
+- Writes assume the desktop app has the client file closed, so an open-in-app guard is required (ticket 06). The app shows that a file is open through a marker file next to it, which core's `OpenFileMarker` reads. That class goes upstream in its own PR (portfolio-performance/portfolio#6515), not into this fork's core.
 - Issue 01's caveats (stdout logging, ECB rate cache) are handled inside the CLI module, not by patching the core.
 - Staying additive keeps merges from `upstream` conflict-free.

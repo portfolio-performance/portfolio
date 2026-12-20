@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ public final class CommandContext
     /** The facet resolving right now; null while the handler runs. */
     private Facet<?> resolving;
     private LoadedClient loaded;
+    private Path loadedFile;
     private final List<Warning> warnings = new ArrayList<>();
 
     public CommandContext(Map<String, String> options, Map<String, String> env, InputStream stdin, PrintStream stderr,
@@ -183,8 +185,17 @@ public final class CommandContext
         if (resolving != null && !resolving.declaration().resolvesWithClient())
             throw new IllegalStateException("A facet that does not need the client asked for it");
         if (loaded == null)
+        {
             loaded = loadClient();
+            loadedFile = Path.of(clientPath());
+        }
         return loaded;
+    }
+
+    /** The file the client was loaded from; empty if a test handed the client in. */
+    Optional<Path> loadedFile()
+    {
+        return Optional.ofNullable(loadedFile);
     }
 
     /**

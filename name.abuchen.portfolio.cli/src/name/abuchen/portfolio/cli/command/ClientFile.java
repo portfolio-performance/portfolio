@@ -4,12 +4,15 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import name.abuchen.portfolio.cli.file.ClientLoader;
 import name.abuchen.portfolio.cli.file.FileFormat;
 import name.abuchen.portfolio.cli.file.LoadedClient;
+import name.abuchen.portfolio.cli.file.OpenInApp;
 import name.abuchen.portfolio.cli.file.SafeWrite;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.OpenFileMarker;
 
 /**
  * The client file a command works on, as a facet: <code>--file</code>, the
@@ -19,8 +22,11 @@ import name.abuchen.portfolio.model.Client;
  */
 public final class ClientFile
 {
-    /** The file as read, and the date the command runs. */
-    public record Read(LoadedClient loaded, LocalDate asOf)
+    /**
+     * The file as read, the date the command runs, and who holds the file
+     * open in Portfolio Performance, if anyone.
+     */
+    public record Read(LoadedClient loaded, LocalDate asOf, Optional<OpenFileMarker.Holder> openInApp)
     {
         public Client client()
         {
@@ -40,10 +46,12 @@ public final class ClientFile
                     .codes(ErrorCode.FILE_REQUIRED, ErrorCode.FILE_NOT_FOUND, ErrorCode.FILE_UNREADABLE,
                                     ErrorCode.FILE_VERSION_UNSUPPORTED, ErrorCode.PASSWORD_REQUIRED,
                                     ErrorCode.INCORRECT_PASSWORD)
-                    .needingClient().in(Declaration.Slot.ENVELOPE),
-                    run -> new Read(run.loaded(), LocalDate.now(run.clock())), (read, out) -> {
+                    .warnings(OpenInApp.ON_READ).needingClient().in(Declaration.Slot.ENVELOPE),
+                    run -> new Read(run.loaded(), LocalDate.now(run.clock()), run.loadedFile().flatMap(OpenInApp::holder)),
+                    (read, out) -> {
                         out.meta("fileVersion", read.client().getFileVersionAfterRead());
                         out.meta("asOf", read.asOf().toString());
+                        read.openInApp().map(OpenInApp::warning).ifPresent(out::warn);
                     });
 
     /**

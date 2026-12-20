@@ -49,6 +49,7 @@ Response data: How the scope performed over the period. Every amount is in the r
 Response meta: fileVersion, asOf, from, to, scope, costMethod, currency; optional: period, exchangeRates
 
 Warnings:
+  file-open-in-app  Open in the app; its unsaved changes are missing.
   no-activity-in-period  The instrument of --instrument was not held at the start or end of the period and had no transaction in it, so no figure is reported. Carries the uuid and name of the instrument.
   exchange-rate-missing  No usable exchange rate was found for a currency pair on a day core needed it, so the figures are left out. Carries baseCurrency, termCurrency and the count of days without a rate.
   stale-exchange-rate  An exchange rate more than 7 days before the day needed was used. Carries baseCurrency, termCurrency, the count of days and the maxAgeDays.

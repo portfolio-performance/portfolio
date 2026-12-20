@@ -30,4 +30,7 @@ Response data: A page of the list.
 
 Response meta: fileVersion, asOf, limit, offset, sort, order
 
+Warnings:
+  file-open-in-app  Open in the app; its unsaved changes are missing.
+
 Error codes (meanings: pp-cli --help): unexpected-argument, unknown-option, option-value-required, invalid-option-value, file-required, file-not-found, file-unreadable, file-version-unsupported, password-required, incorrect-password, internal-error

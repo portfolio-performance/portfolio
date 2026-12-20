@@ -4,6 +4,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +56,22 @@ public class InfoCommandTest
         var meta = envelope.getAsJsonObject("meta");
         assertThat(meta.get("fileVersion").getAsInt(), is(Client.CURRENT_VERSION));
         assertThat(meta.get("asOf").getAsString(), is("2026-10-16"));
+    }
+
+    @Test
+    public void aFileHeldByTheAppIsReadWithAWarning() throws IOException
+    {
+        var file = ClientFiles.xml(dir());
+        var marker = dir().resolve(".client.xml.pp-open");
+        Files.writeString(marker, "mode=locked\nhost=other-machine\npid=4711\nsince=2026-10-16T08:00:00Z\n");
+
+        var run = CliRun.run("info", "--file", file.getPath());
+
+        assertThat(run.stdout, run.exitCode, is(0));
+        var warnings = run.warnings("file-open-in-app");
+        assertThat(warnings.size(), is(1));
+        assertThat(warnings.get(0).get("host").getAsString(), is("other-machine"));
+        assertThat(warnings.get(0).get("marker").getAsString(), is(marker.toAbsolutePath().toString()));
     }
 
     @Test

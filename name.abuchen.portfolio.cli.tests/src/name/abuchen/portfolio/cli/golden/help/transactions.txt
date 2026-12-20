@@ -63,6 +63,7 @@ Response data: A page of the transaction records.
 Response meta: fileVersion, asOf, limit, offset, sort, order, to; optional: investmentAccount, cashAccount, instrument, types, from, currency, exchangeRates
 
 Warnings:
+  file-open-in-app  Open in the app; its unsaved changes are missing.
   exchange-rate-missing  No usable exchange rate for a currency pair; its figures are left out. Carries baseCurrency, termCurrency and the count of affected items.
   stale-exchange-rate  An exchange rate over 7 days older than the day needed was used. Carries baseCurrency, termCurrency, the count of records and maxAgeDays.
   exchange-rate-cache-unavailable  The desktop app's ECB rate cache is missing, unreadable or invalid, so it is not used. Carries the path if known and a reason: not-configured, not-found, unreadable or unparsable.

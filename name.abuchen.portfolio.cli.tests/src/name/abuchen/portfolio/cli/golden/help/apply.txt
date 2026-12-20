@@ -7,7 +7,7 @@ Options:
   --dry-run  Validate the batch and report the changes and the would-be backup path without writing any file, backup or lock. (switch, default off)
   --backup-dir <path>  Folder for the backup of the original file. Default: a backups folder next to the client file. Created if missing.
   --keep <n>  How many of the newest pp-cli backups of this file to keep in the backup folder; older ones are deleted after a successful write. 0 keeps all. Only backups named like the ones pp-cli writes are ever deleted; the app's own .backup file is never touched. (integer 0 to 2147483647, default 20)
-  --force  Write even if the file seems to be open in another program. Only macOS can tell: pp-cli asks lsof, and without --force refuses a file that is open. (switch, default off)
+  --force  Write even if Portfolio Performance has the file open, as the marker file it keeps next to the file says. Without --force such a file is refused, because saving in the app would overwrite this change. (switch, default off)
   Global options (pp-cli --help): --file <path>, --format <format> (json), --verbose
 
 Operations (pp-cli apply --help <operation> shows the input schema and failure codes of one):
@@ -47,7 +47,7 @@ Response meta: fileVersionBefore, fileVersionAfter, asOf, dryRun, backupPath
 Warnings:
   file-migrated  The file was written by an older version and is saved at the current file version, which an older desktop app can no longer open. With --dry-run this is what a write would do.
   consistency-issues-preexisting  Core's consistency checker found issues in the file that the change did not cause, listed in issues; the write went ahead.
-  file-open-in-app  The file seemed to be open in another program, probably the app, and was written because of --force.
+  file-open-in-app  Portfolio Performance had the file open and it was written because of --force; saving there overwrites this change. The warning names the host, the time and the marker file.
 
 Error codes (meanings: pp-cli --help): unexpected-argument, unknown-option, option-value-required, option-required, invalid-option-value, file-required, file-not-found, file-unreadable, file-version-unsupported, password-required, incorrect-password, input-unreadable, invalid-input, validation-failed, consistency-check-failed, file-open-in-app, file-locked, file-changed, write-failed, internal-error
 

@@ -65,8 +65,9 @@ public enum ErrorCode
                     "The change would introduce inconsistencies into the client file. Nothing was written.",
                     Scope.BY_USE),
     FILE_OPEN_IN_APP("file-open-in-app",
-                    "Another process, probably the Portfolio Performance app, has the client file open."
-                                    + " Nothing was written; close the file there first.",
+                    "Portfolio Performance has the client file open, as the marker file it keeps next to the file says."
+                                    + " Nothing was written; close the file there first, or delete the marker if"
+                                    + " the app named in the detail no longer has it open.",
                     Scope.BY_USE),
     FILE_LOCKED("file-locked",
                     "Another pp-cli is writing the client file, or crashed while doing so; the detail names the lock file.",

@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.regex.Pattern;
 
 import name.abuchen.portfolio.cli.command.CliException;
@@ -49,10 +48,10 @@ public final class SafeWrite
                     20, 0, (long) Integer.MAX_VALUE);
 
     static final OptionSpec FORCE = OptionSpec.flag("force",
-                    "Write even if the file seems to be open in another program. Only macOS can tell: pp-cli asks lsof, and without --force refuses a file that is open.");
+                    "Write even if Portfolio Performance has the file open, as the marker file it keeps next to the file says. Without --force such a file is refused, because saving in the app would overwrite this change.");
 
     static final WarningSpec OPEN_IN_APP = new WarningSpec("file-open-in-app",
-                    "The file seemed to be open in another program, probably the app, and was written because of --force.");
+                    "Portfolio Performance had the file open and it was written because of --force; saving there overwrites this change. The warning names the host, the time and the marker file.");
 
     static final WarningSpec MIGRATED = new WarningSpec("file-migrated",
                     "The file was written by an older version and is saved at the current file version, which an older desktop app can no longer open. With --dry-run this is what a write would do.");
@@ -69,9 +68,9 @@ public final class SafeWrite
      * @param keep
      *            how many backups to keep; 0 for all
      * @param force
-     *            write even if the file seems to be open in the app
+     *            write even if the app has the file open
      */
-    public record Settings(Clock clock, boolean dryRun, Path backupDir, int keep, boolean force, String osName,
+    public record Settings(Clock clock, boolean dryRun, Path backupDir, int keep, boolean force,
                     WriteEnvironment environment)
     {
     }
@@ -96,7 +95,7 @@ public final class SafeWrite
         }
 
         var keep = (int) context.integer(KEEP);
-        return new Settings(context.clock(), dryRun, backupDir, keep, context.flag(FORCE), context.osName(),
+        return new Settings(context.clock(), dryRun, backupDir, keep, context.flag(FORCE),
                         context.writeEnvironment());
     }
 
@@ -319,23 +318,30 @@ public final class SafeWrite
     }
 
     /**
-     * The probe only exists on macOS. A file the app has open is refused
-     * unless forced, because the app would overwrite the change with its own
-     * save.
+     * A file the app has open is refused unless forced, because the app would
+     * overwrite the change with its own save.
      */
     private static void checkNotOpenInApp(Path file, Settings settings, List<Warning> warnings) throws CliException
     {
-        if (!settings.osName().toLowerCase(Locale.ROOT).contains("mac") || !settings.environment().isOpenInApp(file))
+        var holder = OpenInApp.holder(file);
+        if (holder.isEmpty())
             return;
 
-        if (!settings.force())
-            throw CliException.failure(ErrorCode.FILE_OPEN_IN_APP, "Client file is open in another program",
-                            "Another process has the file open, probably the Portfolio Performance app. Close it there first, or pass --force to write anyway; unsaved changes in the app would then overwrite this change when saved.",
-                            409).with("file", file.toString());
+        var description = OpenInApp.describe(holder.get());
 
-        warnings.add(new Warning(OPEN_IN_APP.code(),
-                        "Another process has the file open, probably the Portfolio Performance app. Written anyway because of --force.")
-                                        .with("file", file.toString()));
+        if (!settings.force())
+        {
+            var problem = CliException.failure(ErrorCode.FILE_OPEN_IN_APP, "Client file is open in Portfolio Performance",
+                            description + " Close the file there first, or pass --force to write anyway; saving in the app would then overwrite this change.",
+                            409).with("file", file.toString());
+            OpenInApp.fields(holder.get()).forEach(problem::with);
+            throw problem;
+        }
+
+        var warning = new Warning(OPEN_IN_APP.code(), description + " Written anyway because of --force.")
+                        .with("file", file.toString());
+        OpenInApp.fields(holder.get()).forEach(warning::with);
+        warnings.add(warning);
     }
 
     /**
