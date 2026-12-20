@@ -41,13 +41,13 @@ import name.abuchen.portfolio.model.Client;
 public class CetesDirectoPDFExtractorTest
 {
     @Test
-    public void testEdoCta01()
+    public void testAccountStatement_es01()
     {
         var extractor = new CetesDirectoPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "EdoCta01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_es01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(9L));
@@ -116,7 +116,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2022-01-04"), hasShares(6080.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote("Term: 2 | Rate: 5.51"), //
                         hasAmount("MXN", 60540.38), hasGrossValue("MXN", 60540.38), //
                         hasTaxes("MXN", 0.00), hasFees("MXN", 0.00))));
@@ -124,7 +124,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2022-01-06"), hasShares(6055.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote(null), //
                         hasAmount("MXN", 60546.30), hasGrossValue("MXN", 60550.00), //
                         hasTaxes("MXN", 3.70), hasFees("MXN", 0.00))));
@@ -132,7 +132,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2022-01-06"), hasShares(3.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote(null), //
                         hasAmount("MXN", 4.72), hasGrossValue("MXN", 4.72), //
                         hasTaxes("MXN", 0.00), hasFees("MXN", 0.00))));
@@ -140,7 +140,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2022-01-11"), hasShares(21.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote("Term: 2 | Rate: 5.52"), //
                         hasAmount("MXN", 209.10), hasGrossValue("MXN", 209.10), //
                         hasTaxes("MXN", 0.00), hasFees("MXN", 0.00))));
@@ -148,7 +148,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2022-01-13"), hasShares(21.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote(null), //
                         hasAmount("MXN", 209.99), hasGrossValue("MXN", 210.00), //
                         hasTaxes("MXN", 0.01), hasFees("MXN", 0.00))));
@@ -156,7 +156,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2022-01-13"), hasShares(1.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote(null), //
                         hasAmount("MXN", 1.58), hasGrossValue("MXN", 1.58), //
                         hasTaxes("MXN", 0.00), hasFees("MXN", 0.00))));
@@ -164,7 +164,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2022-01-18"), hasShares(2872.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote("Term: 2 | Rate: 5.57"), //
                         hasAmount("MXN", 28596.03), hasGrossValue("MXN", 28596.03), //
                         hasTaxes("MXN", 0.00), hasFees("MXN", 0.00))));
@@ -172,7 +172,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2022-01-20"), hasShares(2860.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote(null), //
                         hasAmount("MXN", 28598.25), hasGrossValue("MXN", 28600.00), //
                         hasTaxes("MXN", 1.75), hasFees("MXN", 0.00))));
@@ -180,7 +180,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2022-01-20"), hasShares(1.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote(null), //
                         hasAmount("MXN", 1.58), hasGrossValue("MXN", 1.58), //
                         hasTaxes("MXN", 0.00), hasFees("MXN", 0.00))));
@@ -188,7 +188,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2022-01-25"), hasShares(3505.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote("Term: 2 | Rate: 5.50"), //
                         hasAmount("MXN", 34900.61), hasGrossValue("MXN", 34900.61), //
                         hasTaxes("MXN", 0.00), hasFees("MXN", 0.00))));
@@ -196,7 +196,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2022-01-27"), hasShares(3491.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote(null), //
                         hasAmount("MXN", 34907.87), hasGrossValue("MXN", 34910.00), //
                         hasTaxes("MXN", 2.13), hasFees("MXN", 0.00))));
@@ -204,7 +204,7 @@ public class CetesDirectoPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2022-01-27"), hasShares(5.00), //
-                        hasSource("EdoCta01.txt"), //
+                        hasSource("AccountStatement_es01.txt"), //
                         hasNote(null), //
                         hasAmount("MXN", 7.89), hasGrossValue("MXN", 7.89), //
                         hasTaxes("MXN", 0.00), hasFees("MXN", 0.00))));
