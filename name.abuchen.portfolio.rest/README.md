@@ -20,6 +20,8 @@ Preferences → **MCP Server & REST API**:
 1. Tick **Enable MCP server and REST API (localhost only)**. Optionally change the port
    (default **5712**).
 2. Enable the individual files you want to expose, and optionally give each an **alias**.
+3. Confirm with **Apply and Close** — the server does not start and file enablement does not take
+   effect until then.
 
 Both switches are required: the server only serves a file that is globally enabled *and*
 individually enabled. A file that has never been saved has no path and therefore cannot be enabled —
