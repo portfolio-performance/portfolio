@@ -43,6 +43,7 @@ import org.eclipse.swt.widgets.Shell;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.OpenFileMarker;
 import name.abuchen.portfolio.model.SaveFlag;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
@@ -67,6 +68,7 @@ public class ClientInput
 
     private String label;
     private File clientFile;
+    private OpenFileMarker openFileMarker;
     private Client client;
 
     private Navigation navigation;
@@ -114,8 +116,24 @@ public class ClientInput
         for (Runnable runnable : disposeJobs)
             runnable.run();
 
+        releaseMarker();
+
         this.client = null;
         this.clientFile = null;
+    }
+
+    /* package */ void holdMarker(OpenFileMarker marker)
+    {
+        this.openFileMarker = marker;
+    }
+
+    private void releaseMarker()
+    {
+        if (openFileMarker != null)
+        {
+            openFileMarker.release();
+            openFileMarker = null;
+        }
     }
 
     public void addListener(ClientInputListener listener)
@@ -313,6 +331,9 @@ public class ClientInput
             {
                 ClientFactory.saveAs(client, clientFile, pwd, flags);
                 storePreferences(true);
+
+                releaseMarker();
+                OpenFileMarker.acquire(clientFile.toPath()).ifPresent(this::holdMarker);
 
                 broker.post(UIConstants.Event.File.SAVED, clientFile.getAbsolutePath());
 
