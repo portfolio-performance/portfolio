@@ -40,13 +40,13 @@ import name.abuchen.portfolio.model.Client;
 public class CreditMutuelAllianceFederalePDFExtractorTest
 {
     @Test
-    public void testCompteAChat01()
+    public void testBuy_fr01()
     {
         var extractor = new CreditMutuelAllianceFederalePDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "CompteAChat01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_fr01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -67,7 +67,7 @@ public class CreditMutuelAllianceFederalePDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2020-06-05"), hasShares(90.1984), //
-                        hasSource("CompteAChat01.txt"), //
+                        hasSource("Buy_fr01.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 3000.00), hasGrossValue("EUR", 3000.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
