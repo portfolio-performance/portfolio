@@ -55,13 +55,13 @@ import name.abuchen.portfolio.model.Security;
 public class KBCGroupNVPDFExtractorTest
 {
     @Test
-    public void testAankoop01()
+    public void testBuy_nl01()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Aankoop01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -82,20 +82,20 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2022-02-02T14:50:02"), hasShares(15.00), //
-                        hasSource("Aankoop01.txt"), //
+                        hasSource("Buy_nl01.txt"), //
                         hasNote("Borderel 275825809"), //
                         hasAmount("EUR", 868.50), hasGrossValue("EUR", 858.00), //
                         hasTaxes("EUR", 3.00), hasFees("EUR", 7.50))));
     }
 
     @Test
-    public void testAankoop02()
+    public void testBuy_nl02()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Aankoop02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_nl02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -116,20 +116,20 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2025-03-13T10:33:16"), hasShares(395.00), //
-                        hasSource("Aankoop02.txt"), //
+                        hasSource("Buy_nl02.txt"), //
                         hasNote("Borderel 019564655"), //
                         hasAmount("EUR", 15249.93), hasGrossValue("EUR", 15136.40), //
                         hasTaxes("EUR", 52.98), hasFees("EUR", 22.71 + 37.84))));
     }
 
     @Test
-    public void testMultiblerAankoopVerkoop01()
+    public void testMultipleTransactions_nl01()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultiblerAankoopVerkoop01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultipleTransactions_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(6L));
@@ -175,7 +175,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2024-09-02T10:01:45"), hasShares(1070.00), //
-                        hasSource("MultiblerAankoopVerkoop01.txt"), //
+                        hasSource("MultipleTransactions_nl01.txt"), //
                         hasNote("Borderel 040826294"), //
                         hasAmount("EUR", 125824.15), hasGrossValue("EUR", 127005.21), //
                         hasTaxes("EUR", 839.15 + 151.40), hasFees("EUR", 190.51))));
@@ -183,7 +183,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2024-09-02T10:37:23"), hasShares(94.00), //
-                        hasSource("MultiblerAankoopVerkoop01.txt"), //
+                        hasSource("MultipleTransactions_nl01.txt"), //
                         hasNote("Borderel 040836544"), //
                         hasAmount("EUR", 50477.27), hasGrossValue("EUR", 50587.98), //
                         hasTaxes("EUR", 60.71), hasFees("EUR", 50.00))));
@@ -191,7 +191,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-09-02T11:46:58"), hasShares(400.00), //
-                        hasSource("MultiblerAankoopVerkoop01.txt"), //
+                        hasSource("MultipleTransactions_nl01.txt"), //
                         hasNote("Borderel 040854432"), //
                         hasAmount("EUR", 38560.00), hasGrossValue("EUR", 38500.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 60.00))));
@@ -199,7 +199,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-09-02T11:53:00"), hasShares(400.00), //
-                        hasSource("MultiblerAankoopVerkoop01.txt"), //
+                        hasSource("MultipleTransactions_nl01.txt"), //
                         hasNote("Borderel 040855313"), //
                         hasAmount("EUR", 36732.00), hasGrossValue("EUR", 36672.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 60.00))));
@@ -207,7 +207,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-09-02T11:58:19"), hasShares(400.00), //
-                        hasSource("MultiblerAankoopVerkoop01.txt"), //
+                        hasSource("MultipleTransactions_nl01.txt"), //
                         hasNote("Borderel 040855874"), //
                         hasAmount("EUR", 36171.28), hasGrossValue("EUR", 36068.00), //
                         hasTaxes("EUR", 43.28), hasFees("EUR", 60.00))));
@@ -215,20 +215,20 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-09-02T12:09:44"), hasShares(400.00), //
-                        hasSource("MultiblerAankoopVerkoop01.txt"), //
+                        hasSource("MultipleTransactions_nl01.txt"), //
                         hasNote("Borderel 040857050"), //
                         hasAmount("EUR", 35622.62), hasGrossValue("EUR", 35520.00), //
                         hasTaxes("EUR", 42.62), hasFees("EUR", 60.00))));
     }
 
     @Test
-    public void testMultiblerAankoopVerkoop02()
+    public void testMultipleTransactions_nl02()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultiblerAankoopVerkoop02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultipleTransactions_nl02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(4L));
@@ -264,7 +264,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2025-03-05T12:33:57"), hasShares(1000.00), //
-                        hasSource("MultiblerAankoopVerkoop02.txt"), //
+                        hasSource("MultipleTransactions_nl02.txt"), //
                         hasNote("Borderel 016789124"), //
                         hasAmount("EUR", 6727.17), hasGrossValue("EUR", 6778.00), //
                         hasTaxes("EUR", 23.72), hasFees("EUR", 2.11 + 25.00))));
@@ -272,7 +272,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2025-03-05T12:33:57"), hasShares(520.00), //
-                        hasSource("MultiblerAankoopVerkoop02.txt"), //
+                        hasSource("MultipleTransactions_nl02.txt"), //
                         hasNote("Borderel 016789126"), //
                         hasAmount("EUR", 3133.31), hasGrossValue("EUR", 3169.40), //
                         hasTaxes("EUR", 11.09), hasFees("EUR", 25.00))));
@@ -280,7 +280,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2025-03-05T15:30:00"), hasShares(39.00), //
-                        hasSource("MultiblerAankoopVerkoop02.txt"), //
+                        hasSource("MultipleTransactions_nl02.txt"), //
                         hasNote("Borderel 016841507"), //
                         hasAmount("USD", 10718.20), hasGrossValue("USD", 10638.42), //
                         hasTaxes("USD", 37.23), hasFees("USD", 15.95 + 26.60))));
@@ -288,14 +288,14 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2025-03-05T15:30:01"), hasShares(36.00), //
-                        hasSource("MultiblerAankoopVerkoop02.txt"), //
+                        hasSource("MultipleTransactions_nl02.txt"), //
                         hasNote("Borderel 016844337"), //
                         hasAmount("USD", 1538.22), hasGrossValue("USD", 1570.32), //
                         hasTaxes("USD", 5.50), hasFees("USD", 26.55 + 0.05))));
     }
 
     @Test
-    public void testMultiblerAankoopVerkoop02WithSecurityInEUR()
+    public void testMultipleTransactions_nl02WithSecurityInEUR()
     {
         var security1 = new Security("TESLA INC (NY)", "USD");
         security1.setIsin("US88160R1014");
@@ -311,7 +311,7 @@ public class KBCGroupNVPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultiblerAankoopVerkoop02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultipleTransactions_nl02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(2L));
@@ -337,7 +337,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2025-03-05T12:33:57"), hasShares(1000.00), //
-                        hasSource("MultiblerAankoopVerkoop02.txt"), //
+                        hasSource("MultipleTransactions_nl02.txt"), //
                         hasNote("Borderel 016789124"), //
                         hasAmount("EUR", 6727.17), hasGrossValue("EUR", 6778.00), //
                         hasTaxes("EUR", 23.72), hasFees("EUR", 2.11 + 25.00))));
@@ -345,7 +345,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2025-03-05T12:33:57"), hasShares(520.00), //
-                        hasSource("MultiblerAankoopVerkoop02.txt"), //
+                        hasSource("MultipleTransactions_nl02.txt"), //
                         hasNote("Borderel 016789126"), //
                         hasAmount("EUR", 3133.31), hasGrossValue("EUR", 3169.40), //
                         hasTaxes("EUR", 11.09), hasFees("EUR", 25.00))));
@@ -353,7 +353,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2025-03-05T15:30:00"), hasShares(39.00), //
-                        hasSource("MultiblerAankoopVerkoop02.txt"), //
+                        hasSource("MultipleTransactions_nl02.txt"), //
                         hasNote("Borderel 016841507"), //
                         hasAmount("USD", 10718.20), hasGrossValue("USD", 10638.42), //
                         hasTaxes("USD", 37.23), hasFees("USD", 15.95 + 26.60))));
@@ -361,20 +361,20 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2025-03-05T15:30:01"), hasShares(36.00), //
-                        hasSource("MultiblerAankoopVerkoop02.txt"), //
+                        hasSource("MultipleTransactions_nl02.txt"), //
                         hasNote("Borderel 016844337"), //
                         hasAmount("USD", 1538.22), hasGrossValue("USD", 1570.32), //
                         hasTaxes("USD", 5.50), hasFees("USD", 26.55 + 0.05))));
     }
 
     @Test
-    public void testMultiblerAankoopVerkoop03()
+    public void testMultipleTransactions_nl03()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultiblerAankoopVerkoop03.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultipleTransactions_nl03.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(2L));
@@ -400,7 +400,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2026-11-26T14:40:24"), hasShares(240.00), //
-                        hasSource("MultiblerAankoopVerkoop03.txt"), //
+                        hasSource("MultipleTransactions_nl03.txt"), //
                         hasNote("Borderel 121332432"), //
                         hasAmount("EUR", 42448.74), hasGrossValue("EUR", 42549.80), //
                         hasTaxes("EUR", 51.06), hasFees("EUR", 50.00))));
@@ -408,20 +408,20 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-11-26T14:49:14"), hasShares(425.00), //
-                        hasSource("MultiblerAankoopVerkoop03.txt"), //
+                        hasSource("MultipleTransactions_nl03.txt"), //
                         hasNote("Borderel 937855568"), //
                         hasAmount("EUR", 36316.33), hasGrossValue("EUR", 36256.33), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 60.00))));
     }
 
     @Test
-    public void testBuyNL01()
+    public void testBuy_nl03()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "BuyNL01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_nl03.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -442,7 +442,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-11-17T20:38:47"), hasShares(1000.00), //
-                        hasSource("BuyNL01.txt"), //
+                        hasSource("Buy_nl03.txt"), //
                         hasNote("Borderel 150859418 | 10 contracts"), //
                         hasAmount("EUR", 2996.97), hasGrossValue("EUR", 2969.56), //
                         hasForexGrossValue("USD", 3250.00), //
@@ -450,13 +450,13 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testBuyNL02()
+    public void testBuy_nl04()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "BuyNL02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_nl04.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -477,7 +477,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-12-04T15:30:26"), hasShares(250.00), //
-                        hasSource("BuyNL02.txt"), //
+                        hasSource("Buy_nl04.txt"), //
                         hasNote("Borderel 160637413"), //
                         hasAmount("EUR", 4370.23), hasGrossValue("EUR", 4336.46), //
                         hasForexGrossValue("USD", 4664.91), //
@@ -485,7 +485,7 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testBuyNL02WithSecurityInEUR()
+    public void testBuy_nl04WithSecurityInEUR()
     {
         var security = new Security("BUILD-A-BEAR WORKSHOP INC (NY)", "EUR");
         security.setIsin("US1200761047");
@@ -497,7 +497,7 @@ public class KBCGroupNVPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "BuyNL02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_nl04.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -512,7 +512,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-12-04T15:30:26"), hasShares(250.00), //
-                        hasSource("BuyNL02.txt"), //
+                        hasSource("Buy_nl04.txt"), //
                         hasNote("Borderel 160637413"), //
                         hasAmount("EUR", 4370.23), hasGrossValue("EUR", 4336.46), //
                         hasTaxes("EUR", 15.18), hasFees("EUR", 18.59), //
@@ -524,13 +524,13 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testSellNL01()
+    public void testSell_nl01()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "SellNL01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Sell_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(3L));
@@ -561,7 +561,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2026-11-25T18:01:36"), hasShares(300.00), //
-                        hasSource("SellNL01.txt"), //
+                        hasSource("Sell_nl01.txt"), //
                         hasNote("Borderel 156200615 | 3 contracts"), //
                         hasAmount("EUR", 9566.69), hasGrossValue("EUR", 9574.84), //
                         hasForexGrossValue("USD", 10575.00), //
@@ -570,7 +570,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2026-11-25T18:18:37"), hasShares(1200.00), //
-                        hasSource("SellNL01.txt"), //
+                        hasSource("Sell_nl01.txt"), //
                         hasNote("Borderel 156210417 | 12 contracts"), //
                         hasAmount("EUR", 11267.08), hasGrossValue("EUR", 11299.68), //
                         hasForexGrossValue("USD", 12480.00), //
@@ -579,7 +579,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2026-11-25T18:20"), hasShares(400.00), //
-                        hasSource("SellNL01.txt"), //
+                        hasSource("Sell_nl01.txt"), //
                         hasNote("Borderel 156211155 | 4 contracts"), //
                         hasAmount("EUR", 9840.13), hasGrossValue("EUR", 9851.00), //
                         hasForexGrossValue("USD", 10880.00), //
@@ -587,13 +587,13 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testMultipleTransactionsNL01()
+    public void testMultipleTransactions_nl04()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultipleTransactionsNL01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultipleTransactions_nl04.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(6L));
@@ -640,7 +640,7 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2026-12-01T02:37:35"), hasExDate("2026-10-30"), //
                         hasShares(60.00), //
-                        hasSource("MultipleTransactionsNL01.txt"), //
+                        hasSource("MultipleTransactions_nl04.txt"), //
                         hasNote("Borderel 157974250"), //
                         hasAmount("EUR", 16.93), hasGrossValue("EUR", 29.02), //
                         hasForexGrossValue("USD", 31.80), //
@@ -649,7 +649,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-12-01T15:00:26"), hasShares(38.00), //
-                        hasSource("MultipleTransactionsNL01.txt"), //
+                        hasSource("MultipleTransactions_nl04.txt"), //
                         hasNote("Borderel 158336602"), //
                         hasAmount("EUR", 2479.28), hasGrossValue("EUR", 2463.16), //
                         hasTaxes("EUR", 8.62), hasFees("EUR", 7.50))));
@@ -657,7 +657,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-12-01T17:24:34"), hasShares(1000.00), //
-                        hasSource("MultipleTransactionsNL01.txt"), //
+                        hasSource("MultipleTransactions_nl04.txt"), //
                         hasNote("Borderel 158450324 | 10 contracts"), //
                         hasAmount("EUR", 4145.11), hasGrossValue("EUR", 4117.35), //
                         hasForexGrossValue("USD", 4450.00), //
@@ -666,7 +666,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-12-01T17:29:45"), hasShares(500.00), //
-                        hasSource("MultipleTransactionsNL01.txt"), //
+                        hasSource("MultipleTransactions_nl04.txt"), //
                         hasNote("Borderel 158453408 | 5 contracts"), //
                         hasAmount("EUR", 6860.72), hasGrossValue("EUR", 6846.84), //
                         hasForexGrossValue("USD", 7400.00), //
@@ -675,7 +675,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-12-01T18:06:26"), hasShares(300.00), //
-                        hasSource("MultipleTransactionsNL01.txt"), //
+                        hasSource("MultipleTransactions_nl04.txt"), //
                         hasNote("Borderel 158470650 | 3 contracts"), //
                         hasAmount("EUR", 4648.54), hasGrossValue("EUR", 4640.20), //
                         hasForexGrossValue("USD", 5010.00), //
@@ -684,7 +684,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-12-01T18:10:43"), hasShares(300.00), //
-                        hasSource("MultipleTransactionsNL01.txt"), //
+                        hasSource("MultipleTransactions_nl04.txt"), //
                         hasNote("Borderel 158472491 | 3 contracts"), //
                         hasAmount("EUR", 4537.40), hasGrossValue("EUR", 4529.06), //
                         hasForexGrossValue("USD", 4890.00), //
@@ -692,13 +692,13 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testMultipleTransactionsNL02()
+    public void testMultipleTransactions_nl05()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultipleTransactionsNL02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "MultipleTransactions_nl05.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(3L));
@@ -730,7 +730,7 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2026-12-03T02:35:27"), hasExDate("2026-11-18"), //
                         hasShares(780.00), //
-                        hasSource("MultipleTransactionsNL02.txt"), //
+                        hasSource("MultipleTransactions_nl05.txt"), //
                         hasNote("Borderel 159424811"), //
                         hasAmount("EUR", 110.60), hasGrossValue("EUR", 161.23), //
                         hasTaxes("EUR", 0.00 + 48.37 + 0.39), hasFees("EUR", 1.87))));
@@ -739,7 +739,7 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2026-12-03T07:42:20"), hasExDate("2026-12-03"), //
                         hasShares(10.00), //
-                        hasSource("MultipleTransactionsNL02.txt"), //
+                        hasSource("MultipleTransactions_nl05.txt"), //
                         hasNote("Borderel 159622013"), //
                         hasAmount("EUR", 35.00), hasGrossValue("EUR", 50.00), //
                         hasTaxes("EUR", 15.00), hasFees("EUR", 0.00))));
@@ -747,7 +747,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2026-12-03T17:01:42"), hasShares(200.00), //
-                        hasSource("MultipleTransactionsNL02.txt"), //
+                        hasSource("MultipleTransactions_nl05.txt"), //
                         hasNote("Borderel 159948309 | 2 contracts"), //
                         hasAmount("EUR", 5432.93), hasGrossValue("EUR", 5427.35), //
                         hasForexGrossValue("USD", 5840.00), //
@@ -755,13 +755,13 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testDividende01()
+    public void testDividend_nl01()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -783,20 +783,20 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2024-01-24T02:35:28"), hasExDate("2024-01-11"), //
                         hasShares(2065.00), //
-                        hasSource("Dividende01.txt"), //
+                        hasSource("Dividend_nl01.txt"), //
                         hasNote("Borderel 003308592"), //
                         hasAmount("EUR", 2862.79), hasGrossValue("EUR", 4173.16), //
                         hasTaxes("EUR", 1251.95 + 10.14), hasFees("EUR", 48.28))));
     }
 
     @Test
-    public void testDividende02()
+    public void testDividend_nl02()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -818,14 +818,14 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2025-03-14T02:39:42"), hasExDate("2025-02-28"), //
                         hasShares(2130.00), //
-                        hasSource("Dividende02.txt"), //
+                        hasSource("Dividend_nl02.txt"), //
                         hasNote("Borderel 019817049"), //
                         hasAmount("USD", 6.37), hasGrossValue("USD", 12.14), //
                         hasTaxes("USD", 3.04 + 2.73), hasFees("USD", 0.00))));
     }
 
     @Test
-    public void testDividende02WithSecurityInEUR()
+    public void testDividend_nl02WithSecurityInEUR()
     {
         var security = new Security("FIRST MAJESTIC SILVER CORP", "EUR");
         security.setIsin("CA32076V1031");
@@ -837,7 +837,7 @@ public class KBCGroupNVPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -853,7 +853,7 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2025-03-14T02:39:42"), hasExDate("2025-02-28"), //
                         hasShares(2130.00), //
-                        hasSource("Dividende02.txt"), //
+                        hasSource("Dividend_nl02.txt"), //
                         hasNote("Borderel 019817049"), //
                         hasAmount("USD", 6.37), hasGrossValue("USD", 12.14), //
                         hasForexGrossValue("EUR", 11.14), //
@@ -868,13 +868,13 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testDividende03()
+    public void testDividend_nl03()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende03.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl03.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -896,14 +896,14 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2024-01-02T02:38:33"), hasExDate("2023-12-14"), //
                         hasShares(43.00), //
-                        hasSource("Dividende03.txt"), //
+                        hasSource("Dividend_nl03.txt"), //
                         hasNote("Borderel 000167639"), //
                         hasAmount("USD", 10.23), hasGrossValue("USD", 17.20), //
                         hasTaxes("USD", 2.58 + 4.39), hasFees("USD", 0.00))));
     }
 
     @Test
-    public void testDividende03WithSecurityInEUR()
+    public void testDividend_nl03WithSecurityInEUR()
     {
         var security = new Security("CP ALBEMARLE CORP (NY) 14.12.23", "EUR");
         security.setIsin("US0126531013");
@@ -915,7 +915,7 @@ public class KBCGroupNVPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende03.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl03.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -931,7 +931,7 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2024-01-02T02:38:33"), hasExDate("2023-12-14"), //
                         hasShares(43.00), //
-                        hasSource("Dividende03.txt"), //
+                        hasSource("Dividend_nl03.txt"), //
                         hasNote("Borderel 000167639"), //
                         hasAmount("USD", 10.23), hasGrossValue("USD", 17.20), //
                         hasForexGrossValue("EUR", 15.50), //
@@ -946,13 +946,13 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testDividende04()
+    public void testDividend_nl04()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende04.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl04.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -974,20 +974,20 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2025-01-29T02:35:19"), hasExDate("2025-01-16"), //
                         hasShares(912.00), //
-                        hasSource("Dividende04.txt"), //
+                        hasSource("Dividend_nl04.txt"), //
                         hasNote("Borderel 006631462"), //
                         hasAmount("EUR", 1276.04), hasGrossValue("EUR", 1860.12), //
                         hasTaxes("EUR", 558.04 + 4.52), hasFees("EUR", 21.52))));
     }
 
     @Test
-    public void testDividende05()
+    public void testDividend_nl05()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende05.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl05.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(2L));
@@ -1014,7 +1014,7 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2026-05-29T02:37:36"), hasExDate("2026-05-21"), //
                         hasShares(1000.00), //
-                        hasSource("Dividende05.txt"), //
+                        hasSource("Dividend_nl05.txt"), //
                         hasNote("Borderel 067498551"), //
                         hasAmount("EUR", 11.23), hasGrossValue("EUR", 16.37), //
                         hasForexGrossValue("USD", 19.20), //
@@ -1024,14 +1024,14 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2026-05-29T09:57:53"), hasExDate("2026-05-27"), //
                         hasShares(25.00), //
-                        hasSource("Dividende05.txt"), //
+                        hasSource("Dividend_nl05.txt"), //
                         hasNote("Borderel 067784648"), //
                         hasAmount("EUR", 64.05), hasGrossValue("EUR", 91.50), //
                         hasTaxes("EUR", 27.45), hasFees("EUR", 0.00))));
     }
 
     @Test
-    public void testDividende05WithSecurityInEUR()
+    public void testDividend_nl05WithSecurityInEUR()
     {
         var security = new Security("ISHARES PLCS P GL.CLEAN ENERGY T.-D", "EUR");
         security.setIsin("IE00B1XNHC34");
@@ -1043,7 +1043,7 @@ public class KBCGroupNVPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende05.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl05.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -1065,7 +1065,7 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2026-05-29T02:37:36"), hasExDate("2026-05-21"), //
                         hasShares(1000.00), //
-                        hasSource("Dividende05.txt"), //
+                        hasSource("Dividend_nl05.txt"), //
                         hasNote("Borderel 067498551"), //
                         hasAmount("EUR", 11.23), hasGrossValue("EUR", 16.37), //
                         hasTaxes("EUR", 0.00 + 4.91 + 0.04), hasFees("EUR", 0.19), //
@@ -1081,20 +1081,20 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2026-05-29T09:57:53"), hasExDate("2026-05-27"), //
                         hasShares(25.00), //
-                        hasSource("Dividende05.txt"), //
+                        hasSource("Dividend_nl05.txt"), //
                         hasNote("Borderel 067784648"), //
                         hasAmount("EUR", 64.05), hasGrossValue("EUR", 91.50), //
                         hasTaxes("EUR", 27.45), hasFees("EUR", 0.00))));
     }
 
     @Test
-    public void testDividende06()
+    public void testDividend_nl06()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende06.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl06.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -1116,7 +1116,7 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2025-12-31T02:35:11"), hasExDate("2025-12-18"), //
                         hasShares(220.00), //
-                        hasSource("Dividende06.txt"), //
+                        hasSource("Dividend_nl06.txt"), //
                         hasNote("Borderel 492903377"), //
                         hasAmount("EUR", 41.80), hasGrossValue("EUR", 60.92), //
                         hasForexGrossValue("USD", 72.00), //
@@ -1124,7 +1124,7 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testDividende06WithSecurityInEUR()
+    public void testDividend_nl06WithSecurityInEUR()
     {
         var security = new Security("VANGUARD FD PLC FTSE EM.MKT.UC.ETFD", "EUR");
         security.setIsin("IE00B3VVMM84");
@@ -1136,7 +1136,7 @@ public class KBCGroupNVPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende06.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl06.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -1152,7 +1152,7 @@ public class KBCGroupNVPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2025-12-31T02:35:11"), hasExDate("2025-12-18"), //
                         hasShares(220.00), //
-                        hasSource("Dividende06.txt"), //
+                        hasSource("Dividend_nl06.txt"), //
                         hasNote("Borderel 492903377"), //
                         hasAmount("EUR", 41.80), hasGrossValue("EUR", 60.92), //
                         hasTaxes("EUR", 0.00 + 18.28 + 0.14), hasFees("EUR", 0.70), //
@@ -1166,13 +1166,13 @@ public class KBCGroupNVPDFExtractorTest
     }
 
     @Test
-    public void testRekeninguittreksel01()
+    public void testAccountStatement_nl01()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Rekeninguittreksel01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -1186,17 +1186,17 @@ public class KBCGroupNVPDFExtractorTest
 
         // assert transaction
         assertThat(results, hasItem(removal(hasDate("2024-09-04"), hasAmount("EUR", 32339.70), //
-                        hasSource("Rekeninguittreksel01.txt"), hasNote("Overschrijving naar klant"))));
+                        hasSource("AccountStatement_nl01.txt"), hasNote("Overschrijving naar klant"))));
     }
 
     @Test
-    public void testRekeninguittreksel02()
+    public void testAccountStatement_nl02()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Rekeninguittreksel02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_nl02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -1210,17 +1210,17 @@ public class KBCGroupNVPDFExtractorTest
 
         // assert transaction
         assertThat(results, hasItem(deposit(hasDate("2022-08-18"), hasAmount("EUR", 50000.00), //
-                        hasSource("Rekeninguittreksel02.txt"), hasNote("Provisionering rekening klant"))));
+                        hasSource("AccountStatement_nl02.txt"), hasNote("Provisionering rekening klant"))));
     }
 
     @Test
-    public void testRekeninguittreksel03()
+    public void testAccountStatement_nl03()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Rekeninguittreksel03.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_nl03.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -1241,7 +1241,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2023-06-12T11:55:21"), hasShares(2300.00), //
-                        hasSource("Rekeninguittreksel03.txt"), //
+                        hasSource("AccountStatement_nl03.txt"), //
                         hasNote("Borderel 017462864"), //
                         hasAmount("USD", 69606.12), hasGrossValue("USD", 69743.43), //
                         hasForexGrossValue("EUR", 65046.30), //
@@ -1249,21 +1249,21 @@ public class KBCGroupNVPDFExtractorTest
 
         // assert transaction
         assertThat(results, hasItem(deposit(hasDate("2023-06-12"), hasAmount("EUR", 45000.00), //
-                        hasSource("Rekeninguittreksel03.txt"), hasNote("Provisionering rekening klant"))));
+                        hasSource("AccountStatement_nl03.txt"), hasNote("Provisionering rekening klant"))));
 
         // assert transaction
         assertThat(results, hasItem(deposit(hasDate("2023-06-12"), hasAmount("EUR", 132673.91), //
-                        hasSource("Rekeninguittreksel03.txt"), hasNote("Provisionering rekening klant"))));
+                        hasSource("AccountStatement_nl03.txt"), hasNote("Provisionering rekening klant"))));
     }
 
     @Test
-    public void testRekeninguittreksel04()
+    public void testAccountStatement_nl04()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Rekeninguittreksel04.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_nl04.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -1277,17 +1277,17 @@ public class KBCGroupNVPDFExtractorTest
 
         // assert transaction
         assertThat(results, hasItem(deposit(hasDate("2024-09-05"), hasAmount("EUR", 5.00), //
-                        hasSource("Rekeninguittreksel04.txt"), hasNote("Provisionering rekening klant"))));
+                        hasSource("AccountStatement_nl04.txt"), hasNote("Provisionering rekening klant"))));
     }
 
     @Test
-    public void testRekeninguittreksel05()
+    public void testAccountStatement_nl05()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Rekeninguittreksel05.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_nl05.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -1308,7 +1308,7 @@ public class KBCGroupNVPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2024-08-05T09:05:43"), hasShares(1670.00), //
-                        hasSource("Rekeninguittreksel05.txt"), //
+                        hasSource("AccountStatement_nl05.txt"), //
                         hasNote("Borderel 036075923"), //
                         hasAmount("EUR", 37690.98), hasGrossValue("EUR", 37975.80), //
                         hasTaxes("EUR", 132.92), hasFees("EUR", 56.96 + 94.94))));
@@ -1316,20 +1316,20 @@ public class KBCGroupNVPDFExtractorTest
         // assert transaction
         assertThat(results, hasItem(fee( //
                         hasDate("2024-08-05"), //
-                        hasSource("Rekeninguittreksel05.txt"), //
+                        hasSource("AccountStatement_nl05.txt"), //
                         hasNote("Bewaarloon"), //
                         hasAmount("EUR", 179.48), hasGrossValue("EUR", 179.48), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 
     @Test
-    public void testRekeninguittreksel06()
+    public void testAccountStatement_nl06()
     {
         var extractor = new KBCGroupNVPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Rekeninguittreksel06.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_nl06.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -1343,6 +1343,6 @@ public class KBCGroupNVPDFExtractorTest
 
         // assert transaction
         assertThat(results, hasItem(removal(hasDate("2025-01-30"), hasAmount("EUR", 1275.00), //
-                        hasSource("Rekeninguittreksel06.txt"), hasNote("Overschrijving naar klant"))));
+                        hasSource("AccountStatement_nl06.txt"), hasNote("Overschrijving naar klant"))));
     }
 }
