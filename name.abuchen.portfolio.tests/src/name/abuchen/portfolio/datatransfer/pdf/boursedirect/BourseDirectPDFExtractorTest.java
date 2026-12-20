@@ -47,13 +47,13 @@ import name.abuchen.portfolio.model.Security;
 public class BourseDirectPDFExtractorTest
 {
     @Test
-    public void testReleveDeCompte01()
+    public void testAccountStatement_fr01()
     {
         var extractor = new BourseDirectPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "ReleveDeCompte01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_fr01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(3L));
@@ -86,7 +86,7 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-12-10T09:04:28"), hasShares(173.00), //
-                        hasSource("ReleveDeCompte01.txt"), //
+                        hasSource("AccountStatement_fr01.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 4978.30), hasGrossValue("EUR", 4973.82), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 4.48))));
@@ -94,7 +94,7 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-12-10T09:04:18"), hasShares(250.00), //
-                        hasSource("ReleveDeCompte01.txt"), //
+                        hasSource("AccountStatement_fr01.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 4090.80), hasGrossValue("EUR", 4087.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 3.80))));
@@ -102,24 +102,24 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-12-10T09:04:11"), hasShares(37.00), //
-                        hasSource("ReleveDeCompte01.txt"), //
+                        hasSource("AccountStatement_fr01.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 886.98), hasGrossValue("EUR", 885.08), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 1.90))));
 
         // assert transaction
         assertThat(results, hasItem(deposit(hasDate("2024-12-10"), hasAmount("EUR", 10000.00), //
-                        hasSource("ReleveDeCompte01.txt"), hasNote(null))));
+                        hasSource("AccountStatement_fr01.txt"), hasNote(null))));
     }
 
     @Test
-    public void testReleveDeCompte02()
+    public void testAccountStatement_fr02()
     {
         var extractor = new BourseDirectPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "ReleveDeCompte02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_fr02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(5L));
@@ -164,7 +164,7 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2025-08-05T16:35:33"), hasShares(7.00), //
-                        hasSource("ReleveDeCompte02.txt"), //
+                        hasSource("AccountStatement_fr02.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 365.04), hasGrossValue("EUR", 362.60), //
                         hasTaxes("EUR", 1.45), hasFees("EUR", 0.99))));
@@ -172,7 +172,7 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2025-08-05T16:29:06"), hasShares(1.00), //
-                        hasSource("ReleveDeCompte02.txt"), //
+                        hasSource("AccountStatement_fr02.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 216.93), hasGrossValue("EUR", 215.85), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 1.08))));
@@ -180,7 +180,7 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2025-08-05T16:31:21"), hasShares(2.00), //
-                        hasSource("ReleveDeCompte02.txt"), //
+                        hasSource("AccountStatement_fr02.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 275.59), hasGrossValue("EUR", 274.60), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.99))));
@@ -188,7 +188,7 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2025-08-05T16:32:51"), hasShares(2.00), //
-                        hasSource("ReleveDeCompte02.txt"), //
+                        hasSource("AccountStatement_fr02.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 265.79), hasGrossValue("EUR", 264.80), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.99))));
@@ -196,24 +196,24 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2025-08-05T16:37:38"), hasShares(23.00), //
-                        hasSource("ReleveDeCompte02.txt"), //
+                        hasSource("AccountStatement_fr02.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 174.18), hasGrossValue("EUR", 173.31), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.87))));
 
         // assert transaction
         assertThat(results, hasItem(deposit(hasDate("2025-08-05"), hasAmount("EUR", 1240.00), //
-                        hasSource("ReleveDeCompte02.txt"), hasNote(null))));
+                        hasSource("AccountStatement_fr02.txt"), hasNote(null))));
     }
 
     @Test
-    public void testReleveDeCompte03()
+    public void testAccountStatement_fr03()
     {
         var extractor = new BourseDirectPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "ReleveDeCompte03.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_fr03.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -235,20 +235,20 @@ public class BourseDirectPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2025-08-06T00:00"), hasExDate(null), //
                         hasShares(3.00), //
-                        hasSource("ReleveDeCompte03.txt"), //
+                        hasSource("AccountStatement_fr03.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 4.08), hasGrossValue("EUR", 4.80), //
                         hasTaxes("EUR", 0.72), hasFees("EUR", 0.00))));
     }
 
     @Test
-    public void testReleveDeCompte04()
+    public void testAccountStatement_fr04()
     {
         var extractor = new BourseDirectPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "ReleveDeCompte04.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_fr04.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -262,17 +262,17 @@ public class BourseDirectPDFExtractorTest
 
         // assert transaction
         assertThat(results, hasItem(deposit(hasDate("2021-02-24"), hasAmount("EUR", 2400.00), //
-                        hasSource("ReleveDeCompte04.txt"), hasNote(null))));
+                        hasSource("AccountStatement_fr04.txt"), hasNote(null))));
     }
 
     @Test
-    public void testReleveDeCompte05()
+    public void testAccountStatement_fr05()
     {
         var extractor = new BourseDirectPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "ReleveDeCompte05.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_fr05.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(2L));
@@ -299,7 +299,7 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2021-03-16T19:50:11"), hasShares(45.00), //
-                        hasSource("ReleveDeCompte05.txt"), //
+                        hasSource("AccountStatement_fr05.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 2977.53), hasGrossValue("EUR", 2986.04), //
                         hasForexGrossValue("USD", 3564.00), //
@@ -308,7 +308,7 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2021-03-16T19:45:03"), hasShares(20.00), //
-                        hasSource("ReleveDeCompte05.txt"), //
+                        hasSource("AccountStatement_fr05.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 3178.78), hasGrossValue("EUR", 3187.29), //
                         hasForexGrossValue("USD", 3804.20), //
@@ -316,7 +316,7 @@ public class BourseDirectPDFExtractorTest
     }
 
     @Test
-    public void testReleveDeCompte05WithSecurityInEUR()
+    public void testAccountStatement_fr05WithSecurityInEUR()
     {
         var security1 = new Security("BOOZ ALLEN CL.A", "EUR");
         security1.setIsin("US0995021062");
@@ -332,7 +332,7 @@ public class BourseDirectPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "ReleveDeCompte05.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_fr05.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -347,7 +347,7 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2021-03-16T19:50:11"), hasShares(45.00), //
-                        hasSource("ReleveDeCompte05.txt"), //
+                        hasSource("AccountStatement_fr05.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 2977.53), hasGrossValue("EUR", 2986.04), //
                         hasTaxes("EUR", 0.01), hasFees("EUR", 8.50))));
@@ -355,20 +355,20 @@ public class BourseDirectPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2021-03-16T19:45:03"), hasShares(20.00), //
-                        hasSource("ReleveDeCompte05.txt"), //
+                        hasSource("AccountStatement_fr05.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 3178.78), hasGrossValue("EUR", 3187.29), //
                         hasTaxes("EUR", 0.01), hasFees("EUR", 8.50))));
     }
 
     @Test
-    public void testReleveDeCompte06()
+    public void testAccountStatement_fr06()
     {
         var extractor = new BourseDirectPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "ReleveDeCompte06.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_fr06.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -390,20 +390,20 @@ public class BourseDirectPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2021-03-30T00:00"), hasExDate(null), //
                         hasShares(20.00), //
-                        hasSource("ReleveDeCompte06.txt"), //
+                        hasSource("AccountStatement_fr06.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 9.55), hasGrossValue("EUR", 17.34), //
                         hasTaxes("EUR", 7.79), hasFees("EUR", 0.00))));
     }
 
     @Test
-    public void testReleveDeCompte07()
+    public void testAccountStatement_fr07()
     {
         var extractor = new BourseDirectPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "ReleveDeCompte07.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_fr07.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -418,7 +418,7 @@ public class BourseDirectPDFExtractorTest
         // assert transaction
         assertThat(results, hasItem(fee( //
                         hasDate("2021-07-06"), //
-                        hasSource("ReleveDeCompte07.txt"), //
+                        hasSource("AccountStatement_fr07.txt"), //
                         hasNote("DDG ETG 2T21"), //
                         hasAmount("EUR", 0.81), hasGrossValue("EUR", 0.81), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
