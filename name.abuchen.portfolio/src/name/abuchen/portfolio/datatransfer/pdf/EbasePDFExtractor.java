@@ -725,10 +725,7 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                         .find("Vorabpauschale zum Stichtag [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}.*") //
                         .match("^(?<name>.*)$") //
                         .match("^(?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (\\-)?[\\.,\\d]+ (?<currency>[A-Z]{3})$") //
-                        .assign((t, v) -> {
-                            t.setShares(0L);
-                            t.setSecurity(getOrCreateSecurity(v));
-                        })
+                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
 
                         // @formatter:off
                         // Ref. Nr. XXXXXXXXXX/XXXXXXXXXX, Buchungsdatum 24.01.2020
@@ -910,14 +907,6 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
 
                         // @formatter:off
-                        // IE00BJZ2DC62 -12,729132 26,002300 USD 1,105500 299,40 EUR
-                        // LU0274211480 -0,100548 127,228500 EUR 12,79 EUR
-                        // @formatter:on
-                        .section("shares") //
-                        .match("^[A-Z]{2}[A-Z0-9]{9}[0-9] \\-(?<shares>[\\.,\\d]+) [\\.,\\d]+ [A-Z]{3}.*$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
-
-                        // @formatter:off
                         // Ref. Nr. XXXXXXXXXX/XXXXXXXXXX, Buchungsdatum 24.01.2020
                         // @formatter:on
                         .section("date") //
@@ -1031,14 +1020,6 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                         .section("date") //
                         .match("^zum (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
                         .assign((t, v) -> t.setDateTime(asDate(v.get("date"))))
-
-                        // @formatter:off
-                        // LU0378453376 10,000000
-                        // LU0328476410 -266,000000
-                        // @formatter:on
-                        .section("shares") //
-                        .match("^[A-Z]{2}[A-Z0-9]{9}[0-9] (\\-)?(?<shares>[\\.,\\d]+)$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
 
                         // @formatter:off
                         // Summe der belasteten Entgelte 19,50 EUR
