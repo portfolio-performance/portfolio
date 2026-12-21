@@ -85,7 +85,7 @@ public class EbasePDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2021-07-26"), hasExDate(null), //
+                        hasDate("2021-07-26"), hasExDate("2021-06-24"), //
                         hasShares(180.00), //
                         hasSource("Dividende01.txt"), //
                         hasNote("Abrechnungsnr. 70418365490"), //
@@ -122,7 +122,7 @@ public class EbasePDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2021-07-26"), hasExDate(null), //
+                        hasDate("2021-07-26"), hasExDate("2021-06-24"), //
                         hasShares(180.00), //
                         hasSource("Dividende01.txt"), //
                         hasNote("Abrechnungsnr. 70418365490"), //
