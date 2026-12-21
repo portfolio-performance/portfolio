@@ -193,7 +193,7 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                                             || "Entgelt Verkauf".equals(v.get("type")) //
                                             || "Entgeltbelastung Verkauf".equals(v.get("type")) //
                                             || "Entnahmeplan".equals(v.get("type")) //
-                                            || "Fondsumschichtung (Abgang)".equals(v.get("type"))
+                                            || "Fondsumschichtung (Abgang)".equals(v.get("type")) //
                                             || "Ausgang externer Übertrag".equals(v.get("type")))
                             {
                                 t.setType(PortfolioTransaction.Type.SELL);
@@ -273,7 +273,7 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("shares") //
-                                                        .match("^Wiederanlage Ertragsaussch.ttung .* [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ (?<shares>[\\.,\\d]+) [\\.,\\d]+ [A-Z]{3}") //
+                                                        .match("^Wiederanlage Ertragsaussch.ttung .* [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ (?<shares>[\\.,\\d]+) [\\.,\\d]+ [A-Z]{3}$") //
                                                         .assign((t, v) -> t.setShares(asShares(v.get("shares")))))
 
                         .oneOf( //
@@ -329,7 +329,7 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("amount", "currency") //
-                                                        .match("^Wiederanlage Ertragsaussch.ttung .* [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ [\\.,\\d]+ (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})") //
+                                                        .match("^Wiederanlage Ertragsaussch.ttung .* [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ [\\.,\\d]+ (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
                                                         .assign((t, v) -> {
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
@@ -744,18 +744,19 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                                                         .assign((t, v) -> {
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
-                                        }),
+                                                        }),
+                                        // @formatter:off
                                         // Abwicklung über IBAN Institut Zahlungsbetrag
                                         // DE54700130001234567890 FNZ Bank 1,18 EUR
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("amount", "currency") //
-                                                        .find("^Abwicklung über IBAN Institut Zahlungsbetrag") //
+                                                        .find("Abwicklung über IBAN Institut Zahlungsbetrag") //
                                                         .match("^.* (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
                                                         .assign((t, v) -> {
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
-                                        }))
+                                                        }))
 
                         // @formatter:off
                         // Ref. Nr. XXXXXXXX/XXXXXXXX, Buchungsdatum 21.11.2019
