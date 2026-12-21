@@ -17,8 +17,6 @@ import name.abuchen.portfolio.money.Money;
 @SuppressWarnings("nls")
 public class EbasePDFExtractor extends AbstractPDFExtractor
 {
-    private static final String SKIP_TRANSACTION = "skipTransaction";
-
     public EbasePDFExtractor(Client client)
     {
         super(client);
@@ -191,10 +189,7 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                         // @formatter:on
                         .section("type").optional() //
                         .match("^(?<type>Fondsertrag) .*$") //
-                        .assign((t, v) -> {
-                            if ("Fondsertrag".equals(v.get("type")))
-                                type.getCurrentContext().put(SKIP_TRANSACTION, Messages.MsgErrorTransactionSkipIfDetailsMissing);
-                        })
+                        .assign((t, v) -> v.skipTransaction(Messages.MsgErrorTransactionSkipIfDetailsMissing))
 
                         .oneOf( //
                                         // @formatter:off
@@ -459,22 +454,7 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                                                         .match("^(?<note>Wiederanlage Ertragsaussch.ttung) .*$") //
                                                         .assign((t, v) -> t.setNote(concatenate(t.getNote(), v.get("note"), " | "))))
 
-                        .wrap(t -> {
-                            var item = new BuySellEntryItem(t);
-
-                            if (type.getCurrentContext().containsKey(SKIP_TRANSACTION))
-                            {
-                                // @formatter:off
-                                // If we have multiple entries in the document,
-                                // then the "skipTransaction" flag must be removed.
-                                // @formatter:on
-                                type.getCurrentContext().remove(SKIP_TRANSACTION);
-
-                                return new SkippedItem(item, type.getCurrentContext().get(SKIP_TRANSACTION));
-                            }
-
-                            return item;
-                        });
+                        .wrap(BuySellEntryItem::new);
 
         addTaxesSectionsTransaction(pdfTransaction, type);
         addFeesSectionsTransaction(pdfTransaction, type);

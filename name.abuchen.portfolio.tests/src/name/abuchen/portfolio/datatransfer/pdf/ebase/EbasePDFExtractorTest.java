@@ -43,6 +43,7 @@ import java.util.List;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ImportAction.Status;
 import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
 import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
@@ -394,7 +395,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2019-10-16"), hasShares(1.00), //
                                         hasSource("Umsatzabrechnung03.txt"), //
@@ -474,7 +475,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2019-10-16"), hasShares(1.00), //
                                         hasSource("Umsatzabrechnung03.txt"), //
@@ -525,7 +526,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2020-01-02"), hasShares(7.332986), //
                                         hasSource("Umsatzabrechnung04.txt"), //
@@ -668,7 +669,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2020-07-30"), hasShares(37.327232), //
                                         hasSource("Umsatzabrechnung07.txt"), //
@@ -793,7 +794,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2019-11-28"), hasShares(12.00), //
                                         hasSource("Umsatzabrechnung09.txt"), //
@@ -1362,7 +1363,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2021-06-14"), hasShares(0.049184), //
                                         hasSource("Umsatzabrechnung15.txt"), //
@@ -1621,7 +1622,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2021-06-14"), hasShares(0.049184), //
                                         hasSource("Umsatzabrechnung15.txt"), //
@@ -2116,7 +2117,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2020-12-01"), hasShares(300.991871), //
                                         hasSource("Umsatzabrechnung17.txt"), //
@@ -2323,7 +2324,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2020-12-01"), hasShares(300.991871), //
                                         hasSource("Umsatzabrechnung17.txt"), //
@@ -2905,7 +2906,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2022-06-17"), hasShares(27.70736), //
                                         hasSource("Umsatzabrechnung24.txt"), //
@@ -2957,7 +2958,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2022-06-17"), hasShares(27.70736), //
                                         hasSource("Umsatzabrechnung24.txt"), //
@@ -3339,7 +3340,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2023-12-15"), hasShares(39.682032), //
                                         hasSource("Umsatzabrechnung29.txt"), //
@@ -3414,7 +3415,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2023-09-22"), hasShares(54.479737), //
                                         hasSource("Umsatzabrechnung30.txt"), //
@@ -3424,7 +3425,7 @@ public class EbasePDFExtractorTest
 
         // check skipped transaction
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2023-09-22"), hasShares(38.873327), //
                                         hasSource("Umsatzabrechnung30.txt"), //
@@ -3663,7 +3664,7 @@ public class EbasePDFExtractorTest
 
         // check skipped item
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2023-12-14"), hasShares(90.037945), //
                                         hasSource("Umsatzabrechnung33.txt"), //
@@ -3746,7 +3747,7 @@ public class EbasePDFExtractorTest
 
         // check skipped item
         assertThat(results, hasItem(skippedItem( //
-                        null, //
+                        Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         purchase( //
                                         hasDate("2024-04-29"), hasShares(128.804746), //
                                         hasSource("Umsatzabrechnung34.txt"), //
