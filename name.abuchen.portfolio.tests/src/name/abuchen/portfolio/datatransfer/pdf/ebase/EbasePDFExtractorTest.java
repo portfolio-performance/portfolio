@@ -3547,7 +3547,7 @@ public class EbasePDFExtractorTest
                         hasSource("Umsatzabrechnung32.txt"), //
                         hasNote("Ref.-Nr.: 708/17062021 | Depotführungsentgelt | VL-Vertragsentgelt"), //
                         hasAmount("EUR", 12.00 + 7.50), hasGrossValue("EUR", 12.00 + 7.50), //
-                        hasForexGrossValue("USD", 34.21), //
+                        hasForexGrossValue("USD", 23.29), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 
