@@ -26,6 +26,7 @@ public class OberbankAGPDFExtractor extends AbstractPDFExtractor
         addBuySellTransaction();
         addDividendTransaction();
         addDeliveryInOutBoundTransaction();
+        addNonImportableTransaction();
     }
 
     @Override
@@ -428,6 +429,65 @@ public class OberbankAGPDFExtractor extends AbstractPDFExtractor
                         .match("^(?<note1>[\\d]+) - [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}$") //
                         .assign((t, v) -> {
                             t.setNote(concatenate(t.getNote(), "Abrechnungs-Nr. " + v.get("note1"), " | "));
+                        })
+
+                        .wrap(TransactionItem::new);
+    }
+
+    private void addNonImportableTransaction()
+    {
+        // The booking is on the second page, headed "Einbuchung"
+        final var type = new DocumentType("(Durchführungsanzeig[\\s]*e[\\s]+" //
+                        + "Kapitalmaßnahme)", //
+                        documentContext -> documentContext //
+                                        .section("transaction").optional() //
+                                        .match("^(?<transaction>Split)$") //
+                                        .assign((ctx, v) -> ctx.put("transaction", v.get("transaction"))));
+        this.addDocumentTyp(type);
+
+        var pdfTransaction = new Transaction<PortfolioTransaction>();
+
+        var firstRelevantLine = new Block("^Durchführungsanzeig[\\s]*e[\\s]+Einbuchung$");
+        type.addBlock(firstRelevantLine);
+        firstRelevantLine.set(pdfTransaction);
+
+        pdfTransaction //
+
+                        .subject(() -> new PortfolioTransaction(PortfolioTransaction.Type.DELIVERY_INBOUND))
+
+                        // @formatter:off
+                        // US67066G1040 NVIDIA CORP. Zugang Stk.               12,00
+                        // Registered Shares DL-,001
+                        // 888888 - 20.07.2021
+                        //   steuerlicher Anschaffungswert:                                                 1.298,55 EUR
+                        // @formatter:on
+                        .section("isin", "name", "nameContinued", "date", "shares", "currency") //
+                        .documentContextOptionally("transaction") //
+                        .match("^(?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*) Zugang Stk[\\s]*\\.[\\s]+(?<shares>[\\.,\\d]+)$") //
+                        .match("^(?<nameContinued>.*)$") //
+                        .match("^[\\d]+ - (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                        .match("^[\\s]*steuerlicher Anschaffungswert:[\\s]+[\\.,\\d]+ (?<currency>[A-Z]{3})$") //
+                        .assign((t, v) -> {
+                            if ("Split".equals(v.get("transaction")))
+                                v.markAsFailure(Messages.MsgErrorTransactionSplitUnsupported);
+                            else
+                                v.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+
+                            t.setDateTime(asDate(v.get("date")));
+                            t.setShares(asShares(v.get("shares")));
+                            t.setSecurity(getOrCreateSecurity(v));
+
+                            t.setCurrencyCode(asCurrencyCode(t.getSecurity().getCurrencyCode()));
+                            t.setAmount(0L);
+                        })
+
+                        // @formatter:off
+                        // 888888 - 20.07.2021
+                        // @formatter:on
+                        .section("note").optional() //
+                        .match("^(?<note>[\\d]+) - [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}$") //
+                        .assign((t, v) -> {
+                            t.setNote(concatenate(t.getNote(), "Abrechnungs-Nr. " + v.get("note"), " | "));
                         })
 
                         .wrap(TransactionItem::new);
