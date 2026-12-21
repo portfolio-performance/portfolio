@@ -57,6 +57,7 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
+import name.abuchen.portfolio.money.CurrencySubunits;
 import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.ExchangeRate;
 import name.abuchen.portfolio.money.Money;
@@ -353,13 +354,6 @@ public class IBFlexStatementExtractor implements Extractor
         private static final String ASSETKEY_CERTIFICATE = "IOPT";
         private static final String ASSETKEY_FUTURE_OPTION = "FOP";
         private static final String ASSETKEY_WARRANTS = "WAR";
-
-        private static final Map<String, String> MINOR_TO_MAJOR_CURRENCY = Map.of(
-            "GBX", "GBP",
-            "ILA", "ILS",
-            "ZAC", "ZAR"
-        );
-        private static final BigDecimal MINOR_UNIT_RATE = new BigDecimal("0.01");
 
         private Element statement;
         private List<Exception> errors = new ArrayList<>();
@@ -1051,7 +1045,7 @@ public class IBFlexStatementExtractor implements Extractor
 
                 // Before trying accountCurrency conversion, check if toCurrency is a minor unit
                 // (e.g., GBX is minor unit of GBP). If so, convert to the major unit first.
-                String toMajorUnit = findMajorUnitCurrency(toCurrency);
+                String toMajorUnit = CurrencySubunits.getParent(toCurrency).orElse(null);
                 if (toMajorUnit != null)
                 {
                     // Convert fromCurrency -> toMajorUnit via accountCurrency
@@ -1080,7 +1074,8 @@ public class IBFlexStatementExtractor implements Extractor
                         BigDecimal toMajorUnitRate = fromRate.divide(majorUnitRate, 10, RoundingMode.HALF_DOWN);
                         // Apply minor unit conversion: toMajorUnitRate / minorUnitRate
                         // (e.g., USD->GBP / GBX->GBP = USD->GBX)
-                        BigDecimal minorUnitRate = getWellKnownFixedExchangeRate(toCurrency, toMajorUnit);
+                        BigDecimal minorUnitRate = CurrencySubunits.getExchangeRate(toCurrency, toMajorUnit)
+                                        .orElse(null);
                         if (minorUnitRate != null)
                         {
                             return toMajorUnitRate.divide(minorUnitRate, 10, RoundingMode.HALF_DOWN);
@@ -1089,12 +1084,13 @@ public class IBFlexStatementExtractor implements Extractor
                 }
 
                 // Check if fromCurrency is a minor unit (e.g., GBX -> USD)
-                String fromMajorUnit = findMajorUnitCurrency(fromCurrency);
+                String fromMajorUnit = CurrencySubunits.getParent(fromCurrency).orElse(null);
                 if (fromMajorUnit != null)
                 {
                     // First convert fromCurrency (minor) -> fromMajorUnit (major)
                     // Then convert fromMajorUnit -> toCurrency via accountCurrency
-                    BigDecimal minorToMajorRate = getWellKnownFixedExchangeRate(fromCurrency, fromMajorUnit);
+                    BigDecimal minorToMajorRate = CurrencySubunits.getExchangeRate(fromCurrency, fromMajorUnit)
+                                    .orElse(null);
                     if (minorToMajorRate != null)
                     {
                         Pair<String, String> fromKey = new Pair<>(dateStr, fromMajorUnit + "-" + accountCurrency);
@@ -1137,27 +1133,9 @@ public class IBFlexStatementExtractor implements Extractor
             }
 
             // Check if there's a fixed exchange rate (e.g. GBP/GBX)
-            BigDecimal fixedRate = getWellKnownFixedExchangeRate(fromCurrency, toCurrency);
+            BigDecimal fixedRate = CurrencySubunits.getExchangeRate(fromCurrency, toCurrency).orElse(null);
             if (fixedRate != null)
                 return fixedRate;
-
-            return null;
-        }
-
-        private String findMajorUnitCurrency(String minorUnitCurrency)
-        {
-            return MINOR_TO_MAJOR_CURRENCY.get(minorUnitCurrency);
-        }
-
-        private BigDecimal getWellKnownFixedExchangeRate(String fromCurrency, String toCurrency)
-        {
-            var majorUnit = MINOR_TO_MAJOR_CURRENCY.get(fromCurrency);
-            if (majorUnit != null && majorUnit.equals(toCurrency))
-                return MINOR_UNIT_RATE;
-
-            majorUnit = MINOR_TO_MAJOR_CURRENCY.get(toCurrency);
-            if (majorUnit != null && majorUnit.equals(fromCurrency))
-                return BigDecimal.ONE.divide(MINOR_UNIT_RATE, 10, RoundingMode.HALF_UP);
 
             return null;
         }
