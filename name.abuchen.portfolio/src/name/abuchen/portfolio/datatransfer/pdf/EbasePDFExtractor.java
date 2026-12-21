@@ -4,7 +4,10 @@ import static name.abuchen.portfolio.datatransfer.ExtractorUtils.checkAndSetGros
 import static name.abuchen.portfolio.util.TextUtil.concatenate;
 import static name.abuchen.portfolio.util.TextUtil.trim;
 
+import java.util.regex.Pattern;
+
 import name.abuchen.portfolio.Messages;
+import name.abuchen.portfolio.datatransfer.ExtrExchangeRate;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
@@ -133,7 +136,22 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
 
     private void addDepotStatement_BuySellTransaction()
     {
-        final var type = new DocumentType("(Umsatzabrechnung|Depotauszug)\\-Nr\\.");
+        final var type = new DocumentType("(Umsatzabrechnung|Depotauszug)\\-Nr\\.", (context, lines) -> {
+            // @formatter:off
+            // 91 IE00BYML9W36 39,004205 40,280100 USD 25.09.2023 1,063800 1.476,87 EUR
+            // @formatter:on
+            var pHolding = Pattern.compile("^[\\d]{2} (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) [\\.,\\d]+ [\\.,\\d]+ (?<termCurrency>[A-Z]{3}) " //
+                            + "(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) (?<exchangeRate>[\\.,\\d]+) [\\.,\\d]+ (?<baseCurrency>[A-Z]{3})$");
+
+            for (var line : lines)
+            {
+                var m = pHolding.matcher(line);
+                if (m.matches())
+                    context.put(holdingRateKey(m.group("isin"), m.group("date"), //
+                                    asCurrencyCode(m.group("baseCurrency")), //
+                                    asCurrencyCode(m.group("termCurrency"))), m.group("exchangeRate"));
+            }
+        });
         this.addDocumentTyp(type);
 
         var pdfTransaction = new Transaction<BuySellEntry>();
@@ -392,6 +410,39 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
 
                                                             var gross = Money.of(rate.getBaseCurrency(), asAmount(v.get("gross")));
                                                             var fxGross = rate.convert(rate.getTermCurrency(), gross);
+
+                                                            checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
+                                                        }),
+                                        // A reinvestment in EUR into a security in a foreign currency states
+                                        // no exchange rate. The holdings at the end of the document do, but
+                                        // the rate is only valid for the same security and valuation date.
+                                        // @formatter:off
+                                        // Wiederanlage Fondsertrag 4,96 EUR mit Kursdatum 25.09.2023 in Depotposition 99131999055.91
+                                        // IE00BYML9W36 0,130878 37,897900 EUR 4,96 EUR
+                                        // 91 IE00BYML9W36 39,004205 40,280100 USD 25.09.2023 1,063800 1.476,87 EUR
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("date", "isin", "gross", "baseCurrency") //
+                                                        .match("^Wiederanlage Fondsertrag .* mit Kursdatum (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .*$") //
+                                                        .match("^(?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) [\\.,\\d]+ [\\.,\\d]+ [A-Z]{3} (?<gross>[\\.,\\d]+) (?<baseCurrency>[A-Z]{3})$") //
+                                                        .assign((t, v) -> {
+                                                            var baseCurrency = asCurrencyCode(v.get("baseCurrency"));
+                                                            var security = t.getPortfolioTransaction().getSecurity();
+                                                            var termCurrency = security.getCurrencyCode();
+
+                                                            var key = holdingRateKey(v.get("isin"), v.get("date"), //
+                                                                            baseCurrency, termCurrency);
+                                                            var exchangeRate = type.getCurrentContext().get(key);
+                                                            if (exchangeRate == null)
+                                                                return;
+
+                                                            var rate = new ExtrExchangeRate( //
+                                                                            asExchangeRate(exchangeRate), //
+                                                                            baseCurrency, termCurrency);
+                                                            type.getCurrentContext().putType(rate);
+
+                                                            var gross = Money.of(baseCurrency, asAmount(v.get("gross")));
+                                                            var fxGross = rate.convert(termCurrency, gross);
 
                                                             checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
                                                         }))
@@ -802,6 +853,23 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                         })
 
+                        // The exchange rate is taken from the sale of the fractional
+                        // shares, the document states no other rate for the delivery.
+                        // @formatter:off
+                        // LU0328476410 -2,043934 16,736500 USD 1,194600 28,64 EUR
+                        // @formatter:on
+                        .section("termCurrency", "exchangeRate", "baseCurrency").optional() //
+                        .match("^[A-Z]{2}[A-Z0-9]{9}[0-9] \\-[\\.,\\d]+ [\\.,\\d]+ (?<termCurrency>[A-Z]{3}) (?<exchangeRate>[\\.,\\d]+) [\\.,\\d]+ (?<baseCurrency>[A-Z]{3})$") //
+                        .assign((t, v) -> {
+                            var rate = asExchangeRate(v);
+                            type.getCurrentContext().putType(rate);
+
+                            var gross = t.getMonetaryAmount();
+                            var fxGross = rate.convert(rate.getTermCurrency(), gross);
+
+                            checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
+                        })
+
                         // @formatter:off
                         // Ref. Nr. XXXXXXXX/XXXXXXXX, Buchungsdatum 30.09.2019
                         // @formatter:on
@@ -1105,6 +1173,11 @@ public class EbasePDFExtractor extends AbstractPDFExtractor
                         })
 
                         .wrap(TransactionItem::new));
+    }
+
+    private String holdingRateKey(String isin, String date, String baseCurrency, String termCurrency)
+    {
+        return String.join("|", "holdingRate", isin, date, baseCurrency, termCurrency);
     }
 
     private <T extends Transaction<?>> void addTaxesSectionsTransaction(T transaction, DocumentType type)

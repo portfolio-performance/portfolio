@@ -3366,6 +3366,7 @@ public class EbasePDFExtractorTest
         assertThat(countItemsWithFailureMessage(results), is(0L));
         assertThat(countSkippedItems(results), is(2L));
         assertThat(results.size(), is(8));
+        new AssertImportActions().check(results, "EUR", "USD");
 
         // check security
         assertThat(results, hasItem(security( //
@@ -3392,6 +3393,7 @@ public class EbasePDFExtractorTest
                         hasSource("Umsatzabrechnung30.txt"), //
                         hasNote("Ref.-Nr.: 0400010223/22092023 | Wiederanlage Fondsertrag"), //
                         hasAmount("EUR", 4.96), hasGrossValue("EUR", 4.96), //
+                        hasForexGrossValue("USD", 4.96 * 1.063800), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
         // check 1st dividends transaction
@@ -3500,6 +3502,7 @@ public class EbasePDFExtractorTest
         assertThat(countItemsWithFailureMessage(results), is(0L));
         assertThat(countSkippedItems(results), is(0L));
         assertThat(results.size(), is(6));
+        new AssertImportActions().check(results, "EUR");
 
         assertThat(results, hasItem(security( //
                         hasIsin("LU0328476410"), hasWkn(null), hasTicker(null), //
@@ -3539,6 +3542,7 @@ public class EbasePDFExtractorTest
                         hasSource("Umsatzabrechnung32.txt"), //
                         hasNote("Ref.-Nr.: 708/17062021"), //
                         hasAmount("EUR", 3736.08), hasGrossValue("EUR", 3736.08), //
+                        hasForexGrossValue("USD", 3736.08 * 1.194600), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
         // check fee transaction
