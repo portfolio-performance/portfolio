@@ -353,7 +353,7 @@ public class PostfinancePDFExtractorTest
 
         // check purchase transaction
         assertThat(results, hasItem(purchase( //
-                        hasDate("2025-01-14T00:00"), hasShares(14.000), //
+                        hasDate("2025-01-14T11:09:36"), hasShares(14.000), //
                         hasSource("Kauf06.txt"), //
                         hasNote("Auftrag 19888922"), //
                         hasAmount("CHF", 141.28), hasGrossValue("CHF", 141.17), //

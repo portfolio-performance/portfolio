@@ -159,6 +159,15 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
 
                         .oneOf( //
                                         // @formatter:off
+                                        // E-Vermögensverwaltung Datum: 14.01.2025
+                                        // 14415821 TWEM 11:09:36 14.000 CHF 10.0834
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("date", "time") //
+                                                        .match("^E\\-Vermögensverwaltung Datum: (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                                                        .match("^[\\d]+ [A-Z]{4} (?<time>[\\d]{2}:[\\d]{2}:[\\d]{2}) [\\.'\\d\\s]+ [A-Z]{3} [\\.'\\d\\s]+.*$") //
+                                                        .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time")))),
+                                        // @formatter:off
                                         // Gemäss Ihrem Kaufauftrag vom 25.09.2018 haben wir folgende Transaktionen vorgenommen:
                                         // Gemäss Ihrem Verkaufsauftrag vom 20.09.2018 haben wirfolgende Transaktionen vorgenommen:
                                         // @formatter:on
