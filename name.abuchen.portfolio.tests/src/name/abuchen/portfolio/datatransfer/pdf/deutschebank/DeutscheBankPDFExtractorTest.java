@@ -903,8 +903,8 @@ public class DeutscheBankPDFExtractorTest
                         hasDate("2024-07-23T18:21"), hasShares(0.6413), //
                         hasSource("Kauf08.txt"), //
                         hasNote("Belegnummer 1522788379 / 181373046"), //
-                        hasAmount("EUR", 200.01), hasGrossValue("EUR", 189.68), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 15.21 - 4.88))));
+                        hasAmount("EUR", 200.01), hasGrossValue("EUR", 195.13), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 9.76 - 4.88))));
     }
 
     @Test
@@ -937,8 +937,8 @@ public class DeutscheBankPDFExtractorTest
                         hasDate("2025-09-23T00:00"), hasShares(0.6047), //
                         hasSource("Kauf09.txt"), //
                         hasNote("Belegnummer 1572848278 / 211210221"), //
-                        hasAmount("EUR", 199.99), hasGrossValue("EUR", 188.74), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 11.25))));
+                        hasAmount("EUR", 199.99), hasGrossValue("EUR", 195.11), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 9.76 - 4.88))));
     }
 
     @Test
@@ -1379,48 +1379,48 @@ public class DeutscheBankPDFExtractorTest
                         hasDate("2024-01-03T00:00"), hasShares(0.1610), //
                         hasSource("Sparplan01.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 44.98), hasGrossValue("EUR", 31.68), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 13.30))));
+                        hasAmount("EUR", 44.98), hasGrossValue("EUR", 42.84), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 2.14))));
 
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-02-02T00:00"), hasShares(0.1558), //
                         hasSource("Sparplan01.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 45.00), hasGrossValue("EUR", 31.25), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 13.75))));
+                        hasAmount("EUR", 45.00), hasGrossValue("EUR", 42.86), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 2.14))));
 
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-03-04T00:00"), hasShares(0.1513), //
                         hasSource("Sparplan01.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 44.98), hasGrossValue("EUR", 30.82), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 14.16))));
+                        hasAmount("EUR", 44.98), hasGrossValue("EUR", 42.84), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 2.14))));
 
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-04-03T00:00"), hasShares(0.1470), //
                         hasSource("Sparplan01.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 44.98), hasGrossValue("EUR", 30.41), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 14.57))));
+                        hasAmount("EUR", 44.98), hasGrossValue("EUR", 42.84), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 2.14))));
 
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-05-03T00:00"), hasShares(0.1487), //
                         hasSource("Sparplan01.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 45.00), hasGrossValue("EUR", 30.59), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 14.41))));
+                        hasAmount("EUR", 45.00), hasGrossValue("EUR", 42.86), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 2.14))));
 
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2024-06-04T00:00"), hasShares(0.1465), //
                         hasSource("Sparplan01.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 45.00), hasGrossValue("EUR", 30.37), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 14.63))));
+                        hasAmount("EUR", 45.00), hasGrossValue("EUR", 42.86), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 2.14))));
     }
 
     @Test

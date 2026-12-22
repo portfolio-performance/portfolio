@@ -936,13 +936,13 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                         })
 
                         // @formatter:off
-                        // ISIN DE0008476524 Kurs EUR 319,49
                         // Ihre Referenz DBM01 Ausgabeaufschlag 5,00 %
+                        // Kurswert EUR 204,89
                         // Preisnachlass EUR -4,88
                         // @formatter:on
-                        .section("currency", "amount", "discountCurrency", "discount", "percentageFee").optional() //
-                        .match("^.* Kurs (?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+)$") //
+                        .section("percentageFee", "currency", "amount", "discountCurrency", "discount").optional() //
                         .match("^.* Ausgabeaufschlag (?<percentageFee>[\\.,\\d]+) %$") //
+                        .match("^Kurswert (?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+)$") //
                         .match("^Preisnachlass (?<discountCurrency>[A-Z]{3}) \\-(?<discount>[\\.,\\d]+)$") //
                         .assign((t, v) -> {
                             var percentageFee = asBigDecimal(v.get("percentageFee"));
@@ -974,10 +974,10 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                         // @formatter:on
                         .section("percentageFee", "amount", "currency").optional() //
                         .match("^.*, WKN [A-Z0-9]{6}, .* (?<percentageFee>[\\.,\\d]+)%$")//
-                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3}) [\\.,\\d]+ [A-Z]{3}$") //
+                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ [\\.,\\d]+ [A-Z]{3} (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
                         .assign((t, v) -> {
                             var percentageFee = asBigDecimal(v.get("percentageFee")); // 5.00
-                            var amount = asBigDecimal(v.get("amount")); // 279.38
+                            var amount = asBigDecimal(v.get("amount")); // 44.98
 
                             if (percentageFee.compareTo(BigDecimal.ZERO) != 0)
                             {
