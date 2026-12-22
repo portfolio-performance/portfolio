@@ -36,6 +36,8 @@ The rules for bookings, messages and test assertions are the same as for PDF imp
 - Zero amounts: purchases, inbound deliveries and deposits with `0.00` are never imported. Mark them as failure or skip them with `MsgErrorTransactionTypeNotSupportedOrRequired`. A dividend whose net amount drops to `0.00` because of taxes or fees is a regular dividend.
 - A missing amount is not calculated from shares × price. The booked amount of real exports differs from that product (fractional shares, rounding, costs), so mark the row as failure instead.
 - Cancellations get `MsgErrorTransactionOrderCancellationUnsupported`, splits `MsgErrorTransactionSplitUnsupported`, rows that are already part of another transaction a specific message (`MsgErrorTransactionIncludedInOtherTransaction` or an importer-specific one). Use `MsgErrorTransactionTypeNotSupportedOrRequired` only for rows that are not needed at all.
+- Money that comes from or goes to an account outside of the export is a `DEPOSIT` or `REMOVAL`, not an account transfer: the export of the other bank would book it a second time. The user changes the type to a transfer in the import dialog.
+- A security transfer between two portfolios needs its direction: `new PortfolioTransferItem(entry, isOutbound)` with `false` for an inbound row.
 - A sale or maturity without shares is a failure item, never a sale of `0` shares.
 - Do not use `Math.abs` to normalize amounts: it turns a negative interest payment or a cancelled maturity into a credit. Decide by the sign what the row is.
 
