@@ -463,7 +463,12 @@ public class Direkt1822BankPDFExtractor extends AbstractPDFExtractor
 
         var pdfTransaction = new Transaction<PortfolioTransaction>();
 
-        var firstRelevantLine = new Block("^unentgeltlicher Depot.bertrag.*$");
+        // One document can list several securities
+        // @formatter:off
+        // Stück 3 XTR.(IE) - MSCI WORLD IE00BJ0KDQ92 (A1XB5U)
+        // Stück 2 LYXOR MSCI EMERG.MKTS U.ETF LU0635178014 (ETF127)
+        // @formatter:on
+        var firstRelevantLine = new Block("^St.ck [\\.,\\d]+ .* [A-Z]{2}[A-Z0-9]{9}[0-9] \\([A-Z0-9]{6}\\)$");
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 

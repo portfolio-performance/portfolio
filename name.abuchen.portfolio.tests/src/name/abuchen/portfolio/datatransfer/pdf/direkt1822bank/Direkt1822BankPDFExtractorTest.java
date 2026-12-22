@@ -731,13 +731,13 @@ public class Direkt1822BankPDFExtractorTest
         var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Depotuebertrag01.txt"), errors);
 
         assertThat(errors, empty());
-        assertThat(countSecurities(results), is(1L));
+        assertThat(countSecurities(results), is(2L));
         assertThat(countBuySell(results), is(0L));
-        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransactions(results), is(2L));
         assertThat(countAccountTransfers(results), is(0L));
-        assertThat(countItemsWithFailureMessage(results), is(1L));
+        assertThat(countItemsWithFailureMessage(results), is(2L));
         assertThat(countSkippedItems(results), is(0L));
-        assertThat(results.size(), is(2));
+        assertThat(results.size(), is(4));
         new AssertImportActions().check(results, "EUR");
 
         // check security
@@ -746,11 +746,25 @@ public class Direkt1822BankPDFExtractorTest
                         hasName("XTR.(IE) - MSCI WORLD REGISTERED SHARES 1C O.N."), //
                         hasCurrencyCode("EUR"))));
 
-        // check unsupported transaction
+        assertThat(results, hasItem(security( //
+                        hasIsin("LU0635178014"), hasWkn("ETF127"), hasTicker(null), //
+                        hasName("LYXOR MSCI EMERG.MKTS U.ETF INH.-AN. I O.N."), //
+                        hasCurrencyCode("EUR"))));
+
+        // check unsupported transactions
         assertThat(results, hasItem(withFailureMessage( //
                         Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
                         outboundDelivery( //
                                         hasDate("2022-03-30"), hasShares(3.00), //
+                                        hasSource("Depotuebertrag01.txt"), //
+                                        hasNote(null), //
+                                        hasAmount("EUR", 0.00), hasGrossValue("EUR", 0.00), //
+                                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00)))));
+
+        assertThat(results, hasItem(withFailureMessage( //
+                        Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
+                        outboundDelivery( //
+                                        hasDate("2022-03-30"), hasShares(2.00), //
                                         hasSource("Depotuebertrag01.txt"), //
                                         hasNote(null), //
                                         hasAmount("EUR", 0.00), hasGrossValue("EUR", 0.00), //
