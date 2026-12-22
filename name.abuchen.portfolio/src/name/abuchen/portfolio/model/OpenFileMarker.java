@@ -331,16 +331,16 @@ public final class OpenFileMarker
         return new String(buffer.array(), 0, buffer.position(), StandardCharsets.UTF_8);
     }
 
-    /** The same marker under any spelling of its path. */
-    private static Path identity(Path marker)
+    /** The same file under any spelling of its path. */
+    private static Path identity(Path file)
     {
         try
         {
-            return marker.toRealPath();
+            return file.toRealPath();
         }
         catch (IOException e)
         {
-            return marker.toAbsolutePath().normalize();
+            return file.toAbsolutePath().normalize();
         }
     }
 
@@ -363,7 +363,9 @@ public final class OpenFileMarker
 
     private static Path markerOf(Path clientFile)
     {
-        return clientFile.resolveSibling("." + clientFile.getFileName() + ".pp-open"); //$NON-NLS-1$ //$NON-NLS-2$
+        // next to the link's target, so that every link to a client file shares one marker
+        var target = identity(clientFile);
+        return target.resolveSibling("." + target.getFileName() + ".pp-open"); //$NON-NLS-1$ //$NON-NLS-2$
     }
 
     @SuppressWarnings("nls")

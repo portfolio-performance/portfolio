@@ -35,7 +35,8 @@ public class OpenFileMarkerTest
     @Before
     public void setUp() throws IOException
     {
-        clientFile = folder.newFile("portfolio.xml").toPath();
+        // real, as markers are: on macOS the temporary folder lies behind a link
+        clientFile = folder.newFile("portfolio.xml").toPath().toRealPath();
     }
 
     private static OpenFileMarker.Context context(String host, long pid)
@@ -111,6 +112,32 @@ public class OpenFileMarkerTest
 
             assertThat(OpenFileMarker.holder(alias, context("alpha", 7)).orElseThrow().pid(), is(42L));
             assertThat(OpenFileMarker.acquire(alias, context("alpha", 7)), is(Optional.empty()));
+        }
+        finally
+        {
+            marker.release();
+        }
+    }
+
+    @Test
+    public void fileOpenedThroughALinkIsHeldUnderItsTarget() throws IOException
+    {
+        var link = clientFile.resolveSibling("alias.xml");
+        try
+        {
+            Files.createSymbolicLink(link, clientFile);
+        }
+        catch (IOException | UnsupportedOperationException e)
+        {
+            // Windows allows links only in developer mode or as administrator
+            assumeNoException(e);
+        }
+
+        var marker = OpenFileMarker.acquire(link, context("alpha", 42)).orElseThrow();
+        try
+        {
+            assertThat(Files.exists(markerPath()), is(true));
+            assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow().pid(), is(42L));
         }
         finally
         {
