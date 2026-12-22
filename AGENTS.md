@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This repository is an Eclipse RCP application built as modular OSGi bundles. Use `portfolio-app/` as the Maven/Tycho entry point. Core business logic lives in `name.abuchen.portfolio/src/`, UI code in `name.abuchen.portfolio.ui/src/`, shared test helpers in `name.abuchen.portfolio.junit/`, core tests in `name.abuchen.portfolio.tests/src/`, REST API tests in `name.abuchen.portfolio.rest.tests/`, and UI tests in `name.abuchen.portfolio.ui.tests/`. Packaging and installers are under `portfolio-product/`; target platform definitions live in `portfolio-target-definition/`. Docs and contributor references live in `docs/` and `CONTRIBUTING.md`.
+This repository is an Eclipse RCP application built as modular OSGi bundles. Use `portfolio-app/` as the Maven/Tycho entry point. Core business logic lives in `name.abuchen.portfolio/src/`, UI code in `name.abuchen.portfolio.ui/src/`, shared test helpers in `name.abuchen.portfolio.junit/`, core tests in `name.abuchen.portfolio.tests/src/`, REST API tests in `name.abuchen.portfolio.rest.tests/`, UI tests in `name.abuchen.portfolio.ui.tests/`, and SWTBot tests that drive the running application in `name.abuchen.portfolio.ui.swtbot/`. Packaging and installers are under `portfolio-product/`; target platform definitions live in `portfolio-target-definition/`. Docs and contributor references live in `docs/` and `CONTRIBUTING.md`.
 
 ## Build, Test, and Development Commands
 
@@ -14,7 +14,8 @@ Set `JAVA_HOME` to a Java 25 JDK before building; the bundles still target Java 
 - `./mvnw -f portfolio-app/pom.xml verify -Plocal-dev -o -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.junit,:name.abuchen.portfolio.tests -am -amd -Dtest=<fully.qualified.CoreTestClass>`: run one core test class, for example `... -Dtest=name.abuchen.portfolio.datatransfer.pdf.baaderbank.BaaderBankPDFExtractorTest`.
 - `./mvnw -f portfolio-app/pom.xml verify -Plocal-dev -o -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.rest,:name.abuchen.portfolio.bootstrap,:name.abuchen.portfolio.ui,:name.abuchen.portfolio.junit,:name.abuchen.portfolio.ui.tests -am -amd -Dtest=<fully.qualified.UITestClass>`: run one UI test class. Include `:name.abuchen.portfolio.rest` and `:name.abuchen.portfolio.bootstrap` because `name.abuchen.portfolio.ui` requires those OSGi bundles and Tycho does not infer it from `-Dtest`.
 - `./mvnw -f portfolio-app/pom.xml verify -Plocal-dev -o -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.junit,:name.abuchen.portfolio.rest,:name.abuchen.portfolio.rest.tests -am -amd`: run the REST API tests. `name.abuchen.portfolio.rest.tests` is a fragment of `name.abuchen.portfolio.rest`; add `-Dtest=<fully.qualified.RestTestClass>` to run one class.
-- To compile without running tests, use `clean compile` with the same `-pl` list, leaving out the test bundles (`.junit`, `.tests`, `.rest.tests`, `.ui.tests`).
+- `./mvnw -f portfolio-app/pom.xml verify -Plocal-dev,swtbot -Djacoco.skip=false -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.rest,:name.abuchen.portfolio.bootstrap,:name.abuchen.portfolio.ui,:name.abuchen.portfolio.feature,:org.eclipse.swt.patch,:name.abuchen.portfolio.ui.swtbot`: drive the running application with SWTBot and measure the coverage. Meant for releases, not for every change; needs a display. A failing test leaves screenshots and the widget tree in `name.abuchen.portfolio.ui.swtbot/target/failure-report`.
+- To compile without running tests, use `clean compile` with the same `-pl` list, leaving out the test bundles (`.junit`, `.tests`, `.rest.tests`, `.ui.tests`, `.ui.swtbot`).
 
 Eclipse is the preferred IDE for launching the RCP app and JUnit Plug-in Tests.
 
@@ -42,6 +43,6 @@ Leave existing comments alone unless your change makes them wrong. In reviews, f
 
 ## Testing Guidelines
 
-Add or update tests for any business logic change, especially in `name.abuchen.portfolio`. Core coverage belongs in `name.abuchen.portfolio.tests`; UI behavior belongs in `name.abuchen.portfolio.ui.tests`. Prefer focused regression tests over broad fixture churn. If changing importers, include realistic sanitized samples and matching extractor tests.
+Add or update tests for any business logic change, especially in `name.abuchen.portfolio`. Core coverage belongs in `name.abuchen.portfolio.tests`; UI behavior belongs in `name.abuchen.portfolio.ui.tests`; click sequences through the running application belong in `name.abuchen.portfolio.ui.swtbot`. Prefer focused regression tests over broad fixture churn. If changing importers, include realistic sanitized samples and matching extractor tests.
 
 Rules for importers: PDF importers follow `.claude/rules/pdfextractors.md`, CSV broker importers (e.g. `TradeRepublicCSVExtractor`) follow `.claude/rules/csvextractors.md`; the generic CSV import in `datatransfer/csv/` has no rules file. Read the matching file before changing or reviewing an importer.

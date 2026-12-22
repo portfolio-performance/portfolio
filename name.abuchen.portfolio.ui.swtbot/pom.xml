@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>name.abuchen.portfolio</groupId>
+		<artifactId>portfolio-app</artifactId>
+		<version>0.91.1-SNAPSHOT</version>
+		<relativePath>../portfolio-app</relativePath>
+	</parent>
+
+	<artifactId>name.abuchen.portfolio.ui.swtbot</artifactId>
+	<packaging>eclipse-test-plugin</packaging>
+
+	<properties>
+		<sonar.skip>true</sonar.skip>
+		<os.vmargs></os.vmargs>
+		<!-- the locale is fixed because the tests find widgets by their English labels -->
+		<tycho.testArgLine>-Duser.language=en -Duser.country=US -Djdk.xml.elementAttributeLimit=0 -Dportfolio.failure-report.dir=${project.build.directory}/failure-report ${os.vmargs}</tycho.testArgLine>
+	</properties>
+
+	<repositories>
+		<!-- not in the target definition: only this module, which the default build leaves out, needs it -->
+		<repository>
+			<id>swtbot</id>
+			<layout>p2</layout>
+			<url>https://download.eclipse.org/technology/swtbot/releases/4.3.0/</url>
+		</repository>
+	</repositories>
+
+	<profiles>
+		<profile>
+			<id>macos</id>
+			<activation>
+				<os>
+					<family>mac</family>
+				</os>
+			</activation>
+			<properties>
+				<os.vmargs>-XstartOnFirstThread</os.vmargs>
+			</properties>
+		</profile>
+	</profiles>
+
+	<build>
+		<plugins>
+			<plugin>
+				<artifactId>maven-enforcer-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>enforce-versions</id>
+						<phase>none</phase>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>target-platform-configuration</artifactId>
+				<configuration>
+					<!-- the parent removes org.eclipse.ui.ide, but the UI harness of Tycho needs it -->
+					<filters combine.self="override" />
+					<dependency-resolution>
+						<extraRequirements>
+							<requirement>
+								<type>eclipse-feature</type>
+								<id>name.abuchen.portfolio.feature</id>
+								<versionRange>0.0.0</versionRange>
+							</requirement>
+							<requirement>
+								<type>eclipse-feature</type>
+								<id>org.eclipse.e4.rcp</id>
+								<versionRange>0.0.0</versionRange>
+							</requirement>
+						</extraRequirements>
+					</dependency-resolution>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>tycho-surefire-plugin</artifactId>
+				<configuration>
+					<useUIHarness>true</useUIHarness>
+					<!-- SWTBot drives the UI from outside the UI thread -->
+					<useUIThread>false</useUIThread>
+					<product>name.abuchen.portfolio.bootstrap.product</product>
+					<application>org.eclipse.e4.ui.workbench.swt.E4Application</application>
+					<appArgLine>-nl en_US -pluginCustomization ${project.basedir}/plugin_customization.ini</appArgLine>
+					<!-- every run starts like a new installation -->
+					<deleteOsgiDataDirectory>true</deleteOsgiDataDirectory>
+					<!-- same start levels as in name.abuchen.portfolio.product -->
+					<bundleStartLevel>
+						<bundle>
+							<id>org.apache.felix.scr</id>
+							<level>2</level>
+							<autoStart>true</autoStart>
+						</bundle>
+						<bundle>
+							<id>org.apache.aries.spifly.dynamic.bundle</id>
+							<level>2</level>
+							<autoStart>true</autoStart>
+						</bundle>
+						<bundle>
+							<id>com.twelvemonkeys.imageio.bmp</id>
+							<level>4</level>
+							<autoStart>true</autoStart>
+						</bundle>
+					</bundleStartLevel>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report-aggregate</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>report-aggregate</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-checkstyle-plugin</artifactId>
+			</plugin>
+		</plugins>
+	</build>
+</project>
