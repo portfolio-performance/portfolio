@@ -2,6 +2,7 @@ package name.abuchen.portfolio.ui.wizards.datatransfer;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -72,6 +73,7 @@ import name.abuchen.portfolio.ui.util.action.MenuContribution;
 import name.abuchen.portfolio.ui.util.viewers.ColumnViewerSorter;
 import name.abuchen.portfolio.ui.util.viewers.CopyPasteSupport;
 import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
+import name.abuchen.portfolio.util.Pair;
 import name.abuchen.portfolio.util.TextUtil;
 
 public class ExtractedItemsTable
@@ -90,10 +92,16 @@ public class ExtractedItemsTable
 
     private BooleanSupplier removeDividends = () -> false;
 
+    // null if the user cannot change the type
+    private Runnable onTypesChanged;
+
+    private final EntryTypeConverter typeConverter;
+
     public ExtractedItemsTable(Composite parent, Client client, List<ExtractedEntry> entries)
     {
         this.client = client;
         this.entries = entries;
+        this.typeConverter = new EntryTypeConverter(entries);
 
         var layout = new SafeTableColumnLayout();
         parent.setLayout(layout);
@@ -145,8 +153,19 @@ public class ExtractedItemsTable
         this.removeDividends = removeDividends;
     }
 
+    public void setOnTypesChanged(Runnable onTypesChanged)
+    {
+        this.onTypesChanged = onTypesChanged;
+    }
+
+    public List<ExtractedEntry> getAdditionalEntries(ExtractedEntry entry)
+    {
+        return typeConverter.getAdditionalEntries(entry);
+    }
+
     public void refresh()
     {
+        typeConverter.forgetRemovedEntries();
         tableViewer.refresh();
     }
 
@@ -330,6 +349,13 @@ public class ExtractedItemsTable
             }
         });
         layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        addDropDownEditor(column, this::getTypeOptions,
+                        (entry, option) -> typeConverter.getTypeLabel(typeConverter.getOriginalItem(entry), option),
+                        this::getEffectiveType, (entry, option) -> {
+                            typeConverter.changeType(entry, option);
+                            onTypesChanged.run();
+                        });
+
         column = new TableViewerColumn(tableViewer, SWT.RIGHT);
         column.getColumn().setText(Messages.ColumnAmount);
         column.setLabelProvider(new FormattedLabelProvider() // NOSONAR
@@ -478,6 +504,7 @@ public class ExtractedItemsTable
             boolean notDependencyBlocked = entry.getSecurityDependency() == null
                             || entry.getSecurityDependency().isImported()
                             || entry.getSecurityOverride() != null;
+            notDependencyBlocked = notDependencyBlocked && !entry.isExcludedByOwner();
             atLeastOneNotImported = atLeastOneNotImported
                             || (!entry.isImported() && canImport && notDependencyBlocked);
         }
@@ -533,6 +560,9 @@ public class ExtractedItemsTable
         }
 
         manager.add(new Separator());
+
+        if (onTypesChanged != null)
+            showChangeTypeMenu(manager);
 
 
         var accounts = getAccountOptions();
@@ -713,6 +743,23 @@ public class ExtractedItemsTable
         });
     }
 
+    private EntryTypeConverter.TypeOption getEffectiveType(ExtractedEntry entry)
+    {
+        var current = typeConverter.getCurrentType(entry);
+
+        if (current == EntryTypeConverter.TypeOption.ORIGINAL && convertToDelivery.getAsBoolean()
+                        && typeConverter.getOriginalItem(entry).getSubject() instanceof BuySellEntry)
+            return EntryTypeConverter.TypeOption.DELIVERY;
+
+        return current;
+    }
+
+    private List<EntryTypeConverter.TypeOption> getTypeOptions(ExtractedEntry entry)
+    {
+        return onTypesChanged != null ? typeConverter.getTypeOptions(entry, convertToDelivery.getAsBoolean())
+                        : List.of();
+    }
+
     private List<Account> getAccountOptions()
     {
         return client.getActiveAccounts().isEmpty() ? client.getAccounts() : client.getActiveAccounts();
@@ -749,6 +796,40 @@ public class ExtractedItemsTable
             onEntriesChanged.run();
         else
             refresh();
+    }
+
+    private void showChangeTypeMenu(IMenuManager parent)
+    {
+        var options = new LinkedHashMap<String, List<Pair<ExtractedEntry, EntryTypeConverter.TypeOption>>>();
+
+        for (Object element : tableViewer.getStructuredSelection().toList())
+        {
+            var entry = (ExtractedEntry) element;
+            var original = typeConverter.getOriginalItem(entry);
+
+            for (var option : getTypeOptions(entry))
+                options.computeIfAbsent(typeConverter.getTypeLabel(original, option), k -> new ArrayList<>())
+                                .add(new Pair<>(entry, option));
+        }
+
+        if (options.isEmpty())
+            return;
+
+        IMenuManager manager = new MenuManager(Messages.ColumnTransactionType);
+        parent.add(manager);
+
+        for (var option : options.entrySet())
+        {
+            var targets = option.getValue();
+            var isCurrent = targets.stream().allMatch(t -> getEffectiveType(t.getLeft()) == t.getRight());
+
+            manager.add(new MenuContribution(option.getKey(), () -> {
+                for (var target : targets)
+                    typeConverter.changeType(target.getLeft(), target.getRight());
+
+                onTypesChanged.run();
+            }, isCurrent));
+        }
     }
 
     private void selectExistingSecurity(ExtractedEntry entry)

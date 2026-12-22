@@ -301,6 +301,7 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         itemsTable.setOnEntriesChanged(() -> checkEntriesAndRefresh(allEntries));
 
         itemsTable.setImportOptions(this::doConvertToDelivery, this::doRemoveDividends);
+        itemsTable.setOnTypesChanged(this::onTypesChanged);
         cbConvertToDelivery.addSelectionListener(
                         SelectionListener.widgetSelectedAdapter(e -> checkEntriesAndRefresh(allEntries)));
         cbRemoveDividends.addSelectionListener(
@@ -728,6 +729,52 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         preselectDropDowns();
     }
 
+    private void onTypesChanged()
+    {
+        var primarySelection = new HashMap<String, Object>();
+        primaryAccounts.forEach((currency, pair) -> primarySelection.put(currency,
+                        pair.getRight().getStructuredSelection().getFirstElement()));
+
+        var secondarySelection = new HashMap<CurrencyPair, Object>();
+        secondaryAccounts.forEach((currencyPair, pair) -> secondarySelection.put(currencyPair,
+                        pair.getRight().getStructuredSelection().getFirstElement()));
+
+        var portfolioSelection = primaryPortfolio.getStructuredSelection().getFirstElement();
+        var secondaryPortfolioSelection = secondaryPortfolio != null
+                        ? secondaryPortfolio.getStructuredSelection().getFirstElement()
+                        : null;
+
+        populateAccountSelectionContainer(allEntries);
+
+        primaryAccounts.forEach((currency, pair) -> select(pair.getRight(), primarySelection.get(currency)));
+        select(primaryPortfolio, portfolioSelection);
+
+        // the offset dropdowns depend on the selection restored above
+        secondaryAccounts.forEach((currencyPair, pair) -> {
+            if (!select(pair.getRight(), secondarySelection.get(currencyPair)))
+                preselectSecondaryAccount(currencyPair, pair.getRight());
+        });
+
+        if (secondaryPortfolio != null && !select(secondaryPortfolio, secondaryPortfolioSelection))
+            preselectSecondaryPortfolio();
+
+        checkEntriesAndRefresh(allEntries);
+    }
+
+    // returns true if the element is available; does not trigger a selection
+    private boolean select(ComboViewer combo, Object element)
+    {
+        if (element == null)
+            return false;
+
+        var index = ((List<?>) combo.getInput()).indexOf(element);
+        if (index < 0)
+            return false;
+
+        combo.getCombo().select(index);
+        return true;
+    }
+
     private void addTransferToCell()
     {
         var label = new Label(secondaryContainer, SWT.NONE);
@@ -739,6 +786,23 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     {
         checkEntries(entries);
         itemsTable.refresh();
+    }
+
+    // fees and taxes are not imported without their transfer, show the reason on them as well
+    private void markAdditionalEntriesOfFailedTransfers(List<ExtractedEntry> entries)
+    {
+        if (itemsTable == null)
+            return;
+
+        for (var entry : entries)
+        {
+            var errors = entry.getStatus().filter(s -> s.getCode() == ImportAction.Status.Code.ERROR).toList();
+            if (errors.isEmpty())
+                continue;
+
+            for (var additional : itemsTable.getAdditionalEntries(entry))
+                errors.forEach(additional::addStatus);
+        }
     }
 
     /**
@@ -816,6 +880,8 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
                                                                 status.getMessage(), entry.getItem().toString()))));
             }
         }
+
+        markAdditionalEntriesOfFailedTransfers(entries);
 
         errorTableViewer.setInput(allErrors);
     }
