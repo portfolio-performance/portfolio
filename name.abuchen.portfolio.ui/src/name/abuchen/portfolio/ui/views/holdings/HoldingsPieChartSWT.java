@@ -22,9 +22,11 @@ import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
+import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.chart.CircularChart;
 import name.abuchen.portfolio.ui.util.chart.CircularChart.RenderLabelsCenteredInPie;
 import name.abuchen.portfolio.ui.util.chart.CircularChart.RenderLabelsOutsidePie;
+import name.abuchen.portfolio.ui.util.chart.PieColors;
 import name.abuchen.portfolio.ui.views.IPieChart;
 
 public class HoldingsPieChartSWT implements IPieChart
@@ -178,11 +180,11 @@ public class HoldingsPieChartSWT implements IPieChart
 
     private void setColors(ICircularSeries<?> circularSeries, int colorCount)
     {
-        CircularChart.PieColors wheel = new CircularChart.PieColors();
-        Color[] colors = new Color[colorCount];
-        for (int ii = 0; ii < colors.length; ii++)
-            colors[ii] = wheel.next();
-        circularSeries.setColor(colors);
+        var colors = new PieColors();
+        Color[] sliceColors = new Color[colorCount];
+        for (int ii = 0; ii < sliceColors.length; ii++)
+            sliceColors[ii] = Colors.getColor(colors.next());
+        circularSeries.setColor(sliceColors);
     }
 
     private String getNodeLabel(Node node)

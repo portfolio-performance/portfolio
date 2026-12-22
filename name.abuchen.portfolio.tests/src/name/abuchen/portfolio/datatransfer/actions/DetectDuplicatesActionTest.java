@@ -21,9 +21,11 @@ import org.junit.Test;
 import name.abuchen.portfolio.datatransfer.ImportAction.Status.Code;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.money.Values;
@@ -131,6 +133,111 @@ public class DetectDuplicatesActionTest
     }
 
     @Test
+    public void testAccountTransferMatchesExistingDepositOfTargetAccount()
+    {
+        var action = new DetectDuplicatesAction(new Client());
+        var deposit = getTestEntry(AccountTransaction.Type.DEPOSIT);
+
+        var status = action.process(getTransfer(), new Account(), account(deposit));
+        assertThat(status.getCode(), is(Code.WARNING));
+
+        // a deposit on the source account is another transaction
+        status = action.process(getTransfer(), account(deposit), new Account());
+        assertThat(status.getCode(), is(Code.OK));
+    }
+
+    @Test
+    public void testAccountTransferMatchesExistingRemovalOfSourceAccount()
+    {
+        var action = new DetectDuplicatesAction(new Client());
+        var removal = getTestEntry(AccountTransaction.Type.REMOVAL);
+
+        var status = action.process(getTransfer(), account(removal), new Account());
+        assertThat(status.getCode(), is(Code.WARNING));
+
+        // a removal on the target account is another transaction
+        status = action.process(getTransfer(), new Account(), account(removal));
+        assertThat(status.getCode(), is(Code.OK));
+    }
+
+    @Test
+    public void testPortfolioTransferMatchesExistingTransfer()
+    {
+        var security = new Security("Example", "EUR"); //$NON-NLS-1$ //$NON-NLS-2$
+        var source = new Portfolio();
+        var target = new Portfolio();
+
+        var action = new DetectDuplicatesAction(new Client());
+        assertThat(action.process(getTransfer(security), source, target).getCode(), is(Code.OK));
+
+        var existing = getTransfer(security);
+        existing.setSourcePortfolio(source);
+        existing.setTargetPortfolio(target);
+        existing.insert();
+
+        assertThat(action.process(getTransfer(security), source, target).getCode(), is(Code.WARNING));
+
+        // the transfer back is another transaction
+        assertThat(action.process(getTransfer(security), target, source).getCode(), is(Code.OK));
+    }
+
+    @Test
+    public void testPortfolioTransferMatchesExistingDelivery()
+    {
+        var security = new Security("Example", "EUR"); //$NON-NLS-1$ //$NON-NLS-2$
+        var inbound = getTestEntry(PortfolioTransaction.Type.DELIVERY_INBOUND, security);
+        var outbound = getTestEntry(PortfolioTransaction.Type.DELIVERY_OUTBOUND, security);
+
+        var action = new DetectDuplicatesAction(new Client());
+
+        var status = action.process(getTransfer(security), portfolio(outbound), new Portfolio());
+        assertThat(status.getCode(), is(Code.WARNING));
+
+        status = action.process(getTransfer(security), new Portfolio(), portfolio(inbound));
+        assertThat(status.getCode(), is(Code.WARNING));
+
+        // deliveries in the opposite direction are other transactions
+        status = action.process(getTransfer(security), portfolio(inbound), portfolio(outbound));
+        assertThat(status.getCode(), is(Code.OK));
+    }
+
+    @Test
+    public void testDeliveryMatchesExistingPortfolioTransfer()
+    {
+        var security = new Security("Example", "EUR"); //$NON-NLS-1$ //$NON-NLS-2$
+        var inbound = getTestEntry(PortfolioTransaction.Type.DELIVERY_INBOUND, security);
+        var outbound = getTestEntry(PortfolioTransaction.Type.DELIVERY_OUTBOUND, security);
+
+        var source = new Portfolio();
+        var target = new Portfolio();
+        var existing = getTransfer(security);
+        existing.setSourcePortfolio(source);
+        existing.setTargetPortfolio(target);
+        existing.insert();
+
+        var action = new DetectDuplicatesAction(new Client());
+
+        assertThat(action.process(outbound, source).getCode(), is(Code.WARNING));
+        assertThat(action.process(inbound, target).getCode(), is(Code.WARNING));
+
+        assertThat(action.process(inbound, source).getCode(), is(Code.OK));
+        assertThat(action.process(outbound, target).getCode(), is(Code.OK));
+    }
+
+    @Test
+    public void testPortfolioTransferDoesNotMatchPurchaseAndSale()
+    {
+        var security = new Security("Example", "EUR"); //$NON-NLS-1$ //$NON-NLS-2$
+        var purchase = getTestEntry(PortfolioTransaction.Type.BUY, security);
+        var sale = getTestEntry(PortfolioTransaction.Type.SELL, security);
+
+        var action = new DetectDuplicatesAction(new Client());
+
+        var status = action.process(getTransfer(security), portfolio(sale), portfolio(purchase));
+        assertThat(status.getCode(), is(Code.OK));
+    }
+
+    @Test
     public void testDividendWithoutShareCountMatchesExistingDividend()
     {
         var security = new Security("Example", "EUR"); //$NON-NLS-1$ //$NON-NLS-2$
@@ -160,6 +267,41 @@ public class DetectDuplicatesActionTest
         transaction.setDateTime(LocalDateTime.of(2025, 12, 15, 0, 0));
 
         return transaction;
+    }
+
+    private PortfolioTransaction getTestEntry(PortfolioTransaction.Type type, Security security)
+    {
+        var transaction = new PortfolioTransaction();
+        transaction.setType(type);
+        transaction.setSecurity(security);
+        transaction.setShares(10L * Values.Share.factor());
+        transaction.setAmount(1000);
+        transaction.setCurrencyCode("EUR"); //$NON-NLS-1$
+        transaction.setDateTime(LocalDateTime.of(2025, 12, 15, 0, 0));
+
+        return transaction;
+    }
+
+    private AccountTransferEntry getTransfer()
+    {
+        var transfer = new AccountTransferEntry();
+        transfer.setDate(LocalDateTime.of(2025, 12, 15, 0, 0));
+        transfer.setCurrencyCode("EUR"); //$NON-NLS-1$
+        transfer.setAmount(1000);
+
+        return transfer;
+    }
+
+    private PortfolioTransferEntry getTransfer(Security security)
+    {
+        var transfer = new PortfolioTransferEntry();
+        transfer.setSecurity(security);
+        transfer.setDate(LocalDateTime.of(2025, 12, 15, 0, 0));
+        transfer.setShares(10L * Values.Share.factor());
+        transfer.setCurrencyCode("EUR"); //$NON-NLS-1$
+        transfer.setAmount(1000);
+
+        return transfer;
     }
 
     private Account account(AccountTransaction t)

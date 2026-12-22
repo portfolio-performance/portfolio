@@ -27,6 +27,7 @@ import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
+import name.abuchen.portfolio.money.CurrencySubunits;
 import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.Money;
 
@@ -204,6 +205,11 @@ import name.abuchen.portfolio.money.Money;
         if (grossAmount == null || grossAmount.longValue() == 0)
             return Optional.empty();
 
+        // subunit currencies (e.g. GBX and GBP) do not need an exchange rate
+        // in the file
+        if (exchangeRate == null || exchangeRate.compareTo(BigDecimal.ZERO) == 0)
+            exchangeRate = CurrencySubunits.getExchangeRate(currencyCode, amount.getCurrencyCode()).orElse(null);
+
         if (exchangeRate == null || exchangeRate.compareTo(BigDecimal.ZERO) == 0)
         {
             // if no exchange rate is available, try to calculate given the
@@ -220,7 +226,7 @@ import name.abuchen.portfolio.money.Money;
             // create the unit out of given amount, currency, and exchange rate
 
             Money forex = Money.of(currencyCode, Math.abs(grossAmount.longValue()));
-            BigDecimal grossAmountConverted = exchangeRate.multiply(BigDecimal.valueOf(grossAmount));
+            BigDecimal grossAmountConverted = exchangeRate.multiply(BigDecimal.valueOf(forex.getAmount()));
             Money converted = Money.of(amount.getCurrencyCode(), Math.round(grossAmountConverted.doubleValue()));
 
             return Optional.of(new Unit(Unit.Type.GROSS_VALUE, converted, forex, exchangeRate));
@@ -235,6 +241,13 @@ import name.abuchen.portfolio.money.Money;
             return;
 
         var exchangeRate = getBigDecimal(FieldCode.EXCHANGE_RATE, rawValues, field2column);
+
+        // subunit currencies (e.g. GBP and GBX) do not need an exchange rate
+        // in the file
+        if (exchangeRate == null || exchangeRate.compareTo(BigDecimal.ZERO) == 0)
+            exchangeRate = CurrencySubunits.getExchangeRate(transaction.getCurrencyCode(), securityCurrency)
+                            .orElse(null);
+
         if (exchangeRate != null && exchangeRate.compareTo(BigDecimal.ZERO) != 0)
         {
             var grossValue = transaction.getGrossValue();
