@@ -131,13 +131,8 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("shares") //
                                                         .match("^.* Nominal [A-Z]{3} (?<shares>[\\.,\\d]+)$") //
-                                                        .assign((t, v) -> {
-                                                            // @formatter:off
-                                                            // Percentage quotation, workaround for bonds
-                                                            // @formatter:on
-                                                            var shares = asBigDecimal(v.get("shares"));
-                                                            t.setShares(Values.Share.factorize(shares.doubleValue() / 100));
-                                                        }))
+                                                        // Percentage quotation, workaround for bonds
+                                                        .assign((t, v) -> t.setShares(asBondNominal(v.get("shares")))))
                         // @formatter:off
                         // 09:05 MEZ 1447743358 618 14,80 9.146,40 9.120,93
                         // @formatter:on
@@ -368,13 +363,8 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("shares") //
                                                         .match("^(?<shares>[\\.,\\d]+) [A-Z]{3} [A-Z0-9]{6} [A-Z]{2}[A-Z0-9]{9}[0-9]$") //
-                                                        .assign((t, v) -> {
-                                                            // @formatter:off
-                                                            // Percentage quotation, workaround for bonds
-                                                            // @formatter:on
-                                                            var shares = asBigDecimal(v.get("shares"));
-                                                            t.setShares(Values.Share.factorize(shares.doubleValue() / 100));
-                                                        }))
+                                                        // Percentage quotation, workaround for bonds
+                                                        .assign((t, v) -> t.setShares(asBondNominal(v.get("shares")))))
 
                         // @formatter:off
                         // Gutschrift mit Wert 15.12.2014 64,88 EUR
