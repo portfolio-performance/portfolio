@@ -74,4 +74,28 @@ public class ClientFilesTest
 
         assertThat(ClientFiles.isSameFile(file, link), is(true));
     }
+
+    @Test
+    public void parentOfALinkedDirectoryIsTheParentOfItsTarget() throws IOException
+    {
+        var file = folder.newFile("portfolio.xml");
+        var target = folder.newFolder("else", "sub");
+        var elsewhere = folder.newFile("else/portfolio.xml");
+        var link = new File(folder.getRoot(), "link");
+
+        try
+        {
+            Files.createSymbolicLink(link.toPath(), target.toPath());
+        }
+        catch (IOException | UnsupportedOperationException e)
+        {
+            // Windows allows links only in developer mode or as administrator
+            assumeNoException(e);
+        }
+
+        var detour = new File(link, "../portfolio.xml");
+
+        assertThat(ClientFiles.isSameFile(detour, elsewhere), is(true));
+        assertThat(ClientFiles.isSameFile(detour, file), is(false));
+    }
 }

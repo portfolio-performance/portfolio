@@ -3,7 +3,6 @@ package name.abuchen.portfolio.model;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 
 public final class ClientFiles
 {
@@ -17,24 +16,17 @@ public final class ClientFiles
      */
     public static boolean isSameFile(File a, File b)
     {
-        var pathA = normalized(a);
-        var pathB = normalized(b);
-
-        if (pathA.equals(pathB))
-            return true;
+        var pathA = a.toPath().toAbsolutePath();
+        var pathB = b.toPath().toAbsolutePath();
 
         try
         {
+            // before normalizing: past a linked directory, ".." leads to the parent of the link's target
             return Files.isSameFile(pathA, pathB);
         }
         catch (IOException e)
         {
-            return false;
+            return pathA.normalize().equals(pathB.normalize());
         }
-    }
-
-    private static Path normalized(File file)
-    {
-        return file.toPath().toAbsolutePath().normalize();
     }
 }
