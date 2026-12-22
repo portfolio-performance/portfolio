@@ -22,6 +22,7 @@ import name.abuchen.portfolio.ui.util.viewers.DateLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.DateTimeLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.FillerColumn;
 import name.abuchen.portfolio.ui.util.viewers.SharesLabelProvider;
+import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
 import name.abuchen.portfolio.util.TextUtil;
 
 public class TableViewerCSVExporter extends AbstractCSVExporter
@@ -61,7 +62,7 @@ public class TableViewerCSVExporter extends AbstractCSVExporter
             for (TableColumn column : viewer.getTable().getColumns())
             {
                 if (!FillerColumn.isFiller(column))
-                    printer.print(column.getText());
+                    printer.print(ShowHideColumnHelper.getColumnLabel(column));
             }
             printer.println();
 
