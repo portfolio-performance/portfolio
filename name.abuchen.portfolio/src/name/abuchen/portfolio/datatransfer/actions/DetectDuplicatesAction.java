@@ -69,13 +69,21 @@ public class DetectDuplicatesAction implements ImportAction
     @Override
     public Status process(AccountTransferEntry entry, Account source, Account target)
     {
-        return check(entry.getSourceTransaction(), source.getTransactions());
+        // one side may already exist on its own, e.g. as a deposit
+        var status = check(entry.getSourceTransaction(), source.getTransactions());
+        if (status.getCode() != Status.Code.OK)
+            return status;
+        return check(entry.getTargetTransaction(), target.getTransactions());
     }
 
     @Override
     public Status process(PortfolioTransferEntry entry, Portfolio source, Portfolio target)
     {
-        return check(entry.getTargetTransaction(), source.getTransactions());
+        // one side may already exist on its own, e.g. as a delivery
+        var status = check(entry.getSourceTransaction(), source.getTransactions());
+        if (status.getCode() != Status.Code.OK)
+            return status;
+        return check(entry.getTargetTransaction(), target.getTransactions());
     }
 
     public Transaction findInvestmentPlanTransaction(Transaction subject, List<Transaction> transactions)
@@ -137,11 +145,16 @@ public class DetectDuplicatesAction implements ImportAction
     {
         return switch (type)
         {
-            case BUY, DELIVERY_INBOUND -> EnumSet.of(PortfolioTransaction.Type.BUY,
+            case BUY -> EnumSet.of(PortfolioTransaction.Type.BUY, PortfolioTransaction.Type.DELIVERY_INBOUND);
+            case SELL -> EnumSet.of(PortfolioTransaction.Type.SELL, PortfolioTransaction.Type.DELIVERY_OUTBOUND);
+            case TRANSFER_IN -> EnumSet.of(PortfolioTransaction.Type.TRANSFER_IN,
                             PortfolioTransaction.Type.DELIVERY_INBOUND);
-            case SELL, DELIVERY_OUTBOUND -> EnumSet.of(PortfolioTransaction.Type.SELL,
+            case TRANSFER_OUT -> EnumSet.of(PortfolioTransaction.Type.TRANSFER_OUT,
                             PortfolioTransaction.Type.DELIVERY_OUTBOUND);
-            default -> EnumSet.of(type);
+            case DELIVERY_INBOUND -> EnumSet.of(PortfolioTransaction.Type.DELIVERY_INBOUND,
+                            PortfolioTransaction.Type.BUY, PortfolioTransaction.Type.TRANSFER_IN);
+            case DELIVERY_OUTBOUND -> EnumSet.of(PortfolioTransaction.Type.DELIVERY_OUTBOUND,
+                            PortfolioTransaction.Type.SELL, PortfolioTransaction.Type.TRANSFER_OUT);
         };
     }
 
