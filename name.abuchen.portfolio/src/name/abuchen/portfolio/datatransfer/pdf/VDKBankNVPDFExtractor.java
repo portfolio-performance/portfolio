@@ -13,7 +13,6 @@ import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.money.Money;
-import name.abuchen.portfolio.money.Values;
 
 @SuppressWarnings("nls")
 public class VDKBankNVPDFExtractor extends AbstractPDFExtractor
@@ -101,11 +100,8 @@ public class VDKBankNVPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("shares") //
                                                         .match("^Nominaal bedrag: (?<shares>[\\.,\\d]+) [A-Z]{3}$") //
-                                                        .assign((t, v) -> {
-                                                            // Percentage quotation, workaround for bonds
-                                                            var shares = asBigDecimal(v.get("shares"));
-                                                            t.setShares(Values.Share.factorize(shares.doubleValue() / 100));
-                                                        }))
+                                                        // Percentage quotation, workaround for bonds
+                                                        .assign((t, v) -> t.setShares(asBondNominal(v.get("shares")))))
 
                         .oneOf( //
                                         // @formatter:off
