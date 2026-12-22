@@ -201,7 +201,7 @@ public class QuestradeGroupPDFExtractorTest
         // check security
         assertThat(results, hasItem(security( //
                         hasIsin(null), hasWkn(null), hasTicker("XEQT"), //
-                        hasName(null), //
+                        hasName("ISHARES CORE EQUITY ETF"), //
                         hasCurrencyCode("CAD"))));
 
         // check buy sell transaction
@@ -357,7 +357,7 @@ public class QuestradeGroupPDFExtractorTest
         // check security
         assertThat(results, hasItem(security( //
                         hasIsin(null), hasWkn(null), hasTicker("VEQT"), //
-                        hasName(null), //
+                        hasName("VANGUARD ALL-EQUITY ETF"), //
                         hasCurrencyCode("CAD"))));
 
         // check dividend transaction
@@ -391,7 +391,7 @@ public class QuestradeGroupPDFExtractorTest
         // check security
         assertThat(results, hasItem(security( //
                         hasIsin(null), hasWkn(null), hasTicker("XEQT"), //
-                        hasName(null), //
+                        hasName("ISHARES CORE EQUITY ETF"), //
                         hasCurrencyCode("CAD"))));
 
         // check dividend transaction
@@ -425,7 +425,7 @@ public class QuestradeGroupPDFExtractorTest
         // check security
         assertThat(results, hasItem(security( //
                         hasIsin(null), hasWkn(null), hasTicker("XEQT"), //
-                        hasName(null), //
+                        hasName("ISHARES CORE EQUITY ETF"), //
                         hasCurrencyCode("CAD"))));
 
         // check dividend transaction
