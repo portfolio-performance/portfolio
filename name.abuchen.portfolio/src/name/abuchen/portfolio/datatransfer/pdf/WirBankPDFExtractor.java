@@ -26,6 +26,7 @@ import name.abuchen.portfolio.money.Values;
 public class WirBankPDFExtractor extends AbstractPDFExtractor
 {
     private static final String ATTRIBUTE_SECURITY_CURRENCY = "security_currency";
+    private static final String ATTRIBUTE_SHARES = "shares";
     private static final String ATTRIBUTE_GROSS = "gross";
     private static final String ATTRIBUTE_FX_GROSS = "fx_gross";
     private static final String ATTRIBUTE_EXCHANGE_RATE = "exchange_rate";
@@ -362,7 +363,15 @@ public class WirBankPDFExtractor extends AbstractPDFExtractor
                         .section("shares") //
                         .find("(Dividendenart|Aussch.ttungsart|Type of (dividend|distribution)|Type de dividende):.*") //
                         .match("^(?<shares>[\\.,\\d]+) (Anteile|Qty|Ant|parts|units|actions)?.*$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
+                        .assign((t, v) -> {
+                            var shares = asShares(v.get("shares"));
+
+                            // the UI does not support shares on tax refunds, keep them only to find the dividend
+                            if (t.getType() == AccountTransaction.Type.TAX_REFUND)
+                                v.getTransactionContext().putString(ATTRIBUTE_SHARES, Long.toString(shares));
+                            else
+                                t.setShares(shares);
+                        })
 
                         // @formatter:off
                         // Gutgeschriebener Betrag: Valuta 04.02.2022 CHF 31.44
@@ -454,6 +463,7 @@ public class WirBankPDFExtractor extends AbstractPDFExtractor
     private void storeItemData(Item item, PDFParser.TransactionContext context)
     {
         item.setData(ATTRIBUTE_SECURITY_CURRENCY, context.get(ATTRIBUTE_SECURITY_CURRENCY));
+        item.setData(ATTRIBUTE_SHARES, context.get(ATTRIBUTE_SHARES));
         item.setData(ATTRIBUTE_GROSS, context.get(ATTRIBUTE_GROSS));
         item.setData(ATTRIBUTE_FX_GROSS, context.get(ATTRIBUTE_FX_GROSS));
         item.setData(ATTRIBUTE_EXCHANGE_RATE, context.get(ATTRIBUTE_EXCHANGE_RATE));
@@ -492,6 +502,7 @@ public class WirBankPDFExtractor extends AbstractPDFExtractor
                         .filter(i -> !i.isFailure()) //
                         .forEach(refundItem -> {
                             var refund = (AccountTransaction) refundItem.getSubject();
+                            var refundShares = refundItem.getData(ATTRIBUTE_SHARES);
 
                             if (refund.getSecurity() == null
                                             || refund.getCurrencyCode().equals(refund.getSecurity().getCurrencyCode())
@@ -504,7 +515,7 @@ public class WirBankPDFExtractor extends AbstractPDFExtractor
                                                             && tx.getType() == AccountTransaction.Type.DIVIDENDS
                                                             && tx.getSecurity() == refund.getSecurity()
                                                             && tx.getDateTime().equals(refund.getDateTime())
-                                                            && tx.getShares() == refund.getShares()) //
+                                                            && Long.toString(tx.getShares()).equals(refundShares)) //
                                             .map(i -> ((AccountTransaction) i.getSubject())
                                                             .getUnit(Unit.Type.GROSS_VALUE))
                                             .flatMap(Optional::stream) //

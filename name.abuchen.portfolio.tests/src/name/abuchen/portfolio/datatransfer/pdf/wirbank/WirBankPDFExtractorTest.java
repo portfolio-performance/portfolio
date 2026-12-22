@@ -1800,7 +1800,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2025-05-27"), hasShares(2.128), //
+                        hasDate("2025-05-27"), //
                         hasSource("Steuerrueckerstattung10.txt"), //
                         hasNote("Rückerstattung Quellensteuer"), //
                         hasAmount("CHF", 0.82), hasGrossValue("CHF", 0.82), //
@@ -1865,7 +1865,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2025-05-27"), hasShares(2.128), //
+                        hasDate("2025-05-27"), //
                         hasSource("Steuerrueckerstattung10.txt"), //
                         hasNote("Rückerstattung Quellensteuer"), //
                         hasAmount("CHF", 0.82), hasGrossValue("CHF", 0.82), //
@@ -1930,7 +1930,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2025-05-27"), hasShares(2.128), //
+                        hasDate("2025-05-27"), //
                         hasSource("Steuerrueckerstattung10.txt"), //
                         hasNote("Rückerstattung Quellensteuer"), //
                         hasAmount("CHF", 0.82), hasGrossValue("CHF", 0.82), //
@@ -2073,7 +2073,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-05-28"), hasShares(0.196), //
+                        hasDate("2026-05-28"), //
                         hasSource("Steuerrueckerstattung09_English.txt"), //
                         hasNote("Refund Swiss withholding tax"), //
                         hasAmount("CHF", 0.05), hasGrossValue("CHF", 0.05), //
@@ -2409,7 +2409,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2022-05-23"), hasShares(0.966), //
+                        hasDate("2022-05-23"), //
                         hasSource("Steuerrueckerstattung01.txt"), //
                         hasNote("Rückerstattung Quellensteuer"), //
                         hasAmount("CHF", 11.59), hasGrossValue("CHF", 11.59), //
@@ -2443,7 +2443,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2020-02-27"), hasShares(0.353), //
+                        hasDate("2020-02-27"), //
                         hasSource("Steuerrueckerstattung02.txt"), //
                         hasNote("Rückerstattung Quellensteuer"), //
                         hasAmount("CHF", 5.73), hasGrossValue("CHF", 5.73), //
@@ -2477,7 +2477,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2020-02-27"), hasShares(0.154), //
+                        hasDate("2020-02-27"), //
                         hasSource("Steuerrueckerstattung03.txt"), //
                         hasNote("Rückerstattung Quellensteuer"), //
                         hasAmount("CHF", 1.36), hasGrossValue("CHF", 1.36), //
@@ -2513,7 +2513,7 @@ public class WirBankPDFExtractorTest
         assertThat(results, hasItem(withFailureMessage( //
                         Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         taxRefund( //
-                                        hasDate("2020-02-27"), hasShares(0.154), //
+                                        hasDate("2020-02-27"), //
                                         hasSource("Steuerrueckerstattung03.txt"), //
                                         hasNote("Rückerstattung Quellensteuer"), //
                                         hasAmount("CHF", 1.36), hasGrossValue("CHF", 1.36), //
@@ -2560,7 +2560,7 @@ public class WirBankPDFExtractorTest
         assertThat(results, hasItem(withFailureMessage( //
                         Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         taxRefund( //
-                                        hasDate("2020-02-27"), hasShares(0.154), //
+                                        hasDate("2020-02-27"), //
                                         hasSource("Steuerrueckerstattung03.txt"), //
                                         hasNote("Rückerstattung Quellensteuer"), //
                                         hasAmount("CHF", 1.36), hasGrossValue("CHF", 1.36), //
@@ -2595,7 +2595,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2021-02-25"), hasShares(1.841), //
+                        hasDate("2021-02-25"), //
                         hasSource("Steuerrueckerstattung04_English.txt"), //
                         hasNote("Refund withholding tax"), //
                         hasAmount("CHF", 17.28), hasGrossValue("CHF", 17.28), //
@@ -2630,7 +2630,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2022-05-23"), hasShares(0.104), //
+                        hasDate("2022-05-23"), //
                         hasSource("Steuerrueckerstattung05_English.txt"), //
                         hasNote("Refund withholding tax"), //
                         hasAmount("CHF", 1.65), hasGrossValue("CHF", 1.65), //
@@ -2665,7 +2665,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2023-08-25"), hasShares(0.423), //
+                        hasDate("2023-08-25"), //
                         hasSource("Steuerrueckerstattung06_English.txt"), //
                         hasNote("Refund withholding tax"), //
                         hasAmount("CHF", 0.34), hasGrossValue("CHF", 0.34), //
@@ -2699,7 +2699,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2024-04-19"), hasShares(0.431), //
+                        hasDate("2024-04-19"), //
                         hasSource("Steuerrueckerstattung07.txt"), //
                         hasNote("Rückerstattung Quellensteuer"), //
                         hasAmount("CHF", 0.05), hasGrossValue("CHF", 0.05), //
@@ -2735,7 +2735,7 @@ public class WirBankPDFExtractorTest
         assertThat(results, hasItem(withFailureMessage( //
                         Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         taxRefund( //
-                                        hasDate("2024-04-19"), hasShares(0.431), //
+                                        hasDate("2024-04-19"), //
                                         hasSource("Steuerrueckerstattung07.txt"), //
                                         hasNote("Rückerstattung Quellensteuer"), //
                                         hasAmount("CHF", 0.05), hasGrossValue("CHF", 0.05), //
@@ -2769,7 +2769,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-05-29"), hasShares(1.034), //
+                        hasDate("2026-05-29"), //
                         hasSource("Steuerrueckerstattung08.txt"), //
                         hasNote("Rückerstattung Verrechnungssteuer"), //
                         hasAmount("CHF", 17.36), hasGrossValue("CHF", 17.36), //
@@ -2804,7 +2804,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-05-28"), hasShares(0.196), //
+                        hasDate("2026-05-28"), //
                         hasSource("Steuerrueckerstattung09_English.txt"), //
                         hasNote("Refund Swiss withholding tax"), //
                         hasAmount("CHF", 0.05), hasGrossValue("CHF", 0.05), //
@@ -2838,7 +2838,7 @@ public class WirBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2025-05-27"), hasShares(2.128), //
+                        hasDate("2025-05-27"), //
                         hasSource("Steuerrueckerstattung10.txt"), //
                         hasNote("Rückerstattung Quellensteuer"), //
                         hasAmount("CHF", 0.82), hasGrossValue("CHF", 0.82), //
@@ -2874,7 +2874,7 @@ public class WirBankPDFExtractorTest
         assertThat(results, hasItem(withFailureMessage( //
                         Messages.MsgErrorTransactionSkipIfDetailsMissing, //
                         taxRefund( //
-                                        hasDate("2025-05-27"), hasShares(2.128), //
+                                        hasDate("2025-05-27"), //
                                         hasSource("Steuerrueckerstattung10.txt"), //
                                         hasNote("Rückerstattung Quellensteuer"), //
                                         hasAmount("CHF", 0.82), hasGrossValue("CHF", 0.82), //
@@ -2910,7 +2910,7 @@ public class WirBankPDFExtractorTest
         assertThat(results, hasItem(withFailureMessage( //
                         Messages.MsgErrorTransactionOrderCancellationUnsupported, //
                         taxRefund( //
-                                        hasDate("2022-05-23"), hasShares(0.515), //
+                                        hasDate("2022-05-23"), //
                                         hasSource("DividendeStorno01.txt"), //
                                         hasNote("Refund withholding tax"), //
                                         hasAmount("CHF", 6.18), hasGrossValue("CHF", 6.18), //
