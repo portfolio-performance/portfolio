@@ -330,14 +330,18 @@ public final class ColumnViewerSorter
             if (viewerColumn instanceof TableViewerColumn tableViewerColumn)
             {
                 TableColumn c = tableViewerColumn.getColumn();
+                TableColumn previous = c.getParent().getSortColumn();
                 c.getParent().setSortColumn(c);
                 c.getParent().setSortDirection(direction);
+                ShowHideColumnHelper.updateSortColumn(c.getParent(), previous, c);
             }
             else if (viewerColumn instanceof TreeViewerColumn treeViewerColumn)
             {
                 TreeColumn c = treeViewerColumn.getColumn();
+                TreeColumn previous = c.getParent().getSortColumn();
                 c.getParent().setSortColumn(c);
                 c.getParent().setSortDirection(direction);
+                ShowHideColumnHelper.updateSortColumn(c.getParent(), previous, c);
             }
 
             if (columnViewer.getComparator() == this)
