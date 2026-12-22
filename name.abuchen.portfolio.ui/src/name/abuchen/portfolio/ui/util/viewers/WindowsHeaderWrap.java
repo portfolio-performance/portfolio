@@ -399,6 +399,9 @@ final class WindowsHeaderWrap
         try
         {
             var code = n.notifyCode(lParam, header.hwndHeader);
+            if (code == n.hdnDividerDblClick)
+                return fitColumn(header, n.readHeaderItem(lParam), hwnd, msg, wParam, lParam);
+
             if (code == n.nmCustomDraw)
             {
                 draw = n.readCustomDraw(lParam);
@@ -486,6 +489,61 @@ final class WindowsHeaderWrap
             mixed |= (from + (to - from) * percent / 100) << shift;
         }
         return mixed;
+    }
+
+    /**
+     * Lets SWT fit the column with only the longer line as label. The text is set
+     * with {@code setText}, because either SWT (from {@code Item.text}) or the native
+     * list view (from the native item) measures it. Calls SWT's procedure once.
+     */
+    private static long fitColumn(Header header, int index, long hwnd, int msg, long wParam, long lParam)
+                    throws ReflectiveOperationException
+    {
+        var columns = columns(header.control);
+        var column = index >= 0 && index < columns.length ? columns[index] : null;
+        if (column == null)
+            return natives.callWindowProc(header.oldParentProc, hwnd, msg, wParam, lParam);
+
+        var line = ShowHideColumnHelper.headerLineToFit(column, header.control);
+        var label = column.getText();
+        if (line != null)
+            column.setText(line); // may throw: SWT not called yet
+
+        // from here on SWT has been called: never throw, never call it again
+        long result;
+        try
+        {
+            result = natives.callWindowProc(header.oldParentProc, hwnd, msg, wParam, lParam);
+        }
+        finally
+        {
+            if (line != null)
+                restoreLabel(column, line, label);
+        }
+
+        try
+        {
+            ShowHideColumnHelper.completeFit(column, header.control, line);
+        }
+        catch (RuntimeException e)
+        {
+            fail(e);
+        }
+        return result;
+    }
+
+    private static void restoreLabel(Item column, String line, String label)
+    {
+        try
+        {
+            // a resize during the fit may already have set a new label
+            if (!column.isDisposed() && line.equals(column.getText()))
+                column.setText(label);
+        }
+        catch (RuntimeException e)
+        {
+            fail(e);
+        }
     }
 
     private static long itemPrepaintWithoutSwt(Header header, CustomDraw draw)
@@ -704,6 +762,11 @@ final class WindowsHeaderWrap
         private final Field sizeCx;
         private final Field sizeCy;
 
+        private final Constructor<?> newHeaderNotification;
+        private final Method readHeaderNotification;
+        private final int headerNotificationSize;
+        private final Field headerItem;
+
         private final Constructor<?> newCustomDraw;
         private final int customDrawSize;
         private final Field cdStage;
@@ -733,6 +796,7 @@ final class WindowsHeaderWrap
         private final int wmGetFont;
         private final int wmNotify;
         private final int nmCustomDraw;
+        private final int hdnDividerDblClick;
         private final int wmMouseMove;
         private final int wmMouseLeave;
         private final int wmLButtonDown;
@@ -768,6 +832,7 @@ final class WindowsHeaderWrap
             var size = Class.forName("org.eclipse.swt.internal.win32.SIZE");
             var textMetric = Class.forName("org.eclipse.swt.internal.win32.TEXTMETRIC");
             var customDraw = Class.forName("org.eclipse.swt.internal.win32.NMCUSTOMDRAW");
+            var headerNotification = Class.forName("org.eclipse.swt.internal.win32.NMHEADER");
 
             callWindowProc = MethodHandles.publicLookup().unreflect(
                             os.getMethod("CallWindowProc", long.class, long.class, int.class, long.class, long.class));
@@ -816,6 +881,11 @@ final class WindowsHeaderWrap
             sizeCx = size.getField("cx");
             sizeCy = size.getField("cy");
 
+            newHeaderNotification = headerNotification.getConstructor();
+            readHeaderNotification = os.getMethod("MoveMemory", headerNotification, long.class, int.class);
+            headerNotificationSize = headerNotification.getField("sizeof").getInt(null);
+            headerItem = headerNotification.getField("iItem");
+
             newCustomDraw = customDraw.getConstructor();
             customDrawSize = customDraw.getField("sizeof").getInt(null);
             cdStage = customDraw.getField("dwDrawStage");
@@ -833,6 +903,7 @@ final class WindowsHeaderWrap
             wmGetFont = os.getField("WM_GETFONT").getInt(null);
             wmNotify = os.getField("WM_NOTIFY").getInt(null);
             nmCustomDraw = os.getField("NM_CUSTOMDRAW").getInt(null);
+            hdnDividerDblClick = os.getField("HDN_DIVIDERDBLCLICK").getInt(null);
             wmMouseMove = os.getField("WM_MOUSEMOVE").getInt(null);
             wmMouseLeave = os.getField("WM_MOUSELEAVE").getInt(null);
             wmLButtonDown = os.getField("WM_LBUTTONDOWN").getInt(null);
@@ -1092,6 +1163,13 @@ final class WindowsHeaderWrap
             var header = new long[NMHDR_LONGS];
             readLongs.invoke(null, header, nmhdr, NMHDR_LONGS * Long.BYTES);
             return header[0] == hwndHeader ? (int) header[2] : 0;
+        }
+
+        int readHeaderItem(long nmheader) throws ReflectiveOperationException
+        {
+            var notification = newHeaderNotification.newInstance();
+            readHeaderNotification.invoke(null, notification, nmheader, headerNotificationSize);
+            return headerItem.getInt(notification);
         }
 
         CustomDraw readCustomDraw(long lParam) throws ReflectiveOperationException

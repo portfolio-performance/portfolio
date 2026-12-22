@@ -54,6 +54,19 @@ final class HeaderLabelWrap
         return join(words, 0, fillTo) + NEWLINE + join(words, fillTo, words.length);
     }
 
+    /** Returns the longer line of the split whose longer line is the shortest. */
+    static String longerLineOfBalancedSplit(String label, ToIntFunction<String> width)
+    {
+        var words = label.split(SPACE);
+        if (words.length < 2)
+            return label;
+
+        var splitAt = balancedSplit(words, width);
+        var line1 = join(words, 0, splitAt);
+        var line2 = join(words, splitAt, words.length);
+        return width.applyAsInt(line1) >= width.applyAsInt(line2) ? line1 : line2;
+    }
+
     /** Returns the number of words on the first line. Expects at least two words. */
     private static int balancedSplit(String[] words, ToIntFunction<String> width)
     {

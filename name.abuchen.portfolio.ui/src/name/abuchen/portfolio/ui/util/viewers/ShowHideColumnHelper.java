@@ -1,12 +1,14 @@
 package name.abuchen.portfolio.ui.util.viewers;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 import java.util.stream.Stream;
 
@@ -39,9 +41,12 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Item;
 import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.ScrollBar;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.TableItem;
+import org.eclipse.swt.widgets.Tree;
 import org.eclipse.swt.widgets.TreeColumn;
 import org.eclipse.swt.widgets.TreeItem;
 import org.eclipse.swt.widgets.Widget;
@@ -187,6 +192,31 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             WindowsHeaderWrap.update(policy.getViewer().getControl());
     }
 
+    /**
+     * Returns the line by which a column is fitted on a double click on its divider,
+     * so that a long label keeps two lines, or null if the label cannot wrap.
+     */
+    static String headerLineToFit(Item column, Control measureControl)
+    {
+        if (!(column.getData(REFLOW_KEY) instanceof Runnable))
+            return null;
+
+        var label = (String) column.getData(WRAP_LABEL_KEY);
+        if (label == null || !label.contains(" ")) //$NON-NLS-1$
+            return null;
+
+        var gc = new GC(measureControl);
+        try
+        {
+            useHeaderFont(gc, measureControl);
+            return HeaderLabelWrap.longerLineOfBalancedSplit(label, text -> gc.textExtent(text).x);
+        }
+        finally
+        {
+            gc.dispose();
+        }
+    }
+
     /** Returns 0 on macOS, where the measurement includes the margin, see the reflow. */
     private static int headerLabelMargin(Control control, Item column)
     {
@@ -198,11 +228,111 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         return 0;
     }
 
+    private static int cellMargin(Control control)
+    {
+        if (Platform.OS_LINUX.equals(Platform.getOS()))
+            return LinuxHeaderWrap.cellMargin();
+        return WindowsHeaderWrap.labelMargin(control);
+    }
+
     /** Only GTK draws the header in another font than the control. */
     private static void useHeaderFont(GC gc, Control control)
     {
         if (Platform.OS_LINUX.equals(Platform.getOS()))
             gc.setFont(LinuxHeaderWrap.headerFont(control));
+    }
+
+    /**
+     * Widens the column until the header and all cells fit, then wraps the label. The
+     * native fit ignores the font of the cells (bold sums) and cuts off some cells
+     * with images. Cells of virtual tables are skipped, measuring would create them.
+     *
+     * @param line
+     *            the result of {@link #headerLineToFit(Item, Control)}
+     */
+    static void completeFit(Item column, Control control, String line)
+    {
+        if (column.isDisposed() || control.isDisposed())
+            return;
+
+        var needed = 0;
+
+        var gc = new GC(control);
+        try
+        {
+            var headerText = line != null ? line : getColumnLabel(column);
+            if (!headerText.isEmpty())
+            {
+                useHeaderFont(gc, control);
+                needed = gc.textExtent(headerText).x + headerLabelMargin(control, column);
+            }
+            if ((control.getStyle() & SWT.VIRTUAL) == 0)
+                needed = Math.max(needed, widestCell(column, control, gc) + cellMargin(control));
+        }
+        finally
+        {
+            gc.dispose();
+        }
+
+        if (getWidth(column) < needed)
+            setWidth(column, needed);
+
+        if (column.getData(REFLOW_KEY) instanceof Runnable reflow)
+            reflow.run();
+    }
+
+    /** Returns the width without the right margin. Trees count expanded items only. */
+    private static int widestCell(Item column, Control control, GC gc)
+    {
+        var widest = 0;
+
+        if (control instanceof Table table && column instanceof TableColumn tableColumn)
+        {
+            var index = table.indexOf(tableColumn);
+            var left = columnLeft(index, table.getColumnOrder(), table::getColumn, table.getHorizontalBar());
+            for (TableItem item : table.getItems())
+            {
+                var text = item.getText(index);
+                if (text.isEmpty())
+                    continue;
+                gc.setFont(item.getFont(index));
+                widest = Math.max(widest, item.getTextBounds(index).x - left + gc.textExtent(text).x);
+            }
+        }
+        else if (control instanceof Tree tree && column instanceof TreeColumn treeColumn)
+        {
+            var index = tree.indexOf(treeColumn);
+            var left = columnLeft(index, tree.getColumnOrder(), tree::getColumn, tree.getHorizontalBar());
+            var pending = new ArrayList<TreeItem>(Arrays.asList(tree.getItems()));
+            while (!pending.isEmpty())
+            {
+                var item = pending.remove(pending.size() - 1);
+                if (item.getExpanded())
+                    pending.addAll(Arrays.asList(item.getItems()));
+
+                var text = item.getText(index);
+                if (text.isEmpty())
+                    continue;
+                gc.setFont(item.getFont(index));
+                widest = Math.max(widest, item.getTextBounds(index).x - left + gc.textExtent(text).x);
+            }
+        }
+
+        return widest;
+    }
+
+    /** Returns the left edge of the column in the client area. */
+    private static int columnLeft(int index, int[] order, IntFunction<Item> columnAt,
+                    ScrollBar horizontalBar)
+    {
+        var left = horizontalBar != null ? -horizontalBar.getSelection() : 0;
+        for (int ii : order)
+        {
+            if (ii == index)
+                break;
+            left += getWidth(columnAt.apply(ii));
+        }
+        return left;
     }
 
     /**
@@ -349,7 +479,10 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         if (isWindows)
             WindowsHeaderWrap.attach(measureControl);
         else if (isLinux)
+        {
             LinuxHeaderWrap.alignLines(column);
+            LinuxHeaderWrap.attach(measureControl);
+        }
 
         if (column instanceof TableColumn tc)
             tc.addControlListener(ControlListener.controlResizedAdapter(e -> reflow.run()));

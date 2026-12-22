@@ -115,4 +115,29 @@ public class HeaderLabelWrapTest
         assertThat(grown, is("aaaaaaa bb\ncccccccccc"));
         assertThat(HeaderLabelWrap.wrap("aaaaaaa bb cccccccccc", grown, 9, 8, true, WIDTH), is(grown));
     }
+
+    @Test
+    public void testLongerLineOfBalancedSplit()
+    {
+        assertThat(HeaderLabelWrap.longerLineOfBalancedSplit(LONG_LABEL, WIDTH), is("Kursgewinn (GLD)"));
+        assertThat(HeaderLabelWrap.longerLineOfBalancedSplit("Div% 1 Jahr", WIDTH), is("1 Jahr"));
+        // "Gewinn /" (8) | "Verlust" (7) beats "Gewinn" (6) | "/ Verlust" (9)
+        assertThat(HeaderLabelWrap.longerLineOfBalancedSplit("Gewinn / Verlust", WIDTH), is("Gewinn /"));
+    }
+
+    @Test
+    public void testLongerLineOfBalancedSplitOfLabelWithoutSpaceIsTheLabel()
+    {
+        assertThat(HeaderLabelWrap.longerLineOfBalancedSplit("Kontostand", WIDTH), is("Kontostand"));
+    }
+
+    @Test
+    public void testBalancedSplitWrapsIntoTwoLinesThatFit()
+    {
+        var line = HeaderLabelWrap.longerLineOfBalancedSplit(LONG_LABEL, WIDTH);
+        var wrapped = wrap(LONG_LABEL, LONG_LABEL, line.length());
+
+        for (String part : wrapped.split("\n"))
+            assertThat(part + " fits", part.length() <= line.length(), is(true));
+    }
 }
