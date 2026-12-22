@@ -171,6 +171,7 @@ public class Messages extends NLS
     public static String LabelNoCurrencyDescription;
     public static String LabelOtherCategory;
     public static String LabelPotentialDuplicate;
+    public static String LabelPotentialDuplicateOneSide;
     public static String LabelQuotation;
     public static String LabelRealizedCapitalGains;
     public static String LabelRemovals;

@@ -7,6 +7,7 @@ import java.beans.BeanInfo;
 import java.beans.IntrospectionException;
 import java.beans.Introspector;
 import java.beans.PropertyDescriptor;
+import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import java.util.Set;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ImportAction.Status.Code;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
@@ -238,6 +240,42 @@ public class DetectDuplicatesActionTest
     }
 
     @Test
+    public void testAccountTransferNamesTheOnlyExistingSide()
+    {
+        var source = account(getTestEntry(AccountTransaction.Type.REMOVAL));
+        source.setName("Source"); //$NON-NLS-1$
+        var target = account(getTestEntry(AccountTransaction.Type.DEPOSIT));
+        target.setName("Target"); //$NON-NLS-1$
+
+        var action = new DetectDuplicatesAction(new Client());
+
+        assertThat(action.process(getTransfer(), source, new Account()).getMessage(),
+                        is(oneSideExists(AccountTransaction.Type.REMOVAL, "Source"))); //$NON-NLS-1$
+        assertThat(action.process(getTransfer(), new Account(), target).getMessage(),
+                        is(oneSideExists(AccountTransaction.Type.DEPOSIT, "Target"))); //$NON-NLS-1$
+        assertThat(action.process(getTransfer(), source, target).getMessage(), is(Messages.LabelPotentialDuplicate));
+    }
+
+    @Test
+    public void testPortfolioTransferNamesTheOnlyExistingSide()
+    {
+        var security = new Security("Example", "EUR"); //$NON-NLS-1$ //$NON-NLS-2$
+        var source = portfolio(getTestEntry(PortfolioTransaction.Type.DELIVERY_OUTBOUND, security));
+        source.setName("Source"); //$NON-NLS-1$
+        var target = portfolio(getTestEntry(PortfolioTransaction.Type.DELIVERY_INBOUND, security));
+        target.setName("Target"); //$NON-NLS-1$
+
+        var action = new DetectDuplicatesAction(new Client());
+
+        assertThat(action.process(getTransfer(security), source, new Portfolio()).getMessage(),
+                        is(oneSideExists(PortfolioTransaction.Type.DELIVERY_OUTBOUND, "Source"))); //$NON-NLS-1$
+        assertThat(action.process(getTransfer(security), new Portfolio(), target).getMessage(),
+                        is(oneSideExists(PortfolioTransaction.Type.DELIVERY_INBOUND, "Target"))); //$NON-NLS-1$
+        assertThat(action.process(getTransfer(security), source, target).getMessage(),
+                        is(Messages.LabelPotentialDuplicate));
+    }
+
+    @Test
     public void testDividendWithoutShareCountMatchesExistingDividend()
     {
         var security = new Security("Example", "EUR"); //$NON-NLS-1$ //$NON-NLS-2$
@@ -280,6 +318,11 @@ public class DetectDuplicatesActionTest
         transaction.setDateTime(LocalDateTime.of(2025, 12, 15, 0, 0));
 
         return transaction;
+    }
+
+    private String oneSideExists(Enum<?> type, String owner)
+    {
+        return MessageFormat.format(Messages.LabelPotentialDuplicateOneSide, type, owner);
     }
 
     private AccountTransferEntry getTransfer()
