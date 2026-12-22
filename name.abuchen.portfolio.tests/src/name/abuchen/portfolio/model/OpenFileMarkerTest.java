@@ -4,6 +4,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.Assume.assumeNoException;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -13,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongPredicate;
 
 import org.junit.Before;
@@ -241,6 +243,45 @@ public class OpenFileMarkerTest
         marker.release();
 
         assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow().host(), is("beta"));
+    }
+
+    @Test
+    public void releaseKeepsTheHolderOfAMarkerAcquiredAgainAtItsPath() throws IOException
+    {
+        var older = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        try
+        {
+            Files.delete(markerPath());
+        }
+        catch (IOException e)
+        {
+            older.release();
+            assumeNoException("file system refuses to delete an open file", e);
+        }
+        var newer = OpenFileMarker.acquire(clientFile, context("alpha", 43));
+        if (newer.isEmpty())
+            older.release();
+        assumeTrue("file system refuses to create a file in place of a deleted open one", newer.isPresent());
+
+        try
+        {
+            older.release();
+
+            var sharedLockAttempts = new AtomicInteger();
+            var counting = new OpenFileMarker.Context("alpha", 7, p -> false, (channel, shared) -> {
+                if (shared)
+                    sharedLockAttempts.incrementAndGet();
+                return OpenFileMarker.Context.SYSTEM.locker().tryLock(channel, shared);
+            }, Clock.fixed(NOW, ZoneOffset.UTC));
+
+            assertThat(OpenFileMarker.holder(clientFile, counting).orElseThrow().pid(), is(43L));
+            // probing the lock would open and close a channel, which frees the newer marker's lock on Linux and macOS
+            assertThat(sharedLockAttempts.get(), is(0));
+        }
+        finally
+        {
+            newer.get().release();
+        }
     }
 
     @Test

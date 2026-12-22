@@ -87,21 +87,26 @@ public final class OpenFileMarker
      * Markers this JVM holds. On Linux and macOS closing any channel on a file
      * frees every lock the process has on it, so these are never opened again.
      */
-    private static final Map<Path, Holder> HELD_HERE = new ConcurrentHashMap<>();
+    private static final Map<Path, OpenFileMarker> HELD_HERE = new ConcurrentHashMap<>();
 
     private final FileChannel channel;
     private final FileLock lock;
     private final Path marker;
     private final String written;
     private final Object fileKey;
+    private final Path heldKey;
+    private final Holder heldBy;
 
-    private OpenFileMarker(Path marker, FileChannel channel, FileLock lock, String written, Object fileKey)
+    private OpenFileMarker(Path marker, FileChannel channel, FileLock lock, String written, Object fileKey,
+                    Holder heldBy)
     {
         this.marker = marker;
         this.channel = channel;
         this.lock = lock;
         this.written = written;
         this.fileKey = fileKey;
+        this.heldKey = identity(marker);
+        this.heldBy = heldBy;
     }
 
     public static Optional<Holder> holder(Path clientFile)
@@ -117,7 +122,7 @@ public final class OpenFileMarker
 
         var heldHere = HELD_HERE.get(identity(marker));
         if (heldHere != null)
-            return Optional.of(heldHere);
+            return Optional.of(heldHere.heldBy);
 
         Map<String, String> fields;
         try
@@ -216,9 +221,11 @@ public final class OpenFileMarker
             channel.force(false);
             var fileKey = fileKey(marker);
 
-            HELD_HERE.put(identity(marker), new Holder(marker, context.host().isBlank() ? null : context.host(), context.pid(),
-                            context.clock().instant()));
-            return Optional.of(new OpenFileMarker(marker, channel, lock, written, fileKey));
+            var heldBy = new Holder(marker, context.host().isBlank() ? null : context.host(), context.pid(),
+                            context.clock().instant());
+            var acquired = new OpenFileMarker(marker, channel, lock, written, fileKey, heldBy);
+            HELD_HERE.put(acquired.heldKey, acquired);
+            return Optional.of(acquired);
         }
         catch (IOException e)
         {
@@ -284,7 +291,8 @@ public final class OpenFileMarker
                 // closing the channel releases the lock as well
             }
             closeQuietly(channel);
-            HELD_HERE.values().removeIf(h -> h.marker().equals(marker));
+            // a newer marker at the same path may have replaced this one's entry
+            HELD_HERE.remove(heldKey, this);
         }
     }
 
