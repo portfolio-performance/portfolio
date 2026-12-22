@@ -215,4 +215,72 @@ public class ClientFileClaimTest
             claim.release();
         }
     }
+
+    @Test
+    public void retryClaimsAFileOnceItsHolderHasClosedIt() throws IOException
+    {
+        holdElsewhere(file);
+        var claim = ClientFileClaim.open(file, holder -> true).orElseThrow();
+        try
+        {
+            claim.retry();
+            assertThat(OpenFileMarker.holder(file).orElseThrow().host(), is("elsewhere"));
+
+            closeElsewhere(file);
+            claim.retry();
+            assertThat(isClaimedHere(file), is(true));
+        }
+        finally
+        {
+            claim.release();
+        }
+        assertThat(OpenFileMarker.holder(file), is(Optional.empty()));
+    }
+
+    @Test
+    public void retryClaimsAFileOverwrittenAnyway() throws IOException
+    {
+        var target = newFile("target.xml");
+        holdElsewhere(target);
+        var claim = ClientFileClaim.open(file, MUST_NOT_ASK).orElseThrow();
+        try
+        {
+            claim.moveTo(target, holder -> true, () -> {
+            });
+            closeElsewhere(target);
+
+            claim.retry();
+
+            assertThat(isClaimedHere(target), is(true));
+        }
+        finally
+        {
+            claim.release();
+        }
+    }
+
+    @Test
+    public void retryLeavesAFileAloneWhoseMarkerCouldNotBeWritten() throws IOException
+    {
+        var unreachable = file.resolveSibling("later").resolve("portfolio.xml");
+        var claim = ClientFileClaim.open(unreachable, MUST_NOT_ASK).orElseThrow();
+        folder.newFolder("later");
+
+        claim.retry();
+
+        assertThat(OpenFileMarker.holder(unreachable), is(Optional.empty()));
+    }
+
+    @Test
+    public void retryAfterReleaseDoesNotClaimAgain() throws IOException
+    {
+        holdElsewhere(file);
+        var claim = ClientFileClaim.open(file, holder -> true).orElseThrow();
+        claim.release();
+        closeElsewhere(file);
+
+        claim.retry();
+
+        assertThat(OpenFileMarker.holder(file), is(Optional.empty()));
+    }
 }

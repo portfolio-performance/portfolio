@@ -190,6 +190,9 @@ public class ClientInput
 
     private void setDirty(boolean isDirty, boolean recalculate)
     {
+        if (isDirty && !this.isDirty)
+            claim.retry();
+
         this.isDirty = isDirty;
         this.listeners.forEach(l -> l.onDirty(this.isDirty));
 
@@ -266,6 +269,7 @@ public class ClientInput
                 if (preferences.getBoolean(UIConstants.Preferences.CREATE_BACKUP_BEFORE_SAVING, true))
                     createBackup(clientFile, "backup"); //$NON-NLS-1$
 
+                claim.retry();
                 ClientFactory.save(client, clientFile);
                 storePreferences(false);
 

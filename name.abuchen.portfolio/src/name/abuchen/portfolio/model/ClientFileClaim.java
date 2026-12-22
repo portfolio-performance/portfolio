@@ -27,6 +27,7 @@ public final class ClientFileClaim
 
     private Path file;
     private OpenFileMarker marker;
+    private boolean heldElsewhere;
 
     private ClientFileClaim(Path file)
     {
@@ -46,15 +47,19 @@ public final class ClientFileClaim
     public static Optional<ClientFileClaim> open(Path file, Predicate<Holder> openAnyway)
     {
         var claim = new ClientFileClaim(file);
-        var acquisition = OpenFileMarker.acquire(file);
+        var holder = claim.acquire();
+        return holder.isEmpty() || openAnyway.test(holder.get()) ? Optional.of(claim) : Optional.empty();
+    }
 
-        if (acquisition instanceof Acquisition.Held held && !openAnyway.test(held.holder()))
-            return Optional.empty();
+    private Optional<Holder> acquire()
+    {
+        var acquisition = OpenFileMarker.acquire(file);
+        heldElsewhere = acquisition instanceof Acquisition.Held;
 
         if (acquisition instanceof Acquisition.Acquired acquired)
-            claim.marker = acquired.marker();
+            marker = acquired.marker();
 
-        return Optional.of(claim);
+        return acquisition instanceof Acquisition.Held held ? Optional.of(held.holder()) : Optional.empty();
     }
 
     /**
@@ -66,6 +71,7 @@ public final class ClientFileClaim
     {
         if (file != null && ClientFiles.isSameFile(file.toFile(), target.toFile()))
         {
+            retry();
             write.run();
             file = target;
             return true;
@@ -91,11 +97,24 @@ public final class ClientFileClaim
         release();
         file = claimed.file;
         marker = claimed.marker;
+        heldElsewhere = claimed.heldElsewhere;
         return true;
+    }
+
+    /**
+     * Claims a file that was opened although someone else held it, once that
+     * holder has closed it. Does nothing in any other case.
+     */
+    public void retry()
+    {
+        // a marker that can't be written is not retried: every attempt would log a warning
+        if (heldElsewhere)
+            acquire();
     }
 
     public void release()
     {
+        heldElsewhere = false;
         if (marker != null)
         {
             marker.release();
