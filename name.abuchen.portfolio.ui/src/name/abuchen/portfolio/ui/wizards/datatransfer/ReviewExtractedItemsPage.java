@@ -737,7 +737,10 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         var duplicatesWithinImport = DuplicatesWithinImport.of(hasSourceKey ? items : List.of(),
                         itemsWithErrors::contains);
 
-        var detectDuplicates = new DetectDuplicatesAction(client);
+        // otherwise a copy which is not imported could use up the existing
+        // transaction, and the usable copy would be imported again
+        var detectDuplicates = new DetectDuplicatesAction(client, items, this, item -> itemsWithErrors.contains(item)
+                        || duplicatesWithinImport.keptCopyOf(item).isPresent());
 
         for (ExtractedEntry entry : entries)
         {
