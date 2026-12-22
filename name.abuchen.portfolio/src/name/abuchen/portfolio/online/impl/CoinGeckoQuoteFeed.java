@@ -83,6 +83,7 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     private static class ResponseData
     {
         long days;
+        String url;
         String json;
     }
 
@@ -102,6 +103,13 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     // with 500 calls per minute. From the experience with the rate limit of the
     // free version, we define a conservative limit
     private static final double RATE_LIMIT_PLAN = 250.0 / 60;
+
+    private static final int MAX_DAYS_WITHOUT_PLAN = 365;
+
+    // The smallest paid plan (Basic) is limited to the past two years.
+    private static final int MAX_DAYS_BASIC_PLAN = 730;
+
+    private static final int ERROR_CODE_TIME_RANGE_EXCEEDED = 10012;
 
     private String apiKey;
     private String demoApiKey;
@@ -309,23 +317,11 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
                 // a coin ID
                 coinGeckoId = getCoinGeckoIdForTicker(security.getTickerSymbol().toLowerCase());
 
-            String endpoint = "/api/v3/coins/" + coinGeckoId + "/market_chart"; //$NON-NLS-1$ //$NON-NLS-2$
-
             long days = ChronoUnit.DAYS.between(start, LocalDate.now()) + 1;
 
             // the free API only allows for 1 year of historical data (daily).
-            if (!hasPlan() && days > 365)
-                days = 365;
-
-            WebAccess webaccess = new WebAccess(getHost(), endpoint)
-                            .addParameter("vs_currency", security.getCurrencyCode()) //$NON-NLS-1$
-                            .addParameter("days", Long.toString(days)) //$NON-NLS-1$
-                            .addParameter("interval", "daily"); //$NON-NLS-1$ //$NON-NLS-2$
-
-            if (hasPlan())
-                webaccess.addHeader("x-cg-pro-api-key", this.apiKey); //$NON-NLS-1$
-            else if (hasDemoAccount())
-                webaccess.addHeader("x-cg-demo-api-key", this.demoApiKey); //$NON-NLS-1$
+            if (!hasPlan() && days > MAX_DAYS_WITHOUT_PLAN)
+                days = MAX_DAYS_WITHOUT_PLAN;
 
             ResponseData response = cache.lookup(coinGeckoId + security.getCurrencyCode());
 
@@ -333,20 +329,29 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
             {
                 // acquire a rate limit only in case we have a cache miss
 
-                if (!rateLimiter.tryAcquire(Duration.ofSeconds(30)))
-                    throw new RateLimitExceededException(Duration.ofSeconds(10),
-                                    MessageFormat.format(Messages.MsgRateLimitExceeded, getName()));
+                try
+                {
+                    response = fetchMarketChart(coinGeckoId, security.getCurrencyCode(), days);
+                }
+                catch (WebAccessException e)
+                {
+                    // the API key does not tell which plan it belongs to
+                    if (days <= MAX_DAYS_BASIC_PLAN || !exceedsTimeRange(e))
+                        throw e;
 
-                response = new ResponseData();
-                response.days = days;
-                response.json = webaccess.get();
+                    response = fetchMarketChart(coinGeckoId, security.getCurrencyCode(), MAX_DAYS_BASIC_PLAN);
+
+                    // keep the requested days, otherwise the next cache lookup
+                    // misses and repeats both requests
+                    response.days = days;
+                }
 
                 if (response.json != null)
                     cache.put(coinGeckoId + security.getCurrencyCode(), response);
             }
 
             if (collectRawResponse)
-                data.addResponse(webaccess.getURL(), response.json);
+                data.addResponse(response.url, response.json);
 
             JSONObject marketChartObject = (JSONObject) JSONValue.parse(response.json);
 
@@ -370,6 +375,57 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
         }
 
         return data;
+    }
+
+    private ResponseData fetchMarketChart(String coinGeckoId, String currencyCode, long days)
+                    throws QuoteFeedException, IOException, URISyntaxException
+    {
+        if (!rateLimiter.tryAcquire(Duration.ofSeconds(30)))
+            throw new RateLimitExceededException(Duration.ofSeconds(10),
+                            MessageFormat.format(Messages.MsgRateLimitExceeded, getName()));
+
+        String endpoint = "/api/v3/coins/" + coinGeckoId + "/market_chart"; //$NON-NLS-1$ //$NON-NLS-2$
+
+        WebAccess webaccess = new WebAccess(getHost(), endpoint) //
+                        .addParameter("vs_currency", currencyCode) //$NON-NLS-1$
+                        .addParameter("days", Long.toString(days)) //$NON-NLS-1$
+                        .addParameter("interval", "daily"); //$NON-NLS-1$ //$NON-NLS-2$
+
+        if (hasPlan())
+            webaccess.addHeader("x-cg-pro-api-key", this.apiKey); //$NON-NLS-1$
+        else if (hasDemoAccount())
+            webaccess.addHeader("x-cg-demo-api-key", this.demoApiKey); //$NON-NLS-1$
+
+        ResponseData response = new ResponseData();
+        response.days = days;
+        response.url = webaccess.getURL();
+        response.json = requestMarketChart(webaccess);
+        return response;
+    }
+
+    /* package */ String requestMarketChart(WebAccess webaccess) throws IOException
+    {
+        return webaccess.get();
+    }
+
+    /**
+     * CoinGecko reports a time range not included in the plan with the same
+     * HTTP status as an invalid API key. Only the error code differs.
+     */
+    /* package */ static boolean exceedsTimeRange(WebAccessException e)
+    {
+        if (e.getHttpErrorCode() != HttpStatus.SC_UNAUTHORIZED || e.getBody() == null)
+            return false;
+
+        if (!(JSONValue.parse(e.getBody()) instanceof JSONObject body))
+            return false;
+
+        // the status is not wrapped into an error object for all error codes
+        var parent = body.get("error") instanceof JSONObject error ? error : body; //$NON-NLS-1$
+
+        return parent.get("status") instanceof JSONObject status //$NON-NLS-1$
+                        && status.get("error_code") instanceof Number code //$NON-NLS-1$
+                        && code.intValue() == ERROR_CODE_TIME_RANGE_EXCEEDED;
     }
 
     /**
