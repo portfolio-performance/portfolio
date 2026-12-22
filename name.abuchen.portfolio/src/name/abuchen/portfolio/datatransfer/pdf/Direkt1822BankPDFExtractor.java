@@ -394,7 +394,7 @@ public class Direkt1822BankPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> {
                             t.setDateTime(asDate(v.get("date")));
                             t.setAmount(asAmount(v.get("amount")));
-                            t.setCurrencyCode(asCurrencyCode("currency"));
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
 
                             // Formatting some notes
                             if ("Gutschrift Überw.".equals(v.get("note")))
@@ -422,7 +422,7 @@ public class Direkt1822BankPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> {
                             t.setDateTime(asDate(v.get("date")));
                             t.setAmount(asAmount(v.get("amount")));
-                            t.setCurrencyCode(asCurrencyCode("currency"));
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                             t.setNote(v.get("note"));
                         })
 

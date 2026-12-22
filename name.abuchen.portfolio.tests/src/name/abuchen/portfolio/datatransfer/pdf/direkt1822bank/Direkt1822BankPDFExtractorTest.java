@@ -826,4 +826,34 @@ public class Direkt1822BankPDFExtractorTest
         assertThat(results, hasItem(deposit(hasDate("2025-03-28"), hasAmount("EUR", 921.61), //
                         hasSource("Kontoauszug02.txt"), hasNote("Gutschrift (Überweisung)"))));
     }
+
+    @Test
+    public void testKontoauszug02WithBaseCurrencyCHF()
+    {
+        var client = new Client();
+        client.setBaseCurrency("CHF");
+
+        var extractor = new Direkt1822BankPDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kontoauszug02.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(4L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(1L));
+        assertThat(results.size(), is(5));
+        new AssertImportActions().check(results, "EUR");
+
+        // check that the currency is taken from the document
+        assertThat(results, hasItem(removal(hasDate("2025-03-11"), hasAmount("EUR", 129.03), //
+                        hasSource("Kontoauszug02.txt"), hasNote("Echtzeitüberweisung"))));
+
+        assertThat(results, hasItem(deposit(hasDate("2025-03-17"), hasAmount("EUR", 52.10), //
+                        hasSource("Kontoauszug02.txt"), hasNote("Gutschrift (Überweisung)"))));
+    }
 }
