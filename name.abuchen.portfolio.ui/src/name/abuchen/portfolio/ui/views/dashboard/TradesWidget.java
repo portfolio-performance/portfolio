@@ -77,9 +77,9 @@ public class TradesWidget extends AbstractTradesWidget
         this.title.setText(TextUtil.tooltip(getWidget().getLabel()));
 
         List<Trade> trades = input.getTrades();
-        long positive = trades.stream().filter(t -> t.getProfitLoss().isPositive()).count();
+        long negative = trades.stream().filter(Trade::isLoss).count();
         String text = MessageFormat.format("{0} <positive>↑{1}</positive> <negative>↓{2}</negative>", //$NON-NLS-1$
-                        trades.size(), positive, trades.size() - positive);
+                        trades.size(), trades.size() - negative, negative);
 
         this.indicator.setText(text);
     }
