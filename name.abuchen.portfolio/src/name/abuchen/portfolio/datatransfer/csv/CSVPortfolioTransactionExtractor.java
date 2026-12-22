@@ -120,7 +120,7 @@ import name.abuchen.portfolio.money.Money;
                             createBuySell(rawValues, field2column, type, security, amount, fees, taxes, date, note,
                                             shares, grossAmount);
             case TRANSFER_IN, TRANSFER_OUT -> //
-                            createTransfer(security, amount, date, note, shares);
+                            createTransfer(type, security, amount, date, note, shares);
             case DELIVERY_INBOUND, DELIVERY_OUTBOUND -> //
                             createDelivery(rawValues, field2column, type, security, amount, fees, taxes, date, note,
                                             shares, grossAmount);
@@ -172,7 +172,8 @@ import name.abuchen.portfolio.money.Money;
         return new BuySellEntryItem(entry);
     }
 
-    private Item createTransfer(Security security, Money amount, LocalDateTime date, String note, Long shares)
+    private Item createTransfer(Type type, Security security, Money amount, LocalDateTime date, String note,
+                    Long shares)
     {
         var entry = new PortfolioTransferEntry();
         entry.setSecurity(security);
@@ -182,7 +183,7 @@ import name.abuchen.portfolio.money.Money;
         entry.setShares(shares);
         entry.setNote(note);
 
-        return new PortfolioTransferItem(entry);
+        return new PortfolioTransferItem(entry, type == Type.TRANSFER_OUT);
     }
 
     private Item createDelivery(String[] rawValues, Map<String, Column> field2column, Type type, Security security,

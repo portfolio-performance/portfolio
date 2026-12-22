@@ -498,10 +498,18 @@ public interface Extractor
     public static class PortfolioTransferItem extends Item
     {
         private final PortfolioTransferEntry entry;
+        private final boolean isOutbound;
 
         public PortfolioTransferItem(PortfolioTransferEntry entry)
         {
+            this(entry, true);
+        }
+
+        /** If outbound, the primary portfolio is the source of the transfer, otherwise the target. */
+        public PortfolioTransferItem(PortfolioTransferEntry entry, boolean isOutbound)
+        {
             this.entry = entry;
+            this.isOutbound = isOutbound;
         }
 
         @Override
@@ -513,7 +521,8 @@ public interface Extractor
         @Override
         public String getTypeInformation()
         {
-            return Messages.LabelTransferPortfolio;
+            return isOutbound ? PortfolioTransaction.Type.TRANSFER_OUT.toString()
+                            : PortfolioTransaction.Type.TRANSFER_IN.toString();
         }
 
         @Override
@@ -575,7 +584,10 @@ public interface Extractor
                 return new Status(Status.Code.ERROR, MessageFormat.format(Messages.CSVImportMissingField,
                                 Messages.CSVColumn_PortfolioName2nd));
 
-            return action.process(entry, portfolio, portfolioSecondary);
+            if (isOutbound)
+                return action.process(entry, portfolio, portfolioSecondary);
+            else
+                return action.process(entry, portfolioSecondary, portfolio);
         }
     }
 
