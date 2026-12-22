@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -66,6 +67,7 @@ import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
@@ -103,6 +105,10 @@ public class ExtractedItemsTable
     private BooleanSupplier convertToDelivery = () -> false;
 
     private BooleanSupplier removeDividends = () -> false;
+
+    private BooleanSupplier showTaxesAndFees = () -> false;
+
+    private BooleanSupplier showNote = () -> false;
 
     // null if the user cannot change the type
     private Runnable onTypesChanged;
@@ -182,6 +188,12 @@ public class ExtractedItemsTable
         this.removeDividends = removeDividends;
     }
 
+    public void setOptionalColumns(BooleanSupplier showTaxesAndFees, BooleanSupplier showNote)
+    {
+        this.showTaxesAndFees = showTaxesAndFees;
+        this.showNote = showNote;
+    }
+
     public void setOnTypesChanged(Runnable onTypesChanged)
     {
         this.onTypesChanged = onTypesChanged;
@@ -214,7 +226,8 @@ public class ExtractedItemsTable
                 continue;
 
             var key = columnKeys.get(column);
-            var isVisible = entries.isEmpty() ? COLUMNS_OF_EMPTY_TABLE.contains(key) : hasContent(index);
+            var isVisible = isOptionalColumnEnabled(key)
+                            && (entries.isEmpty() ? COLUMNS_OF_EMPTY_TABLE.contains(key) : hasContent(index));
             var isHidden = hiddenColumns.contains(column);
 
             if (isVisible && isHidden)
@@ -238,6 +251,16 @@ public class ExtractedItemsTable
 
         if (hasChanged)
             table.getParent().layout(true);
+    }
+
+    private boolean isOptionalColumnEnabled(String key)
+    {
+        return switch (key)
+        {
+            case "taxes", "fees" -> showTaxesAndFees.getAsBoolean(); //$NON-NLS-1$ //$NON-NLS-2$
+            case "note" -> showNote.getAsBoolean(); //$NON-NLS-1$
+            default -> true;
+        };
     }
 
     private boolean hasContent(int columnIndex)
@@ -405,6 +428,20 @@ public class ExtractedItemsTable
         return null;
     }
 
+    private Money getConvertedAmount(Item item)
+    {
+        if (item.getSubject() instanceof AccountTransferEntry entry)
+        {
+            var source = entry.getSourceTransaction();
+            var target = entry.getTargetTransaction();
+
+            if (!Objects.equals(source.getCurrencyCode(), target.getCurrencyCode()))
+                return target.getMonetaryAmount();
+        }
+
+        return null;
+    }
+
     private Images getStatusImage(Code code)
     {
         return switch (code)
@@ -526,6 +563,45 @@ public class ExtractedItemsTable
         setColumnWidth(layout, column, "amount", 80); //$NON-NLS-1$
 
         column = new TableViewerColumn(tableViewer, SWT.RIGHT);
+        column.getColumn().setText(Messages.ColumnTaxes);
+        column.setLabelProvider(new FormattedLabelProvider() // NOSONAR
+        {
+            @Override
+            public String getText(ExtractedEntry entry)
+            {
+                var taxes = ExtractedEntryValues.getTaxes(entry.getItem());
+                return taxes != null ? Values.Money.format(taxes) : null;
+            }
+        });
+        setColumnWidth(layout, column, "taxes", 80); //$NON-NLS-1$
+
+        column = new TableViewerColumn(tableViewer, SWT.RIGHT);
+        column.getColumn().setText(Messages.ColumnFees);
+        column.setLabelProvider(new FormattedLabelProvider() // NOSONAR
+        {
+            @Override
+            public String getText(ExtractedEntry entry)
+            {
+                var fees = ExtractedEntryValues.getFees(entry.getItem());
+                return fees != null ? Values.Money.format(fees) : null;
+            }
+        });
+        setColumnWidth(layout, column, "fees", 80); //$NON-NLS-1$
+
+        column = new TableViewerColumn(tableViewer, SWT.RIGHT);
+        column.getColumn().setText(Messages.ColumnConvertedAmount);
+        column.setLabelProvider(new FormattedLabelProvider() // NOSONAR
+        {
+            @Override
+            public String getText(ExtractedEntry entry)
+            {
+                var amount = getConvertedAmount(entry.getItem());
+                return amount != null ? Values.Money.format(amount) : null;
+            }
+        });
+        setColumnWidth(layout, column, "convertedAmount", 130); //$NON-NLS-1$
+
+        column = new TableViewerColumn(tableViewer, SWT.RIGHT);
         column.getColumn().setText(Messages.ColumnShares);
         column.setLabelProvider(new FormattedLabelProvider() // NOSONAR
         {
@@ -620,6 +696,17 @@ public class ExtractedItemsTable
                         entry -> getEffectivePortfolioSecondary(entry.getItem()),
                         (entry, portfolio) -> applyToEntry(entry.getItem(), portfolio, Item::setPortfolioSecondary));
 
+        column = new TableViewerColumn(tableViewer, SWT.NONE);
+        column.getColumn().setText(Messages.ColumnNote);
+        column.setLabelProvider(new FormattedLabelProvider() // NOSONAR
+        {
+            @Override
+            public String getText(ExtractedEntry entry)
+            {
+                return ExtractedEntryValues.getNote(entry.getItem());
+            }
+        });
+        setColumnWidth(layout, column, "note", 200); //$NON-NLS-1$
     }
 
     private void attachContextMenu()

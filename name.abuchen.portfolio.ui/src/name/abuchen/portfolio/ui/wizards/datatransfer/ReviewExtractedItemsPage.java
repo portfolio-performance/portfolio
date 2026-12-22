@@ -91,6 +91,10 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
      */
     private static final String IMPORT_NOTES = "IMPORT_NOTES"; //$NON-NLS-1$
 
+    private static final String IMPORT_SHOW_TAXES_AND_FEES = "IMPORT_SHOW_TAXES_AND_FEES"; //$NON-NLS-1$
+
+    private static final String IMPORT_SHOW_NOTE = "IMPORT_SHOW_NOTE"; //$NON-NLS-1$
+
     /**
      * If embedded into the CSV import, the first page can change the parsing
      * result and transactions must be extracted before every page. If embedded
@@ -125,6 +129,10 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     private Button cbConvertToDelivery;
     private Button cbRemoveDividends;
     private Button cbImportNotesFromSource;
+    private Button cbShowTaxesAndFees;
+    private Button cbShowNote;
+
+    private Composite optionsRow;
 
     private final Client client;
     private final Extractor extractor;
@@ -258,22 +266,33 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         // one currency
         populateAccountSelectionContainer(Collections.emptyList());
 
-        cbConvertToDelivery = new Button(container, SWT.CHECK);
+        optionsRow = new Composite(container, SWT.NONE);
+        GridLayoutFactory.fillDefaults().numColumns(5).spacing(20, 0).applyTo(optionsRow);
+
+        cbConvertToDelivery = new Button(optionsRow, SWT.CHECK);
         cbConvertToDelivery.setText(Messages.LabelConvertBuySellIntoDeliveryTransactions);
         cbConvertToDelivery.setSelection(
                         preferences.getBoolean(IMPORT_CONVERT_BUYSELL_TO_DELIVERY + extractor.getLabel()));
 
-        cbRemoveDividends = new Button(container, SWT.CHECK);
+        cbRemoveDividends = new Button(optionsRow, SWT.CHECK);
         cbRemoveDividends.setText(Messages.LabelRemoveDividends);
         cbRemoveDividends.setSelection(preferences.getBoolean(IMPORT_REMOVE_DIVIDENDS + extractor.getLabel()));
 
-        cbImportNotesFromSource = new Button(container, SWT.CHECK);
+        cbImportNotesFromSource = new Button(optionsRow, SWT.CHECK);
         cbImportNotesFromSource.setText(Messages.LabelImportNotesFromSource);
 
         // default behavior is to import the notes -> check if the key exists
         // because the boolean value defaults to false
         var hasKey = preferences.contains(IMPORT_NOTES + extractor.getLabel());
         cbImportNotesFromSource.setSelection(!hasKey || preferences.getBoolean(IMPORT_NOTES + extractor.getLabel()));
+
+        cbShowTaxesAndFees = new Button(optionsRow, SWT.CHECK);
+        cbShowTaxesAndFees.setText(Messages.LabelShowTaxesAndFees);
+        cbShowTaxesAndFees.setSelection(preferences.getBoolean(IMPORT_SHOW_TAXES_AND_FEES + extractor.getLabel()));
+
+        cbShowNote = new Button(optionsRow, SWT.CHECK);
+        cbShowNote.setText(Messages.LabelShowNote);
+        cbShowNote.setSelection(preferences.getBoolean(IMPORT_SHOW_NOTE + extractor.getLabel()));
 
         Composite compositeTable = new Composite(container, SWT.NONE);
         Composite errorTable = new Composite(container, SWT.NONE);
@@ -284,11 +303,9 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
 
         FormDataFactory.startingWith(targetContainer) //
                         .top(new FormAttachment(0, 0)).left(new FormAttachment(0, 0)).right(new FormAttachment(100, 0))
-                        .thenBelow(cbConvertToDelivery) //
-                        .thenRight(cbRemoveDividends) //
-                        .thenRight(cbImportNotesFromSource);
+                        .thenBelow(optionsRow);
 
-        FormDataFactory.startingWith(cbConvertToDelivery) //
+        FormDataFactory.startingWith(optionsRow) //
                         .thenBelow(compositeTable).right(targetContainer).bottom(new FormAttachment(80, 0)) //
                         .thenBelow(errorTable).right(targetContainer).bottom(new FormAttachment(100, 0));
 
@@ -301,11 +318,16 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         itemsTable.setOnEntriesChanged(() -> checkEntriesAndRefresh(allEntries));
 
         itemsTable.setImportOptions(this::doConvertToDelivery, this::doRemoveDividends);
+        itemsTable.setOptionalColumns(cbShowTaxesAndFees::getSelection, cbShowNote::getSelection);
         itemsTable.setOnTypesChanged(this::onTypesChanged);
         cbConvertToDelivery.addSelectionListener(
                         SelectionListener.widgetSelectedAdapter(e -> checkEntriesAndRefresh(allEntries)));
         cbRemoveDividends.addSelectionListener(
                         SelectionListener.widgetSelectedAdapter(e -> checkEntriesAndRefresh(allEntries)));
+        cbShowTaxesAndFees.addSelectionListener(
+                        SelectionListener.widgetSelectedAdapter(e -> itemsTable.updateColumnVisibility()));
+        cbShowNote.addSelectionListener(
+                        SelectionListener.widgetSelectedAdapter(e -> itemsTable.updateColumnVisibility()));
 
         TableColumnLayout layout = new SafeTableColumnLayout();
         errorTable.setLayout(layout);
@@ -574,6 +596,8 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         preferences.setValue(IMPORT_CONVERT_BUYSELL_TO_DELIVERY + extractor.getLabel(), doConvertToDelivery());
         preferences.setValue(IMPORT_REMOVE_DIVIDENDS + extractor.getLabel(), doRemoveDividends());
         preferences.setValue(IMPORT_NOTES + extractor.getLabel(), doImportNotesFromSource());
+        preferences.setValue(IMPORT_SHOW_TAXES_AND_FEES + extractor.getLabel(), cbShowTaxesAndFees.getSelection());
+        preferences.setValue(IMPORT_SHOW_NOTE + extractor.getLabel(), cbShowNote.getSelection());
     }
 
     public void setAccount(Account account)
