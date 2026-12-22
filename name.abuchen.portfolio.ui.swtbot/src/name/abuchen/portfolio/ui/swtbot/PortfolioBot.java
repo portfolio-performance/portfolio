@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.jobs.Job;
@@ -90,8 +91,16 @@ public class PortfolioBot extends ExternalResource
     protected void after()
     {
         Platform.removeLogListener(errors);
-        closeDialogs();
-        closeFiles();
+        try
+        {
+            // a job might still open a dialog, for example the price update
+            waitForBackgroundJobs();
+        }
+        finally
+        {
+            closeDialogs();
+            closeFiles();
+        }
     }
 
     public void openSampleFile()
@@ -134,6 +143,12 @@ public class PortfolioBot extends ExternalResource
         List<Matcher<? extends Label>> matchers = List.of(widgetOfType(Label.class),
                         withId(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.HEADING1), withText(title));
         window().widget(allOf(matchers));
+    }
+
+    /** Shows a page of the pane below the view, for example "Trades". */
+    public void showInformationPane(String page)
+    {
+        window().toolbarButton(page).click();
     }
 
     /** Waits for the background jobs before looking at the errors. */
@@ -211,17 +226,29 @@ public class PortfolioBot extends ExternalResource
         window().waitUntil(Conditions.shellCloses(deposit));
     }
 
-    /** Waits for the dialog on top of the main window; most dialogs have no title to search for. */
-    public SWTBotShell dialog()
+    /**
+     * Waits for a dialog to open; most dialogs have no title to search for.
+     *
+     * @param known
+     *            the dialogs that are open already
+     */
+    public SWTBotShell dialog(SWTBotShell... known)
     {
-        waitUntil(() -> findDialog() != null, "no dialog opened");
-        return new SWTBotShell(findDialog());
+        waitUntil(() -> findDialog(known) != null, "no dialog opened");
+        return new SWTBotShell(findDialog(known));
     }
 
-    private Shell findDialog()
+    /**
+     * Searches all shells, because a dialog has no parent if it is opened while
+     * the application is not in the foreground.
+     */
+    private Shell findDialog(SWTBotShell... known)
     {
-        Result<Shell> query = () -> Arrays.stream(window.widget.getShells()).filter(Shell::isVisible).findFirst()
-                        .orElse(null);
+        var ignored = Stream.concat(Stream.of(window), Stream.of(known)).map(s -> s.widget).toList();
+        Result<Shell> query = () -> Arrays.stream(Display.getDefault().getShells()) //
+                        // popups, for example content proposals, have no title bar
+                        .filter(s -> s.isVisible() && (s.getStyle() & SWT.TITLE) != 0 && !ignored.contains(s)) //
+                        .findFirst().orElse(null);
         return UIThreadRunnable.syncExec(query);
     }
 
@@ -250,10 +277,7 @@ public class PortfolioBot extends ExternalResource
         throw new IllegalStateException("dialogs keep opening");
     }
 
-    /**
-     * Searches all shells, because a dialog has no parent if it is opened while
-     * the application is not in the foreground.
-     */
+    /** Finds the dialog, or popup, that has to be closed first. */
     private Shell findTopmostDialog()
     {
         Result<Shell> query = () -> Arrays.stream(Display.getDefault().getShells()) //
