@@ -768,6 +768,8 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         actions.add(new DetectDuplicatesAction(client));
         actions.add(new CheckCurrenciesAction());
         actions.add(new CheckForexGrossValueAction());
+        actions.add(new CheckTransferSourceAndTargetAction());
+        actions.add(new CheckReferenceAccountCurrencyAction(this::doConvertToDelivery, this::getAccount));
 
         List<Exception> allErrors = new ArrayList<>(extractionErrors);
 
