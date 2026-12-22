@@ -32,6 +32,9 @@ public class ExtractedEntry
      */
     private Security securityOverride;
 
+    /** transfer of an additional fee or tax entry, which is only imported together with it */
+    private ExtractedEntry owner;
+
     public ExtractedEntry(Item item)
     {
         this.item = item;
@@ -40,6 +43,20 @@ public class ExtractedEntry
     public Extractor.Item getItem()
     {
         return item;
+    }
+
+    public void setOwner(ExtractedEntry owner)
+    {
+        this.owner = owner;
+    }
+
+    public ExtractedEntry copyWith(Extractor.Item newItem)
+    {
+        var copy = new ExtractedEntry(newItem);
+        copy.isImported = isImported;
+        copy.securityDependency = securityDependency;
+        copy.securityOverride = securityOverride;
+        return copy;
     }
 
     public void setImported(boolean isImported)
@@ -53,6 +70,9 @@ public class ExtractedEntry
         if (isImported != null && !isImported.booleanValue())
             return false;
 
+        if (isExcludedByOwner())
+            return false;
+
         // do not import if the entry has a dependency which is not imported
         // while there is no security override
         if (securityDependency != null && !securityDependency.isImported() && securityOverride == null)
@@ -63,6 +83,11 @@ public class ExtractedEntry
         return maxCode == Status.Code.OK
                         || (maxCode == Status.Code.WARNING && isImported != null && isImported.booleanValue()
                                         || (maxCode == Status.Code.WARNING && item.isInvestmentPlanItem()));
+    }
+
+    public boolean isExcludedByOwner()
+    {
+        return owner != null && !owner.isImported();
     }
 
     public void addStatus(ImportAction.Status status)
