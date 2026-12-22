@@ -36,6 +36,9 @@ public abstract class AbstractMonthlyHeatmapWidget extends AbstractHeatmapWidget
     {
         var composite = super.createControl(parent, resources);
 
+        if (!hasLink())
+            return composite;
+
         HoverButton.build(title, table).withListener(new HyperlinkAdapter()
         {
             @Override
@@ -46,6 +49,15 @@ public abstract class AbstractMonthlyHeatmapWidget extends AbstractHeatmapWidget
         });
 
         return composite;
+    }
+
+    /**
+     * Whether the heatmap offers a button to open the underlying view, see
+     * {@link #linkActivated()}.
+     */
+    protected boolean hasLink()
+    {
+        return true;
     }
 
     protected abstract void linkActivated();
