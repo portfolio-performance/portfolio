@@ -11,9 +11,7 @@ import org.junit.Test;
 public class DepositTest
 {
     @Rule
-    public final FailureReport failureReport = new FailureReport();
-
-    private final PortfolioBot app = new PortfolioBot();
+    public final PortfolioBot app = new PortfolioBot();
 
     @Test
     public void testDepositAddsTransaction()
