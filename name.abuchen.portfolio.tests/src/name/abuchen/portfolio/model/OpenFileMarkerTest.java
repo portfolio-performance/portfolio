@@ -149,6 +149,17 @@ public class OpenFileMarkerTest
     }
 
     @Test
+    public void sinceBeyondWhatADateTimeCanHoldIsUnknown() throws IOException
+    {
+        writeMarker("mode=locked\nhost=beta\npid=42\nsince=+1000000000-01-01T00:00:00Z\n");
+
+        var holder = OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow();
+
+        assertThat(holder.host(), is("beta"));
+        assertThat(holder.since(), is(nullValue()));
+    }
+
+    @Test
     public void unlockedModeMarkerIsHeldWhileItsProcessRuns() throws IOException
     {
         writeMarker("unlocked", "alpha", 42);

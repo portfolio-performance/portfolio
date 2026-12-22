@@ -15,6 +15,8 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.text.MessageFormat;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.Map;
@@ -82,6 +84,10 @@ public final class OpenFileMarker
     private static final String HOST = "host"; //$NON-NLS-1$
     private static final String PID = "pid"; //$NON-NLS-1$
     private static final String SINCE = "since"; //$NON-NLS-1$
+
+    // since is shown as a LocalDateTime, which ends a year short of Instant, in any zone
+    private static final Instant SHOWABLE_FROM = LocalDateTime.MIN.toInstant(ZoneOffset.MIN);
+    private static final Instant SHOWABLE_UNTIL = LocalDateTime.MAX.toInstant(ZoneOffset.MAX);
 
     /**
      * Markers this JVM holds. On Linux and macOS closing any channel on a file
@@ -161,7 +167,10 @@ public final class OpenFileMarker
     {
         try
         {
-            return value != null ? Instant.parse(value) : null;
+            if (value == null)
+                return null;
+            var instant = Instant.parse(value);
+            return instant.isBefore(SHOWABLE_FROM) || instant.isAfter(SHOWABLE_UNTIL) ? null : instant;
         }
         catch (DateTimeParseException e)
         {
