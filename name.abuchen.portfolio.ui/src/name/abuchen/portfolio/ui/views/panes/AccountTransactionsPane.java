@@ -434,6 +434,10 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
         });
         new TransactionOwnerListEditingSupport(client, TransactionOwnerListEditingSupport.EditMode.CROSSOWNER)
                         .addListener(this).attachTo(column);
+        ColumnViewerSorter.createIgnoreCase(e -> {
+            var t = (AccountTransaction) e;
+            return t.getCrossEntry() != null ? t.getCrossEntry().getCrossOwner(t).toString() : null;
+        }).attachTo(column);
         transactionsColumns.addColumn(column);
 
         column = new NoteColumn("8"); //$NON-NLS-1$
