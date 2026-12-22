@@ -298,6 +298,19 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
                                                         .match("^(Date valeur|Valuta datum): (?<date>[\\d]{2}\\/[\\d]{2}\\/[\\d]{4}).*$") //
                                                         .assign((t, v) -> t.setDateTime(asDate(v.get("date")))))
 
+                        // Some documents only state the record date (e.g. "Guthaben Kupons Record date 08/12/2016"
+                        // or "Record date: 20/12/2022"). It is not the ex-date, therefore the ex-date stays empty.
+
+                        // @formatter:off
+                        // Guthaben Kupons Ex-Kupon 29/06/2020
+                        // CREDIT COUPONS Ex-coupon 01/02/2021
+                        // Ex-coupon: 04/01/2021
+                        // Ex-coupon: 15/11/2021 I
+                        // @formatter:on
+                        .section("exDate").optional() //
+                        .match("^(.* )?Ex\\-(Kupon|coupon)(:)? (?<exDate>[\\d]{2}\\/[\\d]{2}\\/[\\d]{4}).*$") //
+                        .assign((t, v) -> t.setExDate(asDate(v.get("exDate"))))
+
                         .oneOf( //
                                         // @formatter:off
                                         // Nettoguthaben 5,67 EUR Datum  01/07/2020

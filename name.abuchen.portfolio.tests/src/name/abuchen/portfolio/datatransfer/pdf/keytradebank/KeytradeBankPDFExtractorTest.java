@@ -710,7 +710,7 @@ public class KeytradeBankPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2020-07-01"), hasExDate(null), //
+                        hasDate("2020-07-01"), hasExDate("2020-06-29"), //
                         hasShares(22.00), //
                         hasSource("Dividende01.txt"), //
                         hasNote("Belegnr.: CPN / 555091"), //
@@ -747,7 +747,7 @@ public class KeytradeBankPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2021-02-03"), hasExDate(null), //
+                        hasDate("2021-02-03"), hasExDate("2021-02-01"), //
                         hasShares(310.00), //
                         hasSource("Dividende02.txt"), //
                         hasNote("Nr. Quit.: CPN / 583554"), //
@@ -864,7 +864,7 @@ public class KeytradeBankPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2021-01-11"), hasExDate(null), //
+                        hasDate("2021-01-11"), hasExDate("2021-01-04"), //
                         hasShares(35.00), //
                         hasSource("Dividende04.txt"), //
                         hasNote("Numéro de réf. : 4796214/01"), //
@@ -901,7 +901,7 @@ public class KeytradeBankPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2021-11-17"), hasExDate(null), //
+                        hasDate("2021-11-17"), hasExDate("2021-11-15"), //
                         hasShares(16.00), //
                         hasSource("Dividende05.txt"), //
                         hasNote("Numéro de réf. : 5612890/01 T"), //
