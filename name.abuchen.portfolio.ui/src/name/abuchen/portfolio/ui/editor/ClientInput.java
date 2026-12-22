@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.text.MessageFormat;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -66,9 +67,10 @@ public class ClientInput
 
     public static final String DEFAULT_RELATIVE_BACKUP_FOLDER = "backups"; //$NON-NLS-1$
 
+    private final ClientInputFactory factory;
     private String label;
     private File clientFile;
-    private ClientFileClaim claim;
+    private final ClientFileClaim claim;
     private Client client;
 
     private Navigation navigation;
@@ -96,8 +98,9 @@ public class ClientInput
     @Preference
     private IEclipsePreferences preferences;
 
-    /* protected */ ClientInput(String label, File clientFile, ClientFileClaim claim)
+    /* protected */ ClientInput(ClientInputFactory factory, String label, File clientFile, ClientFileClaim claim)
     {
+        this.factory = factory;
         this.label = label;
         this.clientFile = clientFile;
         this.claim = claim;
@@ -121,15 +124,6 @@ public class ClientInput
 
         this.client = null;
         this.clientFile = null;
-    }
-
-    private void moveTo(File file)
-    {
-        // released first: claiming the same file while still holding it would fail
-        claim.release();
-        clientFile = file;
-        label = file.getName();
-        claim = ClientFileClaim.open(file.toPath(), holder -> true).orElseThrow();
     }
 
     public void addListener(ClientInputListener listener)
@@ -308,6 +302,13 @@ public class ClientInput
         if (localFile == null)
             return;
 
+        if (factory.isOpenInOtherTab(this, localFile))
+        {
+            MessageDialog.openError(shell, Messages.LabelFileOpenElsewhere,
+                            MessageFormat.format(Messages.MsgSaveAsFileOpenInOtherTab, localFile.getName()));
+            return;
+        }
+
         char[] password = null;
 
         if (flags.contains(SaveFlag.ENCRYPTED))
@@ -323,8 +324,15 @@ public class ClientInput
         BusyIndicator.showWhile(shell.getDisplay(), () -> {
             try
             {
-                ClientFactory.saveAs(client, localFile, pwd, flags);
-                moveTo(localFile);
+                var saved = claim.moveTo(localFile.toPath(),
+                                holder -> HeldFileDialog.confirm(shell, Messages.MsgSaveAsFileOpenElsewhere,
+                                                Messages.LabelOverwriteAnyway, localFile, holder),
+                                () -> ClientFactory.saveAs(client, localFile, pwd, flags));
+                if (!saved)
+                    return;
+
+                clientFile = localFile;
+                label = localFile.getName();
                 storePreferences(true);
 
                 broker.post(UIConstants.Event.File.SAVED, clientFile.getAbsolutePath());

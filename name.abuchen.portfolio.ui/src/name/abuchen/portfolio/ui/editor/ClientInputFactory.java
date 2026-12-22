@@ -62,7 +62,7 @@ public class ClientInputFactory
             return openedMeanwhile.get();
         }
 
-        ClientInput answer = new ClientInput(clientFile.getName(), clientFile, claim);
+        ClientInput answer = new ClientInput(this, clientFile.getName(), clientFile, claim);
         ContextInjectionFactory.inject(answer, context);
 
         cache.put(answer, new AtomicInteger());
@@ -78,6 +78,11 @@ public class ClientInputFactory
         return cache.keySet().stream().filter(i -> hasFile(i, clientFile)).findAny();
     }
 
+    /* package */ synchronized boolean isOpenInOtherTab(ClientInput self, File file)
+    {
+        return cache.keySet().stream().anyMatch(i -> i != self && hasFile(i, file));
+    }
+
     private static boolean hasFile(ClientInput input, File file)
     {
         return input.getFile() != null && ClientFiles.isSameFile(input.getFile(), file);
@@ -85,7 +90,7 @@ public class ClientInputFactory
 
     public synchronized ClientInput create(String label, Client client)
     {
-        ClientInput answer = new ClientInput(label, null, ClientFileClaim.unsaved());
+        ClientInput answer = new ClientInput(this, label, null, ClientFileClaim.unsaved());
         ContextInjectionFactory.inject(answer, context);
         answer.setClient(client);
         answer.touch();

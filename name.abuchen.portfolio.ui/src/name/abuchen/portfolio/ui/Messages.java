@@ -831,6 +831,7 @@ public class Messages extends NLS
     public static String LabelOptionPreserveNamesAndDescriptions;
     public static String LabelOptionPruneAbsentClassifications;
     public static String LabelOrderByTaxonomy;
+    public static String LabelOverwriteAnyway;
     public static String LabelPassword;
     public static String LabelPasswordRepeat;
     public static String LabelPayments;
@@ -1199,6 +1200,8 @@ public class Messages extends NLS
     public static String MsgRestApiServerStarted;
     public static String MsgRestartRequiredAfterGUIReset;
     public static String MsgRestartRequiredAfterUpdate;
+    public static String MsgSaveAsFileOpenElsewhere;
+    public static String MsgSaveAsFileOpenInOtherTab;
     public static String MsgSecurityHasNoQuotes;
     public static String MsgSignedInAs;
     public static String MsgThemeRestartRequired;

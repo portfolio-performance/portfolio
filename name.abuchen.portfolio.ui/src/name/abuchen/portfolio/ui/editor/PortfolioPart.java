@@ -3,8 +3,6 @@ package name.abuchen.portfolio.ui.editor;
 import java.io.File;
 import java.io.IOException;
 import java.text.MessageFormat;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -33,8 +31,6 @@ import org.eclipse.e4.ui.services.IStylingEngine;
 import org.eclipse.e4.ui.workbench.modeling.EPartService;
 import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.MenuManager;
-import org.eclipse.jface.dialogs.IDialogConstants;
-import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.jface.preference.IPreferenceStore;
@@ -55,10 +51,8 @@ import org.eclipse.swt.widgets.Text;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
-import name.abuchen.portfolio.model.OpenFileMarker;
 import name.abuchen.portfolio.model.SaveFlag;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
-import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
@@ -120,7 +114,8 @@ public class PortfolioPart implements ClientInputListener
             {
                 var file = new File(filename);
                 var opened = clientInputFactory.open(file,
-                                holder -> confirmOpenAnyway(parent.getShell(), file, holder));
+                                holder -> HeldFileDialog.confirm(parent.getShell(), Messages.MsgFileOpenElsewhere,
+                                                Messages.LabelOpenAnyway, file, holder));
                 if (opened.isEmpty())
                 {
                     // the part can't be removed while it is being created
@@ -162,20 +157,6 @@ public class PortfolioPart implements ClientInputListener
         }
 
         clientInputFactory.incrementEditorCount(clientInput);
-    }
-
-    private boolean confirmOpenAnyway(Shell shell, File file, OpenFileMarker.Holder holder)
-    {
-        var host = holder.host() != null ? holder.host() : Messages.LabelUnknown;
-        var since = holder.since() != null
-                        ? Values.DateTime.format(LocalDateTime.ofInstant(holder.since(), ZoneId.systemDefault()))
-                        : Messages.LabelUnknown;
-        var message = MessageFormat.format(Messages.MsgFileOpenElsewhere, file.getName(), host, since,
-                        holder.marker());
-
-        var dialog = new MessageDialog(shell, Messages.LabelFileOpenElsewhere, null, message, MessageDialog.WARNING,
-                        1, Messages.LabelOpenAnyway, IDialogConstants.CANCEL_LABEL);
-        return dialog.open() == 0;
     }
 
     private void createContainerWithViews(Composite parent)

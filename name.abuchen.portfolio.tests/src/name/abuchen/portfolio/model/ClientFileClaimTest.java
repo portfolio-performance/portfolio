@@ -2,6 +2,7 @@ package name.abuchen.portfolio.model;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertThrows;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -115,5 +116,103 @@ public class ClientFileClaimTest
         ClientFileClaim.open(file, MUST_NOT_ASK).orElseThrow().release();
 
         assertThat(OpenFileMarker.holder(file), is(Optional.empty()));
+    }
+
+    @Test
+    public void movingClaimsTheTargetAndFreesTheOldFile() throws IOException
+    {
+        var target = newFile("target.xml");
+        var claim = ClientFileClaim.open(file, MUST_NOT_ASK).orElseThrow();
+        try
+        {
+            var moved = claim.moveTo(target, MUST_NOT_ASK, () -> {
+                assertThat("target is claimed before it is written", isClaimedHere(target), is(true));
+                assertThat("old file stays claimed until then", isClaimedHere(file), is(true));
+            });
+
+            assertThat(moved, is(true));
+            assertThat(isClaimedHere(target), is(true));
+            assertThat(OpenFileMarker.holder(file), is(Optional.empty()));
+        }
+        finally
+        {
+            claim.release();
+        }
+    }
+
+    @Test
+    public void decliningToOverwriteAHeldFileWritesNothingAndKeepsTheOldClaim() throws IOException
+    {
+        var target = newFile("target.xml");
+        holdElsewhere(target);
+        var claim = ClientFileClaim.open(file, MUST_NOT_ASK).orElseThrow();
+        try
+        {
+            var moved = claim.moveTo(target, holder -> false, () -> {
+                throw new AssertionError("written");
+            });
+
+            assertThat(moved, is(false));
+            assertThat(isClaimedHere(file), is(true));
+            assertThat(OpenFileMarker.holder(target).orElseThrow().host(), is("elsewhere"));
+        }
+        finally
+        {
+            claim.release();
+        }
+    }
+
+    @Test
+    public void failedWriteFreesTheTargetAndKeepsTheOldClaim() throws IOException
+    {
+        var target = newFile("target.xml");
+        var claim = ClientFileClaim.open(file, MUST_NOT_ASK).orElseThrow();
+        try
+        {
+            assertThrows(IOException.class, () -> claim.moveTo(target, MUST_NOT_ASK, () -> {
+                throw new IOException("disk full");
+            }));
+
+            assertThat(isClaimedHere(file), is(true));
+            assertThat(OpenFileMarker.holder(target), is(Optional.empty()));
+        }
+        finally
+        {
+            claim.release();
+        }
+    }
+
+    @Test
+    public void movingToItsOwnFileKeepsTheClaimThroughout() throws IOException
+    {
+        var sameFile = file.resolveSibling(".").resolve(file.getFileName());
+        var claim = ClientFileClaim.open(file, MUST_NOT_ASK).orElseThrow();
+        try
+        {
+            var moved = claim.moveTo(sameFile, MUST_NOT_ASK, () -> assertThat(isClaimedHere(file), is(true)));
+
+            assertThat(moved, is(true));
+            assertThat(isClaimedHere(file), is(true));
+        }
+        finally
+        {
+            claim.release();
+        }
+    }
+
+    @Test
+    public void unsavedClientClaimsTheFileItIsSavedTo() throws IOException
+    {
+        var claim = ClientFileClaim.unsaved();
+        try
+        {
+            assertThat(claim.moveTo(file, MUST_NOT_ASK, () -> {
+            }), is(true));
+            assertThat(isClaimedHere(file), is(true));
+        }
+        finally
+        {
+            claim.release();
+        }
     }
 }
