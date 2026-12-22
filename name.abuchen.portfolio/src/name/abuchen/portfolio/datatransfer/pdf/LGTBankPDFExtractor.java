@@ -5,6 +5,7 @@ import static name.abuchen.portfolio.util.TextUtil.concatenate;
 import static name.abuchen.portfolio.util.TextUtil.trim;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Locale;
 
 import name.abuchen.portfolio.datatransfer.DocumentContext;
@@ -15,9 +16,11 @@ import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.ParsedData;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
 import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 
@@ -41,6 +44,7 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
         addBuySellTransaction();
         addDividendeTransaction();
         addFundAccumulationTransaction();
+        addForeignExchangeTransaction();
     }
 
     @Override
@@ -338,6 +342,76 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> t.setNote(concatenate(v.get("note"), "Fondsthesaurierung", " | ")))
 
                         .wrap(TransactionItem::new);
+    }
+
+    private void addForeignExchangeTransaction()
+    {
+        final var type = new DocumentType("Devisenkassageschäft", "Kontoauszug", this::addDocumentContext);
+        this.addDocumentTyp(type);
+
+        var pdfTransaction = new Transaction<AccountTransferEntry>();
+
+        var firstRelevantLine = new Block("^Devisenkassageschäft[\\s]*$");
+        type.addBlock(firstRelevantLine);
+        firstRelevantLine.set(pdfTransaction);
+
+        pdfTransaction //
+
+                        .subject(AccountTransferEntry::new)
+
+                        // @formatter:off
+                        // Transaktionsdatum  08.10.2026  09:09:52
+                        // @formatter:on
+                        .section("date", "time") //
+                        .match("^Transaktionsdatum[\\s]+(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})[\\s]+(?<time>[\\d]{2}\\:[\\d]{2}\\:[\\d]{2})[\\s]*$") //
+                        .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time"))))
+
+                        // @formatter:off
+                        // Belastung SGD Konto 3287370.268 SGD 90,85
+                        // @formatter:on
+                        .section("currency", "amount") //
+                        .match("^Belastung [A-Z]{3} .* (?<currency>[A-Z]{3}) (?<amount>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> t.getSourceTransaction()
+                                        .setMonetaryAmount(Money.of(asCurrencyCode(v.get("currency")), //
+                                                        asAmount(v.get("amount")))))
+
+                        // @formatter:off
+                        // Gutschrift USD Konto 3894370.206 USD 70,22
+                        // @formatter:on
+                        .section("currency", "amount") //
+                        .match("^Gutschrift [A-Z]{3} .* (?<currency>[A-Z]{3}) (?<amount>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> t.getTargetTransaction()
+                                        .setMonetaryAmount(Money.of(asCurrencyCode(v.get("currency")), //
+                                                        asAmount(v.get("amount")))))
+
+                        // @formatter:off
+                        // Kassakurs  1,293876
+                        // @formatter:on
+                        .section("exchangeRate") //
+                        .match("^Kassakurs[\\s]+(?<exchangeRate>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> {
+                            var source = t.getSourceTransaction().getMonetaryAmount();
+                            var target = t.getTargetTransaction().getMonetaryAmount();
+                            var exchangeRate = asExchangeRate(v.get("exchangeRate"), type.getCurrentContext());
+
+                            // The spot rate is quoted by market convention
+                            // without currency pair, so it can be expressed in
+                            // either direction
+                            if (!Unit.isWithinRoundingTolerance(source, target, exchangeRate))
+                                exchangeRate = BigDecimal.ONE.divide(exchangeRate, 10, RoundingMode.HALF_DOWN);
+
+                            t.getSourceTransaction()
+                                            .addUnit(new Unit(Unit.Type.GROSS_VALUE, source, target, exchangeRate));
+                        })
+
+                        // @formatter:off
+                        // Auftragsnummer: 204939646 Portfolio: 5982370.181
+                        // @formatter:on
+                        .section("note").optional() //
+                        .match("^(?<note>Auftragsnummer: [\\d]+) .*$") //
+                        .assign((t, v) -> t.setNote(trim(v.get("note"))))
+
+                        .wrap(t -> new AccountTransferItem(t, true));
     }
 
     private <T extends Transaction<?>> void addTaxesSectionsTransaction(T transaction, DocumentType type)
