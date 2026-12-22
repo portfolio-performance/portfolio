@@ -30,6 +30,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.collection.IsEmptyCollection.empty;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,6 +44,7 @@ import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
 import name.abuchen.portfolio.datatransfer.pdf.KFintechPDFExtractor;
 import name.abuchen.portfolio.datatransfer.pdf.PDFInputFile;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Security;
 
 @SuppressWarnings("nls")
 public class KFintechPDFExtractorTest
@@ -58,13 +60,13 @@ public class KFintechPDFExtractorTest
                         errors);
 
         assertThat(errors, empty());
-        assertThat(countSecurities(results), is(30L));
-        assertThat(countBuySell(results), is(562L));
+        assertThat(countSecurities(results), is(32L));
+        assertThat(countBuySell(results), is(565L));
         assertThat(countAccountTransactions(results), is(94L));
         assertThat(countAccountTransfers(results), is(0L));
-        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(3L));
         assertThat(countSkippedItems(results), is(0L));
-        assertThat(results.size(), is(686));
+        assertThat(results.size(), is(691));
         new AssertImportActions().check(results, "INR");
 
         checkAdityaBirlaSunLife(results);
@@ -84,6 +86,7 @@ public class KFintechPDFExtractorTest
         checkICICIPrudentialEquityArbitrageFund(results);
         checkSBIBlueChipFund(results);
         checkSBIContraFund(results);
+        checkSBIUnclaimedSchemes(results);
     }
 
     private void checkAdityaBirlaSunLife(List<Item> results)
@@ -400,6 +403,85 @@ public class KFintechPDFExtractorTest
                         hasNote("Switch Out - To SBI Blue Chip Fund Dir Plan-G , less STT"), //
                         hasAmount("INR", 6718.50), hasGrossValue("INR", 6718.50 + 0.07), //
                         hasTaxes("INR", 0.07), hasFees("INR", 0.00))));
+    }
+
+    private void checkSBIUnclaimedSchemes(List<Item> results)
+    {
+        // schemes without ISIN are reported as failure
+
+        var growth = "SBIMF - Unclaimed IDCW# & Redemption Scheme - Growth (Non-Demat)";
+        var threeYears = "SBIMF - Unclaimed IDCW# & Redemption Scheme > 3 Years (Non-Demat)";
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName(growth), //
+                        hasCurrencyCode("INR"))));
+
+        assertThat(results, hasItem(withFailureMessage( //
+                        MessageFormat.format(Messages.MsgErrorMissingIdentifierForSecurity, "ISIN", growth), //
+                        purchase( //
+                                        hasDate("2015-06-22"), hasShares(48.649), //
+                                        hasSource("consolidated_account_statement01.txt"), //
+                                        hasNote(null), //
+                                        hasAmount("INR", 486.49), hasGrossValue("INR", 486.49), //
+                                        hasTaxes("INR", 0.00), hasFees("INR", 0.00)))));
+
+        assertThat(results, hasItem(withFailureMessage( //
+                        MessageFormat.format(Messages.MsgErrorMissingIdentifierForSecurity, "ISIN", growth), //
+                        sale( //
+                                        hasDate("2018-06-21"), hasShares(48.649), //
+                                        hasSource("consolidated_account_statement01.txt"), //
+                                        hasNote("Switch Out- To SBIMF UDRS > 3 Years"), //
+                                        hasAmount("INR", 575.94), hasGrossValue("INR", 575.94), //
+                                        hasTaxes("INR", 0.00), hasFees("INR", 0.00)))));
+
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn(null), hasTicker(null), //
+                        hasName(threeYears), //
+                        hasCurrencyCode("INR"))));
+
+        assertThat(results, hasItem(withFailureMessage( //
+                        MessageFormat.format(Messages.MsgErrorMissingIdentifierForSecurity, "ISIN", threeYears), //
+                        purchase( //
+                                        hasDate("2018-06-21"), hasShares(57.594), //
+                                        hasSource("consolidated_account_statement01.txt"), //
+                                        hasNote("Switch In - From SBIMF UDRS - Growth"), //
+                                        hasAmount("INR", 575.94), hasGrossValue("INR", 575.94), //
+                                        hasTaxes("INR", 0.00), hasFees("INR", 0.00)))));
+    }
+
+    @Test
+    public void testConsolidatedAccountStatement01WithExistingSecurityWithoutISIN()
+    {
+        // the document states the ISIN, but the existing security has none
+
+        var security = new Security("HDFC Arbitrage Fund - Wholesale Plan - Regular Plan - Growth (Non-Demat)", "INR");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new KFintechPDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "consolidated_account_statement01.txt"),
+                        errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(31L));
+        assertThat(countBuySell(results), is(565L));
+        assertThat(countAccountTransactions(results), is(94L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(3L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(690));
+        new AssertImportActions().check(results, "INR");
+
+        var transactions = results.stream().filter(item -> item.getSecurity() == security).toList();
+
+        // on the PDF: 1 purchase + 2 switch-out
+        assertThat(transactions.size(), is(3));
+        assertThat(countItemsWithFailureMessage(transactions), is(0L));
     }
 
     @Test

@@ -2,6 +2,7 @@ package name.abuchen.portfolio.datatransfer.pdf;
 
 import static name.abuchen.portfolio.util.TextUtil.trim;
 
+import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -11,6 +12,7 @@ import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.ParsedData;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
@@ -49,11 +51,21 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
         // fragments and stitch them back together in getOrCreateSecurity if
         // necessary
 
+        // Some schemes have no ISIN at all. For those the line with the opening
+        // balance is matched instead, which leaves an empty ISIN and allows
+        // reporting the transactions instead of silently dropping them.
+
+        // @formatter:off
+        // L851-SBIMF - Unclaimed IDCW# & Redemption Scheme - Growth (Non-Demat)(Advisor: DIRECT) Registrar : CAMS
+        //  Nominee 1: rkCfRhI EVkML  Nominee 2:  Nominee 3:
+        //  Opening Unit Balance: 0.000
+        // @formatter:on
+
         var isinRange = new Block("^Folio No: .*") //
                         .asRange(section -> section //
                                         .optional() //
                                         .attributes("isin1", "isin2") //
-                                        .match("^.* ISIN: (?<isin1>[A-Z0-9]+).*$") //
+                                        .match("^(.* ISIN: (?=[A-Z0-9])|[\\s]*Opening Unit Balance)(?<isin1>[A-Z0-9]*).*$") //
                                         .match("^(?<isin2>[A-Z0-9]*).*$"));
 
         var nameRange = new Block("^Folio No: .*") //
@@ -93,6 +105,7 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> {
 
                             t.setSecurity(getOrCreateSecurity(v));
+                            markAsFailureIfIsinIsMissing(v, t.getPortfolioTransaction().getSecurity());
 
                             t.setDate(LocalDate.parse(v.get("date"), DATE_FORMAT).atStartOfDay());
                             t.setCurrencyCode(asCurrencyCode(INR));
@@ -115,6 +128,7 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> {
 
                             t.setSecurity(getOrCreateSecurity(v));
+                            markAsFailureIfIsinIsMissing(v, t.getPortfolioTransaction().getSecurity());
 
                             t.setDate(LocalDate.parse(v.get("date"), DATE_FORMAT).atStartOfDay());
                             t.setCurrencyCode(asCurrencyCode(INR));
@@ -171,6 +185,7 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> {
 
                             t.setSecurity(getOrCreateSecurity(v));
+                            markAsFailureIfIsinIsMissing(v, t.getPortfolioTransaction().getSecurity());
 
                             t.setDate(LocalDate.parse(v.get("date"), DATE_FORMAT).atStartOfDay());
                             t.setCurrencyCode(asCurrencyCode(INR));
@@ -203,6 +218,7 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> {
 
                             t.setSecurity(getOrCreateSecurity(v));
+                            markAsFailureIfIsinIsMissing(v, t.getPortfolioTransaction().getSecurity());
 
                             t.setDate(LocalDate.parse(v.get("date"), DATE_FORMAT).atStartOfDay());
                             t.setCurrencyCode(asCurrencyCode(INR));
@@ -253,6 +269,7 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> {
 
                             t.setSecurity(getOrCreateSecurity(v));
+                            markAsFailureIfIsinIsMissing(v, t.getPortfolioTransaction().getSecurity());
 
                             t.setDate(LocalDate.parse(v.get("date"), DATE_FORMAT).atStartOfDay());
                             t.setCurrencyCode(asCurrencyCode(INR));
@@ -300,6 +317,7 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> {
 
                             t.setSecurity(getOrCreateSecurity(v));
+                            markAsFailureIfIsinIsMissing(v, t.getPortfolioTransaction().getSecurity());
 
                             t.setDate(LocalDate.parse(v.get("date"), DATE_FORMAT).atStartOfDay());
                             t.setCurrencyCode(asCurrencyCode(INR));
@@ -350,6 +368,7 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> {
 
                             t.setSecurity(getOrCreateSecurity(v));
+                            markAsFailureIfIsinIsMissing(v, t.getSecurity());
 
                             t.setDateTime(LocalDate.parse(v.get("date"), DATE_FORMAT).atStartOfDay());
                             t.setCurrencyCode(asCurrencyCode(INR));
@@ -375,6 +394,14 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
                         .wrap(t -> t.getSecurity() == null ? null : new TransactionItem(t)));
     }
 
+    private void markAsFailureIfIsinIsMissing(ParsedData v, Security security)
+    {
+        // the existing security might have no ISIN even if the document states it
+        if (v.get("isin") == null && security.getIsin() == null)
+            v.markAsFailure(MessageFormat.format(Messages.MsgErrorMissingIdentifierForSecurity,
+                            Messages.CSVColumn_ISIN, security.getName()));
+    }
+
     @Override
     protected Security getOrCreateSecurity(Map<String, String> values)
     {
@@ -389,13 +416,18 @@ public class KFintechPDFExtractor extends AbstractPDFExtractor
         else
         {
             isin += values.get("isin2");
-            values.put("isin", isin);
+            if (Isin.isValid(isin))
+                values.put("isin", isin);
         }
 
-        // remove the optional "- ISIN" from the instrument name
+        // remove the optional "- ISIN" and the advisor from the instrument name
 
         var name = values.get("name");
         var p = name.indexOf(" - ISIN");
+        if (p > 0)
+            name = name.substring(0, p);
+
+        p = name.indexOf("(Advisor:");
         if (p > 0)
             name = name.substring(0, p);
 
