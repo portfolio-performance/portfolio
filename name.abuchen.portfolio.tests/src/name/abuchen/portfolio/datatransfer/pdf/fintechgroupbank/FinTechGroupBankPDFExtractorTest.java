@@ -131,7 +131,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2014-01-28T12:58"), hasShares(100.00), //
+                        hasDate("2014-01-28T12:58"), //
                         hasSource("FinTechSammelabrechnung01.txt"), //
                         hasNote("Transaktion-Nr.: 678985130"), //
                         hasAmount("EUR", 100.00), hasGrossValue("EUR", 100.00), //
@@ -409,7 +409,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2017-01-02T16:07"), hasShares(1250.00), //
+                        hasDate("2017-01-02T16:07"), //
                         hasSource("FinTechSammelabrechnung05.txt"), //
                         hasNote("Transaktion-Nr.: 1147294899"), //
                         hasAmount("EUR", 44.72), hasGrossValue("EUR", 44.72), //
@@ -451,7 +451,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2016-09-08T08:32"), hasShares(460.00), //
+                        hasDate("2016-09-08T08:32"), //
                         hasSource("FinTechSammelabrechnung06.txt"), //
                         hasNote("Transaktion-Nr.: 1087224318"), //
                         hasAmount("EUR", 463.04), hasGrossValue("EUR", 463.04), //
@@ -521,7 +521,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2017-01-02T16:07"), hasShares(1250.00), //
+                        hasDate("2017-01-02T16:07"), //
                         hasSource("FinTechSammelabrechnung07.txt"), //
                         hasNote("Transaktion-Nr.: 1147294897"), //
                         hasAmount("EUR", 44.72), hasGrossValue("EUR", 44.72), //
@@ -665,7 +665,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2009-12-29"), hasShares(650.00), //
+                        hasDate("2009-12-29"), //
                         hasSource("biwAGWertpapierAusgang01.txt"), //
                         hasNote("Transaktion-Nr.: 203036888"), //
                         hasAmount("EUR", 382.12), hasGrossValue("EUR", 382.12), //
@@ -1149,7 +1149,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2017-12-04T00:00"), hasShares(8.205431), //
+                        hasDate("2017-12-04"), //
                         hasSource("FinTechKauf10.txt"), //
                         hasNote("Transaktion-Nr.: 1321692761"), //
                         hasAmount("EUR", 0.01), hasGrossValue("EUR", 0.01), //
@@ -1782,7 +1782,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2021-06-25T00:00"), hasShares(400.00), //
+                        hasDate("2021-06-25"), //
                         hasSource("FinTechWertpapierAusgang05.txt"), //
                         hasNote("Transaktion-Nr.: 1234567890"), //
                         hasAmount("EUR", 88.53), hasGrossValue("EUR", 88.53), //
@@ -2443,7 +2443,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2020-11-10T17:55"), hasShares(91.00), //
+                        hasDate("2020-11-10T17:55"), //
                         hasSource("FlatExVerkauf03.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 18.87), hasGrossValue("EUR", 18.87), //
@@ -2511,7 +2511,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2020-01-11T00:00"), hasShares(476.00), //
+                        hasDate("2020-01-11"), //
                         hasSource("FlatExVorabpauschale01.txt"), //
                         hasNote("Transaktion-Nr.: 1776319005"), //
                         hasAmount("EUR", 4.69), hasGrossValue("EUR", 4.69), //
@@ -2584,7 +2584,7 @@ public class FinTechGroupBankPDFExtractorTest
         assertThat(results, hasItem(skippedItem( //
                         Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
                         taxes( //
-                                        hasDate("2020-01-11T00:00"), hasShares(1.741300), //
+                                        hasDate("2020-01-11"), //
                                         hasSource("FlatExVorabpauschale02.txt"), //
                                         hasNote("Transaktion-Nr.: 1222222222"), //
                                         hasAmount("EUR", 0.00), hasGrossValue("EUR", 0.00), //
@@ -3009,7 +3009,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2020-01-21T00:00"), hasShares(10.00), //
+                        hasDate("2020-01-21"), //
                         hasSource("FlatExDividende07.txt"), //
                         hasNote("Transaktion-Nr.: 1784953069 | Bruttothesaurierung 23,19 EUR"), //
                         hasAmount("EUR", 8.26), hasGrossValue("EUR", 8.26), //
@@ -3065,7 +3065,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2021-04-01"), hasShares(178.00), //
+                        hasDate("2021-04-01"), //
                         hasSource("FlatExStockDividende01.txt"), //
                         hasNote("Transaktion-Nr.: 2289444861"), //
                         hasAmount("EUR", 37.54), hasGrossValue("EUR", 37.54), //
@@ -3212,7 +3212,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2023-12-18T15:19"), hasShares(20.00), //
+                        hasDate("2023-12-18T15:19"), //
                         hasSource("FlatExDegiroKauf03.txt"), //
                         hasNote("Transaktion-Nr.: 3527408249"), //
                         hasAmount("EUR", 0.87), hasGrossValue("EUR", 0.87), //
@@ -3256,7 +3256,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2023-12-18T15:19"), hasShares(20.00), //
+                        hasDate("2023-12-18T15:19"), //
                         hasSource("FlatExDegiroKauf03.txt"), //
                         hasNote("Transaktion-Nr.: 3527408249"), //
                         hasAmount("EUR", 0.87), hasGrossValue("EUR", 0.87), //
@@ -3713,7 +3713,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check fee transaction
         assertThat(results, hasItem(fee( //
-                        hasDate("2023-05-25T00:00"), hasShares(0.385884), //
+                        hasDate("2023-05-25"), //
                         hasSource("FlatExDegiroVerkauf02.txt"), //
                         hasNote("Transaktion-Nr.: 3333333333"), //
                         hasAmount("EUR", 5.90), hasGrossValue("EUR", 5.90), //
@@ -3789,7 +3789,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2024-10-04T00:00"), hasShares(0.370302), //
+                        hasDate("2024-10-04"), //
                         hasSource("FlatExDegiroVerkauf04.txt"), //
                         hasNote("Transaktion-Nr.: 12345678942"), //
                         hasAmount("EUR", 1.14), hasGrossValue("EUR", 1.14), //
@@ -3797,7 +3797,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check fee transaction
         assertThat(results, hasItem(fee( //
-                        hasDate("2024-10-04T00:00"), hasShares(0.370302), //
+                        hasDate("2024-10-04"), //
                         hasSource("FlatExDegiroVerkauf04.txt"), //
                         hasNote("Transaktion-Nr.: 12345678942"), //
                         hasAmount("EUR", 5.90), hasGrossValue("EUR", 5.90), //
@@ -3873,7 +3873,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2025-01-16T00:00"), hasShares(0.105442), //
+                        hasDate("2025-01-16"), //
                         hasSource("FlatExDegiroVerkauf06.txt"), //
                         hasNote("Transaktion-Nr.: 4076392428"), //
                         hasAmount("EUR", 1.08), hasGrossValue("EUR", 1.08), //
@@ -4018,7 +4018,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-08-14T15:30"), hasShares(60.00), //
+                        hasDate("2026-08-14T15:30"), //
                         hasSource("FlatExDegiroVerkauf10.txt"), //
                         hasNote("Transaktion-Nr.: 5164291571"), //
                         hasAmount("EUR", 58.02), hasGrossValue("EUR", 58.02), //
@@ -4062,7 +4062,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-08-14T15:30"), hasShares(60.00), //
+                        hasDate("2026-08-14T15:30"), //
                         hasSource("FlatExDegiroVerkauf10.txt"), //
                         hasNote("Transaktion-Nr.: 5164291571"), //
                         hasAmount("EUR", 58.02), hasGrossValue("EUR", 58.02), //
@@ -4229,7 +4229,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2021-10-08T00:00"), hasShares(168.90), //
+                        hasDate("2021-10-08"), //
                         hasSource("FlatExDegiroDividende01.txt"), //
                         hasNote("Transaktion-Nr.: 123456789 | Bruttothesaurierung 78,81 USD"), //
                         hasAmount("EUR", 15.24), hasGrossValue("EUR", 15.24), //
@@ -4270,7 +4270,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2021-10-08T00:00"), hasShares(168.90), //
+                        hasDate("2021-10-08"), //
                         hasSource("FlatExDegiroDividende01.txt"), //
                         hasNote("Transaktion-Nr.: 123456789 | Bruttothesaurierung 78,81 USD"), //
                         hasAmount("EUR", 15.24), hasGrossValue("EUR", 15.24), //
@@ -4321,7 +4321,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2022-03-02T00:00"), hasShares(162.19), //
+                        hasDate("2022-03-02"), //
                         hasSource("FlatExDegiroDividende02.txt"), //
                         hasNote("Transaktion-Nr.: 1234567891 | Bruttoausschüttung 34,66 USD"), //
                         hasAmount("EUR", 99.39), hasGrossValue("EUR", 99.39), //
@@ -4373,7 +4373,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2022-03-02T00:00"), hasShares(162.19), //
+                        hasDate("2022-03-02"), //
                         hasSource("FlatExDegiroDividende02.txt"), //
                         hasNote("Transaktion-Nr.: 1234567891 | Bruttoausschüttung 34,66 USD"), //
                         hasAmount("EUR", 99.39), hasGrossValue("EUR", 99.39), //
@@ -4528,7 +4528,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2023-07-14"), hasShares(248.34), //
+                        hasDate("2023-07-14"), //
                         hasSource("FlatExDegiroDividende05.txt"), //
                         hasNote("Transaktion-Nr.: 0123456789 | Bruttothesaurierung 32,86 USD"), //
                         hasAmount("EUR", 0.15), hasGrossValue("EUR", 0.15), //
@@ -4564,7 +4564,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2023-07-14"), hasShares(248.34), //
+                        hasDate("2023-07-14"), //
                         hasSource("FlatExDegiroDividende05.txt"), //
                         hasNote("Transaktion-Nr.: 0123456789 | Bruttothesaurierung 32,86 USD"), //
                         hasAmount("EUR", 0.15), hasGrossValue("EUR", 0.15), //
@@ -4598,7 +4598,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2023-07-14"), hasShares(239.96), //
+                        hasDate("2023-07-14"), //
                         hasSource("FlatExDegiroDividende06.txt"), //
                         hasNote("Transaktion-Nr.: 6685264591 | Bruttothesaurierung 26,25 USD"), //
                         hasAmount("EUR", 0.28), hasGrossValue("EUR", 0.28), //
@@ -4634,7 +4634,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2023-07-14"), hasShares(239.96), //
+                        hasDate("2023-07-14"), //
                         hasSource("FlatExDegiroDividende06.txt"), //
                         hasNote("Transaktion-Nr.: 6685264591 | Bruttothesaurierung 26,25 USD"), //
                         hasAmount("EUR", 0.28), hasGrossValue("EUR", 0.28), //
@@ -4668,7 +4668,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2023-07-14"), hasShares(115.00), //
+                        hasDate("2023-07-14"), //
                         hasSource("FlatExDegiroDividende07.txt"), //
                         hasNote("Transaktion-Nr.: 6040257022 | Bruttothesaurierung 51,78 USD"), //
                         hasAmount("EUR", 10.65), hasGrossValue("EUR", 10.65), //
@@ -4704,7 +4704,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2023-07-14"), hasShares(115.00), //
+                        hasDate("2023-07-14"), //
                         hasSource("FlatExDegiroDividende07.txt"), //
                         hasNote("Transaktion-Nr.: 6040257022 | Bruttothesaurierung 51,78 USD"), //
                         hasAmount("EUR", 10.65), hasGrossValue("EUR", 10.65), //
@@ -5096,7 +5096,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2025-01-09"), hasShares(75.00), //
+                        hasDate("2025-01-09"), //
                         hasSource("FlatExDegiroDividende15.txt"), //
                         hasNote("Transaktion-Nr.: 4061359393 | Bruttothesaurierung 400,58 USD"), //
                         hasAmount("EUR", 107.10), hasGrossValue("EUR", 107.10), //
@@ -5204,7 +5204,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check fee after dividende reinvest transaction
         assertThat(results, hasItem(fee( //
-                        hasDate("2024-11-07T00:00"), hasShares(1.00), //
+                        hasDate("2024-11-07"), //
                         hasSource("FlatExDegiroDividendeReinvestGebuehren01.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.37), hasGrossValue("EUR", 0.37), //
@@ -5515,14 +5515,14 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transactions
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2020-11-30T18:09"), hasShares(100.00), //
+                        hasDate("2020-11-30T18:09"), //
                         hasSource("FlatExSammelabrechnung02TaxRefund_synthetic.txt"), //
                         hasNote("Transaktion-Nr.: 2101694078"), //
                         hasAmount("USD", 1.00), hasGrossValue("USD", 1.00), //
                         hasTaxes("USD", 0.00), hasFees("USD", 0.00))));
 
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2020-11-30T18:09"), hasShares(20.00), //
+                        hasDate("2020-11-30T18:09"), //
                         hasSource("FlatExSammelabrechnung02TaxRefund_synthetic.txt"), //
                         hasNote("Transaktion-Nr.: 2101694102"), //
                         hasAmount("USD", 1.00), hasGrossValue("USD", 1.00), //
@@ -6225,7 +6225,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2024-01-15T00:00"), hasShares(0.00), //
+                        hasDate("2024-01-15"), //
                         hasSource("FlatExDegiroKontoauszug06.txt"), //
                         hasNote("Steuerkorrektur aufgrund FSA-Thematik"), //
                         hasAmount("EUR", 22.98), hasGrossValue("EUR", 22.98), //
@@ -6574,7 +6574,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check fee transaction
         assertThat(results, hasItem(fee( //
-                        hasDate("2022-11-07T17:21"), hasShares(1190.00), //
+                        hasDate("2022-11-07T17:21"), //
                         hasSource("FlatExDeGiroSammelabrechnung03.txt"), //
                         hasNote("Transaktion-Nr.: 2512347917"), //
                         hasAmount("EUR", 5.90), hasGrossValue("EUR", 5.90), //
@@ -6839,7 +6839,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-01-02T15:30"), hasShares(105.00), //
+                        hasDate("2026-01-02T15:30"), //
                         hasSource("FlatExDeGiroSammelabrechnung07.txt"), //
                         hasNote("Transaktion-Nr.: 4682592903"), //
                         hasAmount("EUR", 9.31), hasGrossValue("EUR", 9.31), //
@@ -7019,7 +7019,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-01-27T15:37"), hasShares(10.00), //
+                        hasDate("2026-01-27T15:37"), //
                         hasSource("FlatExDegiroSammelabrechnung08.txt"), //
                         hasNote("Transaktion-Nr.: 4745483647"), //
                         hasAmount("EUR", 24.75), hasGrossValue("EUR", 24.75), //
@@ -7122,7 +7122,7 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-01-14T18:00"), hasShares(27.00), //
+                        hasDate("2026-01-14T18:00"), //
                         hasSource("FlatExDegiroSammelabrechnung09.txt"), //
                         hasNote("Transaktion-Nr.: 4714408398"), //
                         hasAmount("EUR", 230.67), hasGrossValue("EUR", 230.67), //
@@ -7285,14 +7285,14 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-09-29T15:53"), hasShares(40.00), //
+                        hasDate("2026-09-29T15:53"), //
                         hasSource("FlatExDegiroSammelabrechnung12.txt"), //
                         hasNote("Transaktion-Nr.: 5244678367"), //
                         hasAmount("EUR", 230.20), hasGrossValue("EUR", 230.20), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-09-29T15:58"), hasShares(272.00), //
+                        hasDate("2026-09-29T15:58"), //
                         hasSource("FlatExDegiroSammelabrechnung12.txt"), //
                         hasNote("Transaktion-Nr.: 5244689219"), //
                         hasAmount("EUR", 605.20), hasGrossValue("EUR", 605.20), //
@@ -7300,7 +7300,7 @@ public class FinTechGroupBankPDFExtractorTest
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-09-29T15:58"), hasShares(28.00), //
+                        hasDate("2026-09-29T15:58"), //
                         hasSource("FlatExDegiroSammelabrechnung12.txt"), //
                         hasNote("Transaktion-Nr.: 5244689238"), //
                         hasAmount("EUR", 64.22), hasGrossValue("EUR", 64.22), //
@@ -7377,21 +7377,21 @@ public class FinTechGroupBankPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-09-29T15:53"), hasShares(40.00), //
+                        hasDate("2026-09-29T15:53"), //
                         hasSource("FlatExDegiroSammelabrechnung12.txt"), //
                         hasNote("Transaktion-Nr.: 5244678367"), //
                         hasAmount("EUR", 230.20), hasGrossValue("EUR", 230.20), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-09-29T15:58"), hasShares(272.00), //
+                        hasDate("2026-09-29T15:58"), //
                         hasSource("FlatExDegiroSammelabrechnung12.txt"), //
                         hasNote("Transaktion-Nr.: 5244689219"), //
                         hasAmount("EUR", 605.20), hasGrossValue("EUR", 605.20), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2026-09-29T15:58"), hasShares(28.00), //
+                        hasDate("2026-09-29T15:58"), //
                         hasSource("FlatExDegiroSammelabrechnung12.txt"), //
                         hasNote("Transaktion-Nr.: 5244689238"), //
                         hasAmount("EUR", 64.22), hasGrossValue("EUR", 64.22), //
@@ -7488,7 +7488,7 @@ public class FinTechGroupBankPDFExtractorTest
         assertThat(results, hasItem(skippedItem( //
                         Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
                         taxes( //
-                                        hasDate("2024-01-29T00:00"), hasShares(265.851), //
+                                        hasDate("2024-01-29"), //
                                         hasSource("FlatExDegiroVorabpauschale01.txt"), //
                                         hasNote("Transaktion-Nr.: 3583072052"), //
                                         hasAmount("EUR", 0.00), hasGrossValue("EUR", 0.00), //

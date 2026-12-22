@@ -1412,13 +1412,6 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))))
 
                         // @formatter:off
-                        // St.             :         168,9        Bruttothesaurierung
-                        // @formatter:on
-                        .section("shares") //
-                        .match("^(St\\.|St\\.\\/Nominale)[:\\s]{1,}(?<shares>[\\.,\\d]+).*$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
-
-                        // @formatter:off
                         // Valuta          :      17.06.2022      grundlage       :            0,00 EUR
                         // @formatter:on
                         .section("date") //
@@ -1661,17 +1654,6 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
 
                         // @formatter:off
                         // WKN     ISIN          Wertpapierbezeichnung           Anzahl
-                        // A2QL01  NL00150001Q9  STELLANTIS BR RG                178,000000
-                        // WKN     ISIN          Wertpapierbezeichnung                             Anzahl
-                        // @formatter:on
-                        .section("shares") //
-                        .find("WKN .*ISIN .*Wertpapierbezeichnung .*Anzahl.*") //
-                        .match("^[A-Z0-9]{6}[\\s]{1,}[A-Z]{2}[A-Z0-9]{9}[0-9] .*[\\s]{1,}(?<shares>[\\.,\\d]+).*$") //
-                        .find("WKN .*ISIN .*Wertpapierbezeichnung .*Anzahl.*") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
-
-                        // @formatter:off
-                        // WKN     ISIN          Wertpapierbezeichnung           Anzahl
                         // 0,017029 mit Valuta 01.04.2021 in Ihr Depot eingebucht:
                         // WKN     ISIN          Wertpapierbezeichnung                             Anzahl
                         // @formatter:on
@@ -1836,13 +1818,6 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                         .match("^(?<wkn>[A-Z0-9]{6})[\\s]{1,}(?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])[\\s]{1,}(?<name>.*)[\\s]{1,}[\\.,\\d]+$") //
                         .match("^.* [\\.,\\d]+ (?<currency>[A-Z]{3}) f.llig\\.$") //
                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
-
-                        // @formatter:off
-                        // 851247  GB0002374006  DIAGEO PLC                      1,000000
-                        // @formatter:on
-                        .section("shares") //
-                        .match("^[A-Z0-9]{6}[\\s]{1,}[A-Z]{2}[A-Z0-9]{9}[0-9] .* (?<shares>[\\.,\\d]+)$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
 
                         // @formatter:off
                         // Diese wurde Ihrem Konto mit Valuta 07.11.2024 belastet.
@@ -2636,13 +2611,6 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
 
                         // @formatter:off
-                        // Gesamtbestand       476,000000 St.  zum                             31.12.2019
-                        // @formatter:on
-                        .section("shares") //
-                        .match("^Gesamtbestand[\\s]{1,}(?<shares>[\\.,\\d]+) St\\..*$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
-
-                        // @formatter:off
                         // Buchungsdatum        11.01.2020
                         // 99999 Stadt Buchungsdatum        29.01.2024
                         // @formatter:on
@@ -2782,32 +2750,6 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                                         .match("^Nr\\.[\\s]*[\\d]+\\/[\\d]+[\\s]{1,}(Kauf|Verkauf) (?<name>.*)[\\s]{1,}\\((?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])\\/(?<wkn>[A-Z0-9]{6})\\)$") //
                                                         .match("^Ausgef.hrt([:\\s]+)?[\\s]{1,}[\\.,\\d]+ (?<currency>[A-Z]{3}).*$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))))
-
-                        // @formatter:off
-                        // Ausgeführt     25.000,00000 EUR
-                        // Ausgeführt    :              29 St.     Kurswert      :             751,68 EUR
-                        // Ausgeführt     10 St.
-                        // Ausgeführt     19,334524 St.           Kurswert       EUR             1.050,00
-                        // @formatter:on
-                        .section("shares", "notation") //
-                        .match("^Ausgef.hrt[:\\s]{1,}(?<shares>[\\.,\\d]+)[\\s]{1,}(?<notation>(St\\.|Stk|[A-Z]{3})).*$") //
-                        .assign((t, v) -> {
-                            // @formatter:off
-                            // Percentage quotation, workaround for bonds
-                            // @formatter:on
-                            if (v.get("notation") != null && !v.get("notation").startsWith("St"))
-                            {
-                                t.setShares(asBondNominal(v.get("shares")));
-                            }
-                            else if ("St.".equals(v.get("notation")))
-                            {
-                                t.setShares(asShares(v.get("shares"), "de", "DE"));
-                            }
-                            else
-                            {
-                                t.setShares(asShares(v.get("shares")));
-                            }
-                        })
 
                         // @formatter:off
                         // An den  Ausführungszeit   13:59 Häusern 5
@@ -3014,32 +2956,6 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))))
 
                         // @formatter:off
-                        // Ausgeführt     25.000,00000 EUR
-                        // Ausgeführt    :              29 St.     Kurswert      :             751,68 EUR
-                        // Ausgeführt     10 St.
-                        // Ausgeführt     19,334524 St.           Kurswert       EUR             1.050,00
-                        // @formatter:on
-                        .section("shares", "notation") //
-                        .match("^Ausgef.hrt[:\\s]{1,}(?<shares>[\\.,\\d]+)[\\s]{1,}(?<notation>(St\\.|Stk|[A-Z]{3})).*$") //
-                        .assign((t, v) -> {
-                            // @formatter:off
-                            // Percentage quotation, workaround for bonds
-                            // @formatter:on
-                            if (v.get("notation") != null && !v.get("notation").startsWith("St"))
-                            {
-                                t.setShares(asBondNominal(v.get("shares")));
-                            }
-                            else if ("St.".equals(v.get("notation")))
-                            {
-                                t.setShares(asShares(v.get("shares"), "de", "DE"));
-                            }
-                            else
-                            {
-                                t.setShares(asShares(v.get("shares")));
-                            }
-                        })
-
-                        // @formatter:off
                         // An den  Ausführungszeit   13:59 Häusern 5
                         // ZZZZ ZZ Ausführungszeit    17:30 Uhr.
                         // Max Mu Stermann Schlusstag        17.01.2019u Ausführungszeit   17:52 Uhr
@@ -3168,13 +3084,6 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                             v.put("name", concatenate(v.get("name"), v.get("name2"), " "));
                                             t.setSecurity(getOrCreateSecurity(v));
                                         }))
-
-                        // @formatter:off
-                        // davon ausgef.: 150,00 St.              Schlusstag     :  28.01.2014, 12:50 Uhr
-                        // @formatter:on
-                        .section("shares").optional() //
-                        .match("^davon ausgef\\.[:\\s]{1,}(?<shares>[\\.,\\d]+) St\\. .*$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
 
                         // @formatter:off
                         // davon ausgef.: 150,00 St.              Schlusstag     :  28.01.2014, 12:50 Uhr
@@ -3313,13 +3222,6 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                             v.put("name", concatenate(v.get("name"), v.get("name2"), " "));
                                             t.setSecurity(getOrCreateSecurity(v));
                                         }))
-
-                        // @formatter:off
-                        // davon ausgef.: 150,00 St.              Schlusstag     :  28.01.2014, 12:50 Uhr
-                        // @formatter:on
-                        .section("shares").optional() //
-                        .match("^davon ausgef\\.[:\\s]{1,}(?<shares>[\\.,\\d]+) St\\..*$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
 
                         // @formatter:off
                         // davon ausgef.: 150,00 St.              Schlusstag     :  28.01.2014, 12:50 Uhr
@@ -3669,40 +3571,6 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                                         .match("^(?<wkn>[A-Z0-9]{6})[\\s]{1,}(?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*)[\\s]{1,}[\\.,\\d]+$")
                                                         .match("^.* Betrag\\/(Stk|Stck\\.)[:\\s]{1,}[\\.,\\d]+ (?<currency>[A-Z]{3})$")
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))))
-
-                        .oneOf( //
-                                        // @formatter:off
-                                        // Stk./Nominale  : 325,000000 Stk         Einbeh. Steuer*:            382,12 EUR
-                                        // St./Nominale      :      310,000000 St.  Bemessungs-
-                                        // Stk./Nominale**: 2.000,000000 Stk       Einbeh. Steuer*:              0,00 EUR
-                                        // @formatter:on
-                                        section -> section //
-                                                        .attributes("shares", "notation") //
-                                                        .match("^(St|Stk|Stck)\\.\\/Nominale([*:\\s]+)? (?<shares>[\\.,\\d]+)[\\s]{1,}(?<notation>(St\\.|Stk|[A-Z]{3})).*$") //
-                                                        .assign((t, v) -> {
-                                                            // @formatter:off
-                                                            // Percentage quotation, workaround for bonds
-                                                            // @formatter:on
-                                                            if (v.get("notation") != null && !v.get("notation").startsWith("St"))
-                                                            {
-                                                                t.setShares(asBondNominal(v.get("shares")));
-                                                            }
-                                                            else if ("St.".equals(v.get("notation")))
-                                                            {
-                                                                t.setShares(asShares(v.get("shares"), "de", "DE"));
-                                                            }
-                                                            else
-                                                            {
-                                                                t.setShares(asShares(v.get("shares")));
-                                                            }
-                                                        }),
-                                        // @formatter:off
-                                        // Stck./Nominale:          83,000000        Betrag/Stck.    :           1,34 EUR
-                                        // @formatter:on
-                                        section -> section //
-                                                        .attributes("shares") //
-                                                        .match("^(Stk|Stck)\\.\\/Nominale[:\\s]{1,}(?<shares>[\\.,\\d]+) .* Betrag\\/Stck\\. .* [\\.,\\d]+ [A-Z]{3}$") //
-                                                        .assign((t, v) -> t.setShares(asShares(v.get("shares")))))
 
                         // @formatter:off
                         // Fälligkeitstag   : 02.12.2009                  Letzter Handelstag:  20.11.2009
