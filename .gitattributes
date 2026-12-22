@@ -18,3 +18,4 @@ mvnw text eol=lf
 
 # some files are definitely not text:
 *.png binary
+*.pdf binary

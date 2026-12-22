@@ -161,16 +161,21 @@ public class PortfolioBot extends ExternalResource
     /** Finds the only visible table with these columns; most views show more than one table. */
     public SWTBotTable tableWithColumns(String... columns)
     {
-        waitUntil(() -> findTables(columns).size() == 1, () -> findTables(columns).size()
-                        + " instead of one table with the columns " + Arrays.toString(columns));
-        return new SWTBotTable(findTables(columns).getFirst());
+        return tableWithColumns(window, columns);
     }
 
-    private List<Table> findTables(String... columns)
+    public SWTBotTable tableWithColumns(SWTBotShell shell, String... columns)
+    {
+        waitUntil(() -> findTables(shell, columns).size() == 1, () -> findTables(shell, columns).size()
+                        + " instead of one table with the columns " + Arrays.toString(columns));
+        return new SWTBotTable(findTables(shell, columns).getFirst());
+    }
+
+    private static List<Table> findTables(SWTBotShell shell, String... columns)
     {
         ListResult<Table> query = () -> {
             var tables = new ArrayList<Table>();
-            collectTables(window.widget, tables);
+            collectTables(shell.widget, tables);
             tables.removeIf(table -> !Arrays.stream(table.getColumns()).map(TableColumn::getText).toList()
                             .containsAll(List.of(columns)));
             return tables;
@@ -238,6 +243,13 @@ public class PortfolioBot extends ExternalResource
         return new SWTBotShell(findDialog(known));
     }
 
+    /** Waits for a dialog that opens after another one, for example after a progress dialog. */
+    public SWTBotShell dialogWithTitle(String title)
+    {
+        waitUntil(() -> findDialogWithTitle(title) != null, "no dialog with the title " + title);
+        return new SWTBotShell(findDialogWithTitle(title));
+    }
+
     /**
      * Searches all shells, because a dialog has no parent if it is opened while
      * the application is not in the foreground.
@@ -248,6 +260,14 @@ public class PortfolioBot extends ExternalResource
         Result<Shell> query = () -> Arrays.stream(Display.getDefault().getShells()) //
                         // popups, for example content proposals, have no title bar
                         .filter(s -> s.isVisible() && (s.getStyle() & SWT.TITLE) != 0 && !ignored.contains(s)) //
+                        .findFirst().orElse(null);
+        return UIThreadRunnable.syncExec(query);
+    }
+
+    private static Shell findDialogWithTitle(String title)
+    {
+        Result<Shell> query = () -> Arrays.stream(Display.getDefault().getShells()) //
+                        .filter(s -> s.isVisible() && title.equals(s.getText())) //
                         .findFirst().orElse(null);
         return UIThreadRunnable.syncExec(query);
     }
