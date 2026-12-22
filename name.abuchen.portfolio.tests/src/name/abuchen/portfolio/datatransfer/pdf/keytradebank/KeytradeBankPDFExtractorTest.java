@@ -228,13 +228,13 @@ public class KeytradeBankPDFExtractorTest
     }
 
     @Test
-    public void testTitreAchat01()
+    public void testBuy_fr01()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Achat01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_fr01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -255,20 +255,20 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2020-10-19T11:53:03"), hasShares(310.00), //
-                        hasSource("Achat01.txt"), //
+                        hasSource("Buy_fr01.txt"), //
                         hasNote("Limit (16 EUR)"), //
                         hasAmount("EUR", 4963.99), hasGrossValue("EUR", 4939.04), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 24.95))));
     }
 
     @Test
-    public void testTitreAchat02()
+    public void testBuy_fr02()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Achat02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_fr02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -289,20 +289,20 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2021-12-13T16:24:15"), hasShares(20.00), //
-                        hasSource("Achat02.txt"), //
+                        hasSource("Buy_fr02.txt"), //
                         hasNote("Limit (74,50 EUR)"), //
                         hasAmount("EUR", 1502.72), hasGrossValue("EUR", 1490.00), //
                         hasTaxes("EUR", 5.22), hasFees("EUR", 7.50))));
     }
 
     @Test
-    public void testTitreAchat03()
+    public void testBuy_fr03()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Achat03.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_fr03.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -323,20 +323,20 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2021-11-26T13:25:24"), hasShares(15.00), //
-                        hasSource("Achat03.txt"), //
+                        hasSource("Buy_fr03.txt"), //
                         hasNote("Limit (46,30 EUR)"), //
                         hasAmount("EUR", 704.43), hasGrossValue("EUR", 694.50), //
                         hasTaxes("EUR", 2.43), hasFees("EUR", 7.50))));
     }
 
     @Test
-    public void testTitreAchat04()
+    public void testBuy_fr04()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Achat04.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_fr04.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -357,20 +357,20 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2020-11-05T11:25:43"), hasShares(21.00), //
-                        hasSource("Achat04.txt"), //
+                        hasSource("Buy_fr04.txt"), //
                         hasNote("Market"), //
                         hasAmount("EUR", 931.57), hasGrossValue("EUR", 920.85), //
                         hasTaxes("EUR", 3.22), hasFees("EUR", 7.50))));
     }
 
     @Test
-    public void testEffectAankoop01()
+    public void testBuy_nl01()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Aankoop01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -391,7 +391,7 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(purchase( //
                         hasDate("2023-11-30T16:37:39"), hasShares(20.00), //
-                        hasSource("Aankoop01.txt"), //
+                        hasSource("Buy_nl01.txt"), //
                         hasNote("Limit (178,30 EUR)"), //
                         hasAmount("EUR", 3585.23), hasGrossValue("EUR", 3566.00), //
                         hasTaxes("EUR", 4.28), hasFees("EUR", 14.95))));
@@ -506,13 +506,13 @@ public class KeytradeBankPDFExtractorTest
     }
 
     @Test
-    public void testTitreVente01()
+    public void testSell_fr01()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Vente01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Sell_fr01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -533,20 +533,20 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2021-02-10T15:23:42"), hasShares(310.00), //
-                        hasSource("Vente01.txt"), //
+                        hasSource("Sell_fr01.txt"), //
                         hasNote("Market"), //
                         hasAmount("EUR", 10499.55), hasGrossValue("EUR", 10524.50), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 24.95))));
     }
 
     @Test
-    public void testTitreVente02()
+    public void testSell_fr02()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Vente02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Sell_fr02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -567,20 +567,20 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2021-01-27T14:37:13"), hasShares(40.00), //
-                        hasSource("Vente02.txt"), //
+                        hasSource("Sell_fr02.txt"), //
                         hasNote("Market"), //
                         hasAmount("EUR", 887.36), hasGrossValue("EUR", 898.00), //
                         hasTaxes("EUR", 3.14), hasFees("EUR", 7.50))));
     }
 
     @Test
-    public void testEffectVerkoop01()
+    public void testSell_nl01()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Verkoop01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Sell_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -601,14 +601,14 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2023-08-02T20:03:49"), hasShares(40.00), //
-                        hasSource("Verkoop01.txt"), //
+                        hasSource("Sell_nl01.txt"), //
                         hasNote("Limit (128,30LUSD)"), //
                         hasAmount("USD", 5091.46), hasGrossValue("USD", 5139.40), //
                         hasTaxes("USD", 17.99), hasFees("USD", 29.95))));
     }
 
     @Test
-    public void testEffectVerkoop01WithSecurityInEUR()
+    public void testSell_nl01WithSecurityInEUR()
     {
         var security = new Security("AMAZON.COM INC", "EUR");
         security.setIsin("US0231351067");
@@ -620,7 +620,7 @@ public class KeytradeBankPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Verkoop01.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Sell_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -635,7 +635,7 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2023-08-02T20:03:49"), hasShares(40.00), //
-                        hasSource("Verkoop01.txt"), //
+                        hasSource("Sell_nl01.txt"), //
                         hasNote("Limit (128,30LUSD)"), //
                         hasAmount("USD", 5091.46), hasGrossValue("USD", 5139.40), //
                         hasForexGrossValue("EUR", 4684.96), //
@@ -648,13 +648,13 @@ public class KeytradeBankPDFExtractorTest
     }
 
     @Test
-    public void testEffectVerkoop02()
+    public void testSell_nl02()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Verkoop02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Sell_nl02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -675,7 +675,7 @@ public class KeytradeBankPDFExtractorTest
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
                         hasDate("2023-07-04T16:23:23"), hasShares(35.00), //
-                        hasSource("Verkoop02.txt"), //
+                        hasSource("Sell_nl02.txt"), //
                         hasNote("Limit (163,45 EUR)"), //
                         hasAmount("EUR", 5677.87), hasGrossValue("EUR", 5722.85), //
                         hasTaxes("EUR", 20.03), hasFees("EUR", 24.95))));
@@ -719,7 +719,7 @@ public class KeytradeBankPDFExtractorTest
     }
 
     @Test
-    public void testDividende02()
+    public void testDividend_fr01()
     {
         var client = new Client();
 
@@ -727,7 +727,7 @@ public class KeytradeBankPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende02.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_fr01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -749,14 +749,14 @@ public class KeytradeBankPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2021-02-03"), hasExDate("2021-02-01"), //
                         hasShares(310.00), //
-                        hasSource("Dividende02.txt"), //
+                        hasSource("Dividend_fr01.txt"), //
                         hasNote("Nr. Quit.: CPN / 583554"), //
                         hasAmount("EUR", 45.65), hasGrossValue("EUR", 62.00), //
                         hasTaxes("EUR", 16.35), hasFees("EUR", 0.00))));
     }
 
     @Test
-    public void testDividende03()
+    public void testDividende02()
     {
         var client = new Client();
 
@@ -764,7 +764,7 @@ public class KeytradeBankPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende03.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -786,14 +786,14 @@ public class KeytradeBankPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2016-12-29"), hasExDate(null), //
                         hasShares(25.00), //
-                        hasSource("Dividende03.txt"), //
+                        hasSource("Dividende02.txt"), //
                         hasNote("Belegnr.: CPN / 389876"), //
                         hasAmount("USD", 1.06), hasGrossValue("USD", 1.25), //
                         hasTaxes("USD", 0.19), hasFees("USD", 0.00))));
     }
 
     @Test
-    public void testDividende03WithSecurityInEUR()
+    public void testDividende02WithSecurityInEUR()
     {
         var security = new Security("NEWMONT MINING CORPORATION", "EUR");
         security.setIsin("US6516391066");
@@ -805,7 +805,7 @@ public class KeytradeBankPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende03.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -821,7 +821,7 @@ public class KeytradeBankPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2016-12-29"), hasExDate(null), //
                         hasShares(25.00), //
-                        hasSource("Dividende03.txt"), //
+                        hasSource("Dividende02.txt"), //
                         hasNote("Belegnr.: CPN / 389876"), //
                         hasAmount("USD", 1.06), hasGrossValue("USD", 1.25), //
                         hasForexGrossValue("EUR", 1.19), //
@@ -836,7 +836,7 @@ public class KeytradeBankPDFExtractorTest
     }
 
     @Test
-    public void testDividende04()
+    public void testDividend_fr02()
     {
         var client = new Client();
 
@@ -844,7 +844,7 @@ public class KeytradeBankPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende04.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_fr02.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -866,14 +866,14 @@ public class KeytradeBankPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2021-01-11"), hasExDate("2021-01-04"), //
                         hasShares(35.00), //
-                        hasSource("Dividende04.txt"), //
+                        hasSource("Dividend_fr02.txt"), //
                         hasNote("Numéro de réf. : 4796214/01"), //
                         hasAmount("EUR", 11.89), hasGrossValue("EUR", 23.10), //
                         hasTaxes("EUR", 6.12 + 5.09), hasFees("EUR", 0.00))));
     }
 
     @Test
-    public void testDividende05()
+    public void testDividend_fr03()
     {
         var client = new Client();
 
@@ -881,7 +881,7 @@ public class KeytradeBankPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende05.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_fr03.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -903,20 +903,20 @@ public class KeytradeBankPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2021-11-17"), hasExDate("2021-11-15"), //
                         hasShares(16.00), //
-                        hasSource("Dividende05.txt"), //
+                        hasSource("Dividend_fr03.txt"), //
                         hasNote("Numéro de réf. : 5612890/01 T"), //
                         hasAmount("EUR", 33.60), hasGrossValue("EUR", 48.00), //
                         hasTaxes("EUR", 14.40), hasFees("EUR", 0.00))));
     }
 
     @Test
-    public void testDividende06()
+    public void testDividend_nl01()
     {
         var extractor = new KeytradeBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende06.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -938,14 +938,14 @@ public class KeytradeBankPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2022-12-23"), hasExDate(null), //
                         hasShares(81.00), //
-                        hasSource("Dividende06.txt"), //
+                        hasSource("Dividend_nl01.txt"), //
                         hasNote("Ref. nummer : 9445863/01"), //
                         hasAmount("USD", 8.80), hasGrossValue("USD", 14.79), //
                         hasTaxes("USD", 5.99), hasFees("USD", 0.00))));
     }
 
     @Test
-    public void testDividende06WithSecurityInEUR()
+    public void testDividend_nl01WithSecurityInEUR()
     {
         var security = new Security("VANECK VECTORS ETF TRUST JUNIOR GOLD MINERS USD", "EUR");
         security.setIsin("US92189F7915");
@@ -957,7 +957,7 @@ public class KeytradeBankPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende06.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividend_nl01.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -973,7 +973,7 @@ public class KeytradeBankPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2022-12-23"), hasExDate(null), //
                         hasShares(81.00), //
-                        hasSource("Dividende06.txt"), //
+                        hasSource("Dividend_nl01.txt"), //
                         hasNote("Ref. nummer : 9445863/01"), //
                         hasAmount("USD", 8.80), hasGrossValue("USD", 14.79), //
                         hasForexGrossValue("EUR", 13.91), //

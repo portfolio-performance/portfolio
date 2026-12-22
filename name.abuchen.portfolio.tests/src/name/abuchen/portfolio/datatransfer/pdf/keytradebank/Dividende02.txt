@@ -6,13 +6,14 @@ Keytrade Bank Luxembourg S.A. T +352 45 04 39
 L-2134 - Luxembourg info@keytradebank.lu
 Grand Duché de Luxembourg www.keytradebank.lu
 RCS B69935 Skype keytradebank.lu
-Montant: 45,65 EUR
-Année d'attribution 2021
-Nature des revenus: Actions etrangères
-CREDIT COUPONS Ex-coupon 01/02/2021
-310 VERBIO VER.BIOENERGIE  ON NR 210201 0,2 EUR
-Montant brut 62,00 EUR
-Impôt à la source 26,38 % 16,35 EUR
-Base taxable si applicable 45,65 EUR
-Net CREDIT 45,65 EUR Date  03/02/2021
-Compte-titres:4/260745 Titre:79137418/DE000A0JL9W6 Nr. Quit.: CPN / 583554
+Betrag: 1,01 EUR
+Zuteilungsjahr 2016
+Einkommensart: DVE - Dividend US Company
+Guthaben Kupons Record date 08/12/2016
+25 NEWMONT MINING CORPORATION NR 161208 0,05 USD
+Bruttobetrag 1,25 USD
+Verrechnungssteuer 15,00 % 0,19 USD
+Wechselkurs 1,05 1,01 EUR
+Steuerliche Bemessungsgrundlage falls zutreffend 1,01 EUR
+Nettoguthaben 1,06 USD Datum  29/12/2016
+Wertschriftenkonto:4/260745 Wertpapier:80007171/US6516391066 Belegnr.: CPN / 389876
