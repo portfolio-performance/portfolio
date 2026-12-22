@@ -77,7 +77,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("type").optional() //
                         .match("^(Gesch.ftsart:|Wertpapier Abrechnung) (?<type>(Kauf|Verkauf|R.cknahme Fonds)) .*$") //
                         .assign((t, v) -> {
-                            if ("Verkauf".equals(v.get("type")) || "Rücknahme Fonds".equals(v.get("type")))
+                            if (!"Kauf".equals(v.get("type")))
                                 t.setType(PortfolioTransaction.Type.SELL);
                         })
 
