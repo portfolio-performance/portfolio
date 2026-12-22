@@ -111,6 +111,22 @@ public abstract class AbstractMonthlyHeatmapWidget extends AbstractHeatmapWidget
         return model;
     }
 
+    /**
+     * Returns the first year of the reporting period, for views that start with
+     * a full year. These views do not support years in the future.
+     */
+    protected int getStartYear()
+    {
+        var today = LocalDate.now();
+        return getStartYear(get(ReportingPeriodConfig.class).getReportingPeriod().toInterval(today), today);
+    }
+
+    /* package */ static int getStartYear(Interval interval, LocalDate today)
+    {
+        // the interval is half-open: it excludes the start date
+        return Math.min(interval.getStart().plusDays(1).getYear(), today.getYear());
+    }
+
     protected abstract void processTransactions(int startYear, Interval interval, HeatmapModel<Long> model,
                     Client filteredClient);
 
