@@ -210,7 +210,9 @@ public final class OpenFileMarker
             // written only once locked, so an unlocked marker never looks like ours while being written
             var written = content(context, lock != null);
             channel.truncate(0);
-            channel.write(ByteBuffer.wrap(written.getBytes(StandardCharsets.UTF_8)));
+            var buffer = ByteBuffer.wrap(written.getBytes(StandardCharsets.UTF_8));
+            while (buffer.hasRemaining())
+                channel.write(buffer);
             channel.force(false);
             var fileKey = fileKey(marker);
 
