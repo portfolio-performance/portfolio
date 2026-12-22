@@ -84,6 +84,27 @@ public class RiskTest
         assertThat(drawdown.getMaxDrawdownDuration().getDays(), is(5L));
     }
 
+    @Test
+    public void testCurrentDrawdown()
+    {
+        LocalDate[] dates = getDates(4);
+
+        Drawdown drawdown = new Drawdown(new double[] { 0, 0.25, 0.25, 0.1 }, dates, 0);
+        assertThat(drawdown.getCurrentDrawdown(), closeTo(0.12, TOLERANCE));
+        assertThat(drawdown.getPeakDate(), is(dates[1]));
+
+        // never above the start value
+        drawdown = new Drawdown(new double[] { 0, -0.1, -0.2, -0.04 }, dates, 0);
+        assertThat(drawdown.getCurrentDrawdown(), closeTo(0.04, TOLERANCE));
+        assertThat(drawdown.getMaxDrawdown(), closeTo(0.2, TOLERANCE));
+        assertThat(drawdown.getPeakDate(), is(dates[0]));
+
+        // currently at the highest value
+        drawdown = new Drawdown(new double[] { 0, -0.1, 0.1, 0.2 }, dates, 0);
+        assertThat(drawdown.getCurrentDrawdown(), is(0d));
+        assertThat(drawdown.getPeakDate(), is(dates[3]));
+    }
+
     /**
      * Tests the Drawdown constructor with mismatched lengths of values and dates arrays.
      * Scenario: The lengths of the values and dates arrays do not match.
