@@ -2,8 +2,11 @@ package name.abuchen.portfolio.ui.wizards.datatransfer;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -17,6 +20,7 @@ import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.layout.TableColumnLayout;
+import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.CellEditor;
 import org.eclipse.jface.viewers.ColumnPixelData;
@@ -45,6 +49,7 @@ import org.eclipse.swt.graphics.TextStyle;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.TableColumn;
 
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.Extractor.Item;
@@ -61,10 +66,10 @@ import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
-import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.dialogs.ListSelectionDialog;
 import name.abuchen.portfolio.ui.util.LabelOnly;
 import name.abuchen.portfolio.ui.util.LogoManager;
@@ -72,12 +77,19 @@ import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.action.MenuContribution;
 import name.abuchen.portfolio.ui.util.viewers.ColumnViewerSorter;
 import name.abuchen.portfolio.ui.util.viewers.CopyPasteSupport;
+import name.abuchen.portfolio.ui.util.viewers.FillerColumn;
 import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.util.Pair;
 import name.abuchen.portfolio.util.TextUtil;
 
 public class ExtractedItemsTable
 {
+    // the widths are shared by the tables of all wizard pages
+    private static final String PREF_COLUMN_WIDTH = ExtractedItemsTable.class.getSimpleName() + "-column-width-"; //$NON-NLS-1$
+
+    @SuppressWarnings("nls")
+    private static final Set<String> COLUMNS_OF_EMPTY_TABLE = Set.of("status", "date", "type", "amount");
+
     private final TableViewer tableViewer;
     private final Client client;
     private final List<ExtractedEntry> entries;
@@ -97,13 +109,22 @@ public class ExtractedItemsTable
 
     private final EntryTypeConverter typeConverter;
 
+    private final TableColumnLayout layout;
+
+    // reference to detect widths changed by the user
+    private final Map<TableColumn, Integer> defaultWidths = new HashMap<>();
+
+    private final Map<TableColumn, String> columnKeys = new HashMap<>();
+
+    private final Set<TableColumn> hiddenColumns = new HashSet<>();
+
     public ExtractedItemsTable(Composite parent, Client client, List<ExtractedEntry> entries)
     {
         this.client = client;
         this.entries = entries;
         this.typeConverter = new EntryTypeConverter(entries);
 
-        var layout = new SafeTableColumnLayout();
+        layout = new SafeTableColumnLayout();
         parent.setLayout(layout);
 
         tableViewer = new TableViewer(parent, SWT.BORDER | SWT.FULL_SELECTION | SWT.MULTI);
@@ -117,8 +138,16 @@ public class ExtractedItemsTable
         table.setLinesVisible(true);
 
         addColumns(layout);
+        // otherwise GTK stretches the last visible column and its width is
+        // stored as if the user had changed it
+        FillerColumn.ensure(tableViewer, layout);
         attachContextMenu();
         activateEditorsOnDoubleClick();
+
+        updateColumnVisibility();
+
+        // the dispose event is sent before the columns are released
+        table.addDisposeListener(e -> saveColumnWidths());
     }
 
     public TableViewer getTableViewer()
@@ -167,6 +196,133 @@ public class ExtractedItemsTable
     {
         typeConverter.forgetRemovedEntries();
         tableViewer.refresh();
+        updateColumnVisibility();
+    }
+
+    public void updateColumnVisibility()
+    {
+        var table = tableViewer.getTable();
+        if (table.isDisposed())
+            return;
+
+        var hasChanged = false;
+
+        for (var index = 0; index < table.getColumnCount(); index++)
+        {
+            var column = table.getColumn(index);
+            if (FillerColumn.isFiller(column))
+                continue;
+
+            var key = columnKeys.get(column);
+            var isVisible = entries.isEmpty() ? COLUMNS_OF_EMPTY_TABLE.contains(key) : hasContent(index);
+            var isHidden = hiddenColumns.contains(column);
+
+            if (isVisible && isHidden)
+            {
+                hiddenColumns.remove(column);
+                column.setResizable(true);
+                layout.setColumnData(column, new ColumnPixelData(defaultWidths.getOrDefault(column, 80), true));
+                hasChanged = true;
+            }
+            else if (!isVisible && !isHidden)
+            {
+                // otherwise a width changed by the user is lost
+                saveColumnWidth(column);
+                hiddenColumns.add(column);
+                // the layout does not apply the resizable flag to the column
+                column.setResizable(false);
+                layout.setColumnData(column, new ColumnPixelData(0, false));
+                hasChanged = true;
+            }
+        }
+
+        if (hasChanged)
+            table.getParent().layout(true);
+    }
+
+    private boolean hasContent(int columnIndex)
+    {
+        if (!(tableViewer.getLabelProvider(columnIndex) instanceof FormattedLabelProvider labelProvider))
+            return true;
+
+        return entries.stream().anyMatch(entry -> {
+            var text = labelProvider.getText(entry);
+            return (text != null && !text.isEmpty()) || labelProvider.getImage(entry) != null;
+        });
+    }
+
+    private void setColumnWidth(TableColumnLayout layout, TableViewerColumn column, String key, int defaultWidth)
+    {
+        var preferences = getPreferences();
+        var storedWidth = preferences != null ? preferences.getInt(PREF_COLUMN_WIDTH + key) : 0;
+        var width = storedWidth > 0 ? storedWidth : defaultWidth;
+
+        columnKeys.put(column.getColumn(), key);
+        defaultWidths.put(column.getColumn(), width);
+        layout.setColumnData(column.getColumn(), new ColumnPixelData(width, true));
+    }
+
+    public void saveColumnWidths()
+    {
+        for (var column : tableViewer.getTable().getColumns())
+            saveColumnWidth(column);
+    }
+
+    private void saveColumnWidth(TableColumn column)
+    {
+        var preferences = getPreferences();
+        if (preferences == null)
+            return;
+
+        var key = columnKeys.get(column);
+        var width = column.getWidth();
+
+        // an unchanged width must not overwrite the one changed on another page
+        if (key == null || hiddenColumns.contains(column) || width <= 0
+                        || width == defaultWidths.getOrDefault(column, 0))
+            return;
+
+        preferences.setValue(PREF_COLUMN_WIDTH + key, width);
+        defaultWidths.put(column, width);
+    }
+
+    // the wizard creates the tables of all pages in advance
+    public void loadColumnWidths()
+    {
+        var preferences = getPreferences();
+        var table = tableViewer.getTable();
+        if (preferences == null || table.isDisposed())
+            return;
+
+        var hasChanged = false;
+
+        for (var column : table.getColumns())
+        {
+            var key = columnKeys.get(column);
+            if (key == null)
+                continue;
+
+            var storedWidth = preferences.getInt(PREF_COLUMN_WIDTH + key);
+            if (storedWidth <= 0 || storedWidth == defaultWidths.getOrDefault(column, 0))
+                continue;
+
+            defaultWidths.put(column, storedWidth);
+
+            if (!hiddenColumns.contains(column))
+            {
+                layout.setColumnData(column, new ColumnPixelData(storedWidth, true));
+                hasChanged = true;
+            }
+        }
+
+        if (hasChanged)
+            table.getParent().layout(true);
+    }
+
+    private static IPreferenceStore getPreferences()
+    {
+        var plugin = PortfolioPlugin.getDefault();
+        return plugin != null ? plugin.getPreferenceStore() : null;
     }
 
     // same conversion as in the InsertAction
@@ -291,7 +447,7 @@ public class ExtractedItemsTable
             }
         });
         ColumnViewerSorter.create(entry -> ((ExtractedEntry) entry).getMaxCode()).attachTo(tableViewer, column);
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(22, true));
+        setColumnWidth(layout, column, "status", 22); //$NON-NLS-1$
 
         column = new TableViewerColumn(tableViewer, SWT.NONE);
         column.getColumn().setText(Messages.ColumnDate);
@@ -305,7 +461,7 @@ public class ExtractedItemsTable
             }
         });
         ColumnViewerSorter.create(entry -> ((ExtractedEntry) entry).getItem().getDate()).attachTo(tableViewer, column);
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(80, true));
+        setColumnWidth(layout, column, "date", 100); //$NON-NLS-1$
 
         column = new TableViewerColumn(tableViewer, SWT.NONE);
         column.getColumn().setText(Messages.ColumnTransactionType);
@@ -348,7 +504,7 @@ public class ExtractedItemsTable
                     return null;
             }
         });
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        setColumnWidth(layout, column, "type", 130); //$NON-NLS-1$
         addDropDownEditor(column, this::getTypeOptions,
                         (entry, option) -> typeConverter.getTypeLabel(typeConverter.getOriginalItem(entry), option),
                         this::getEffectiveType, (entry, option) -> {
@@ -367,7 +523,7 @@ public class ExtractedItemsTable
                 return amount != null ? Values.Money.format(amount) : null;
             }
         });
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(80, true));
+        setColumnWidth(layout, column, "amount", 80); //$NON-NLS-1$
 
         column = new TableViewerColumn(tableViewer, SWT.RIGHT);
         column.getColumn().setText(Messages.ColumnShares);
@@ -379,7 +535,7 @@ public class ExtractedItemsTable
                 return Values.Share.formatNonZero(entry.getItem().getShares());
             }
         });
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(80, true));
+        setColumnWidth(layout, column, "shares", 80); //$NON-NLS-1$
 
         column = new TableViewerColumn(tableViewer, SWT.NONE);
         column.getColumn().setText(Messages.ColumnSecurity);
@@ -396,7 +552,7 @@ public class ExtractedItemsTable
                                 : security.getName(nameConfig);
             }
         });
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(250, true));
+        setColumnWidth(layout, column, "security", 250); //$NON-NLS-1$
 
         column = new TableViewerColumn(tableViewer, SWT.NONE);
         column.getColumn().setText(Messages.ColumnAccount);
@@ -409,7 +565,7 @@ public class ExtractedItemsTable
                 return a != null ? a.getName() : null;
             }
         });
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        setColumnWidth(layout, column, "account", 100); //$NON-NLS-1$
         addDropDownEditor(column, entry -> getAccountOptions(entry.getItem(), Role.ACCOUNT),
                         (entry, account) -> account.getName(), entry -> getEffectiveAccountPrimary(entry.getItem()),
                         (entry, account) -> applyToEntry(entry.getItem(), account, Item::setAccountPrimary));
@@ -425,7 +581,7 @@ public class ExtractedItemsTable
                 return a != null ? a.getName() : null;
             }
         });
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        setColumnWidth(layout, column, "offsetAccount", 100); //$NON-NLS-1$
         addDropDownEditor(column, entry -> getAccountOptions(entry.getItem(), Role.OFFSET_ACCOUNT),
                         (entry, account) -> account.getName(), entry -> getEffectiveAccountSecondary(entry.getItem()),
                         (entry, account) -> applyToEntry(entry.getItem(), account, Item::setAccountSecondary));
@@ -441,7 +597,7 @@ public class ExtractedItemsTable
                 return p != null ? p.getName() : null;
             }
         });
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        setColumnWidth(layout, column, "portfolio", 100); //$NON-NLS-1$
         addDropDownEditor(column, entry -> getPortfolioOptions(entry.getItem(), Role.PORTFOLIO),
                         (entry, portfolio) -> portfolio.getName(),
                         entry -> getEffectivePortfolioPrimary(entry.getItem()),
@@ -458,7 +614,7 @@ public class ExtractedItemsTable
                 return p != null ? p.getName() : null;
             }
         });
-        layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        setColumnWidth(layout, column, "offsetPortfolio", 100); //$NON-NLS-1$
         addDropDownEditor(column, entry -> getPortfolioOptions(entry.getItem(), Role.OFFSET_PORTFOLIO),
                         (entry, portfolio) -> portfolio.getName(),
                         entry -> getEffectivePortfolioSecondary(entry.getItem()),

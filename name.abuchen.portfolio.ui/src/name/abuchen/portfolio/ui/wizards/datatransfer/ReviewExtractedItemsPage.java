@@ -460,6 +460,7 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     {
         setTitle(extractor.getLabel());
 
+        itemsTable.loadColumnWidths();
 
         // run the extraction job either if we have to run them every time (in
         // the case of CSV) or the first time around because we do not have any
@@ -476,6 +477,7 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     {
         allEntries.clear();
         itemsTable.getTableViewer().setInput(allEntries);
+        itemsTable.updateColumnVisibility();
         errorTableViewer.setInput(Collections.emptyList());
 
         if (extractor == null)
@@ -537,6 +539,9 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     @Override
     public void afterPage()
     {
+        // store the column widths before the next page is shown
+        itemsTable.saveColumnWidths();
+
         for (var entry : primaryAccounts.entrySet())
         {
             var currency = entry.getKey();
@@ -591,6 +596,7 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         checkEntries(entries);
 
         itemsTable.getTableViewer().setInput(allEntries);
+        itemsTable.updateColumnVisibility();
     }
 
     private void populateAccountSelectionContainer(List<ExtractedEntry> entries)

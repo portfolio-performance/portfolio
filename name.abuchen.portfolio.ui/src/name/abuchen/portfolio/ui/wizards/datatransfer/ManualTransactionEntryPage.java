@@ -155,6 +155,10 @@ public class ManualTransactionEntryPage extends AbstractWizardPage
         // #disposeControl)
         if (pdfViewer != null)
             pdfViewer.initialize();
+
+        // the control is recreated before the previous page stores its column widths
+        if (itemsTable != null)
+            itemsTable.loadColumnWidths();
     }
 
     @Override
