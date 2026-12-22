@@ -13,17 +13,16 @@ import org.eclipse.e4.core.di.annotations.Optional;
 import org.eclipse.e4.core.di.extensions.Preference;
 import org.eclipse.e4.ui.model.application.MApplication;
 import org.eclipse.e4.ui.model.application.ui.basic.MPart;
-import org.eclipse.e4.ui.model.application.ui.basic.MPartStack;
 import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.e4.ui.workbench.modeling.EModelService;
 import org.eclipse.e4.ui.workbench.modeling.EPartService;
-import org.eclipse.e4.ui.workbench.modeling.EPartService.PartState;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Shell;
 
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
+import name.abuchen.portfolio.ui.editor.ClientFileParts;
 import name.abuchen.portfolio.ui.util.FlatpakDocumentPortal;
 
 public class OpenFileHandler
@@ -56,19 +55,7 @@ public class OpenFileHandler
             if (!FlatpakDocumentPortal.isPortalPath(dialog.getFilterPath()))
                 preferences.put(UIConstants.Preferences.DEFAULT_OPEN_PATH, dialog.getFilterPath());
 
-            MPart part = partService.createPart(UIConstants.Part.PORTFOLIO);
-            part.setLabel(new File(fileSelected).getName());
-            part.setTooltip(fileSelected);
-            part.getPersistedState().put(UIConstants.PersistedState.FILENAME, fileSelected);
-
-            if (activePart != null)
-                activePart.getParent().getChildren().add(part);
-            else
-                ((MPartStack) modelService.find(UIConstants.PartStack.MAIN, app)).getChildren().add(part);
-
-            part.setVisible(true);
-            part.getParent().setVisible(true);
-            partService.showPart(part, PartState.ACTIVATE);
+            ClientFileParts.show(new File(fileSelected), activePart, app, modelService, partService);
         }
     }
 }

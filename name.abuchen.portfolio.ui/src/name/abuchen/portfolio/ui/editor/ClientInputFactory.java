@@ -17,6 +17,7 @@ import org.eclipse.e4.core.services.events.IEventBroker;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.ClientFiles;
 import name.abuchen.portfolio.model.OpenFileMarker;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 
@@ -37,7 +38,7 @@ public class ClientInputFactory
 
     public synchronized ClientInput lookup(File clientFile)
     {
-        Optional<ClientInput> input = cache.keySet().stream().filter(i -> clientFile.equals(i.getFile())).findAny();
+        Optional<ClientInput> input = cache.keySet().stream().filter(i -> hasFile(i, clientFile)).findAny();
 
         if (input.isPresent())
             return input.get();
@@ -57,7 +58,12 @@ public class ClientInputFactory
 
     public synchronized boolean isOpen(File clientFile)
     {
-        return cache.keySet().stream().anyMatch(i -> clientFile.equals(i.getFile()));
+        return cache.keySet().stream().anyMatch(i -> hasFile(i, clientFile));
+    }
+
+    private static boolean hasFile(ClientInput input, File file)
+    {
+        return input.getFile() != null && ClientFiles.isSameFile(input.getFile(), file);
     }
 
     public synchronized ClientInput create(String label, Client client)
