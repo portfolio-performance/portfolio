@@ -481,7 +481,8 @@ public interface Extractor
 
             Account accountSecondary = getAccountSecondary();
             if (accountSecondary == null)
-                accountSecondary = context.getSecondaryAccount(entry.getTargetTransaction().getCurrencyCode());
+                accountSecondary = context.getSecondaryAccount(entry.getSourceTransaction().getCurrencyCode(),
+                                entry.getTargetTransaction().getCurrencyCode());
             if (accountSecondary == null)
                 return new Status(Status.Code.ERROR,
                                 MessageFormat.format(Messages.MsgCheckTransactionCurrencyDoesNotMatchAccount,

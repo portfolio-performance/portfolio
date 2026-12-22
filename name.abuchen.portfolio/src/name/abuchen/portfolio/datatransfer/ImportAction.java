@@ -22,6 +22,12 @@ public interface ImportAction
 
         Account getSecondaryAccount(String currencyCode);
 
+        /** By default, only the target currency is considered. */
+        default Account getSecondaryAccount(String sourceCurrencyCode, String targetCurrencyCode)
+        {
+            return getSecondaryAccount(targetCurrencyCode);
+        }
+
         Portfolio getSecondaryPortfolio();
     }
 
