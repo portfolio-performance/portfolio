@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.datatransfer.pdf;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
@@ -50,6 +51,23 @@ public class CreditMutuelAllianceFederalePDFExtractor extends AbstractPDFExtract
                         .match("^Montant brut \\(frais inclus\\) : [\\,\\d\\s]+ (?<currency>\\p{Sc})$") //
                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) [\\d]{2}\\/[\\d]{2}\\/[\\d]{4}.*$") //
                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
+
+                        // The payment can be split between several funds, but
+                        // only one purchase is created. If the fund does not
+                        // receive the full net amount, the shares do not match
+                        // the amount of the payment.
+
+                        // @formatter:off
+                        // Montant net : 3 000,00 €
+                        // LYXOR STOXX50 DR UCITS ETF DIST FR0007054358 05/06/2020 33,26 90,1984 3 000,00
+                        // @formatter:on
+                        .section("net", "fundAmount") //
+                        .match("^Montant net : (?<net>[\\,\\d\\s]+) \\p{Sc}$") //
+                        .match("^.* [A-Z]{2}[A-Z0-9]{9}[0-9] [\\d]{2}\\/[\\d]{2}\\/[\\d]{4} [\\d\\s]+,[\\d]{2} [\\d\\s]+,[\\d]{1,} (?<fundAmount>[\\d\\s]+,[\\d]{2})$") //
+                        .assign((t, v) -> {
+                            if (asAmount(v.get("net")) != asAmount(v.get("fundAmount")))
+                                v.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+                        })
 
                         // @formatter:off
                         // LYXOR STOXX50 DR UCITS ETF DIST FR0007054358 05/06/2020 33,26 90,1984 3 000,00
