@@ -94,7 +94,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                                         .match("^Kurs: [\\.,\\d]+ (?<currency>[A-Z]{3})[\\s]*$") //
                                                         .assign((t, v) -> {
                                                             if (!v.get("name1").startsWith("Kurs:") //
-                                                                            || !v.get("name1").startsWith("Fondsgesellschaft:")) //
+                                                                            && !v.get("name1").startsWith("Fondsgesellschaft:")) //
                                                                 v.put("name", trim(v.get("name")) + " "+ trim(v.get("name1")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
@@ -297,8 +297,8 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                                         .match("^(Dividende|Ertrag): [\\.,\\d]+ (?<currency>[A-Z]{3})[\\s]*$") //
                                                         .assign((t, v) -> {
                                                             if (!v.get("name1").startsWith("Dividende:") //
-                                                                            || !v.get("name1").startsWith("Ertrag:") //
-                                                                            || !v.get("name1").startsWith("Fondsgesellschaft:")) //
+                                                                            && !v.get("name1").startsWith("Ertrag:") //
+                                                                            && !v.get("name1").startsWith("Fondsgesellschaft:")) //
                                                                 v.put("name", trim(v.get("name")) + " " + trim(v.get("name1")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
@@ -315,8 +315,8 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                                         .match("^(Dividende|Ertrag): [\\.,\\d]+ (?<currency>[A-Z]{3})[\\s]*$") //
                                                         .assign((t, v) -> {
                                                             if (!v.get("name1").startsWith("Dividende:") //
-                                                                            || !v.get("name1").startsWith("Ertrag:") //
-                                                                            || !v.get("name1").startsWith("Fondsgesellschaft:")) //
+                                                                            && !v.get("name1").startsWith("Ertrag:") //
+                                                                            && !v.get("name1").startsWith("Fondsgesellschaft:")) //
                                                                 v.put("name", trim(v.get("name")) + " " + trim(v.get("name1")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
