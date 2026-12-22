@@ -6,7 +6,9 @@ import static name.abuchen.portfolio.util.TextUtil.trim;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.DocumentContext;
@@ -14,7 +16,9 @@ import name.abuchen.portfolio.datatransfer.ExtrExchangeRate;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.LineSpan;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.ParsedData;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.SplittingStrategy;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
@@ -48,6 +52,7 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
         addForeignExchangeTransaction();
         addCallMoneyInterestTransaction();
         addCallMoneyReductionTransaction();
+        addAccountStatementTransaction();
     }
 
     @Override
@@ -520,6 +525,96 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                         .wrap(TransactionItem::new);
     }
 
+    private void addAccountStatementTransaction()
+    {
+        final var type = new DocumentType("Kontoauszug [A-Z]{3} Konto", //
+                        documentContext -> documentContext //
+                                        // @formatter:off
+                                        // Kontoauszug EUR Konto
+                                        // @formatter:on
+                                        .section("currency") //
+                                        .match("^Kontoauszug (?<currency>[A-Z]{3}) Konto[\\s]*$") //
+                                        .assign((ctx, v) -> ctx.put("currency", asCurrencyCode(v.get("currency")))));
+        this.addDocumentTyp(type);
+
+        // @formatter:off
+        // 30.06.2026 Saldovortrag   26.286,50
+        // 07.08.2026 Auftrag 198827910  07.08.2026   804,64   30.404,49
+        // @formatter:on
+        var balanceLine = Pattern.compile("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} .*[\\s](\\-)?[\\.\\d]+,[\\d]{2}[\\s]*$");
+
+        // @formatter:off
+        // 28.08.2026 Steuerkorrektur 28.08.2026   98,59   30.305,90
+        // 17.09.2026 Quartalsgebühren 30.09.2026   1.146,34   30.114,49
+        // @formatter:on
+        var bookingLine = Pattern.compile("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (Steuerkorrektur|Quartalsgebühren) .*$");
+
+        // Debit and credit amounts cannot be distinguished by their column,
+        // therefore each booking is combined with the previous balance line
+        var bookingSplittingStrategy = (SplittingStrategy) lines -> {
+            var spans = new ArrayList<LineSpan>();
+
+            for (var ii = 0; ii < lines.length; ii++)
+            {
+                if (!bookingLine.matcher(lines[ii]).matches())
+                    continue;
+
+                for (var jj = ii - 1; jj >= 0; jj--)
+                {
+                    if (balanceLine.matcher(lines[jj]).matches())
+                    {
+                        spans.add(new LineSpan(jj, ii));
+                        break;
+                    }
+                }
+            }
+
+            return spans;
+        };
+
+        var bookingBlock = new Block(bookingSplittingStrategy);
+        type.addBlock(bookingBlock);
+        bookingBlock.set(new Transaction<AccountTransaction>()
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAXES))
+
+                        // @formatter:off
+                        // 22.07.2026 Auftrag 197135683 22.07.2026   261,43   30.424,68
+                        // Bardividende N Enel
+                        // 05.08.2026 Steuerkorrektur 05.08.2026   187,17   30.611,85
+                        // @formatter:on
+                        .section("previousBalance", "date", "note", "amount", "balance") //
+                        .documentContext("currency") //
+                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} .*[\\s](?<previousBalance>(\\-)?[\\.\\d]+,[\\d]{2})[\\s]*$") //
+                        .match("^(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) (?<note>(Steuerkorrektur|Quartalsgebühren)) [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}[\\s]+(?<amount>[\\.\\d]+,[\\d]{2})[\\s]+(?<balance>(\\-)?[\\.\\d]+,[\\d]{2})[\\s]*$") //
+                        .assign((t, v) -> {
+                            var isCredit = asBalance(v.get("balance"))
+                                            .compareTo(asBalance(v.get("previousBalance"))) > 0;
+
+                            if ("Steuerkorrektur".equals(v.get("note")))
+                            {
+                                t.setType(isCredit ? AccountTransaction.Type.TAX_REFUND
+                                                : AccountTransaction.Type.TAXES);
+                            }
+                            else
+                            {
+                                t.setType(AccountTransaction.Type.FEES);
+
+                                // No statement with a fee credit is known, do
+                                // not book it as a charge
+                                if (isCredit)
+                                    v.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+                            }
+
+                            t.setDateTime(asDate(v.get("date")));
+                            t.setCurrencyCode(v.get("currency"));
+                            t.setAmount(asAmount(v.get("amount")));
+                            t.setNote(trim(v.get("note")));
+                        })
+
+                        .wrap(TransactionItem::new));
+    }
+
     private <T extends Transaction<?>> void addTaxesSectionsTransaction(T transaction, DocumentType type)
     {
         transaction //
@@ -651,6 +746,12 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
     private BigDecimal asExchangeRate(String value, DocumentContext context)
     {
         return ExtractorUtils.convertToNumberBigDecimal(value, Values.Share, numberLocale(value, context));
+    }
+
+    private BigDecimal asBalance(String value)
+    {
+        return ExtractorUtils.convertToNumberBigDecimal(value, Values.Amount, //
+                        ExtractorUtils.guessNumberLocale(value, Locale.GERMANY));
     }
 
     @Override

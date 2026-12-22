@@ -3,6 +3,7 @@ package name.abuchen.portfolio.datatransfer.pdf.lgtbank;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.check;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.deposit;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.dividend;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.fee;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
@@ -24,6 +25,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.outboundCash
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.sale;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.taxRefund;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.taxes;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.withFailureMessage;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransactions;
@@ -807,5 +809,57 @@ public class LGTBankPDFExtractorTest
                         deposit(hasDate("2026-09-18"), hasAmount("EUR", 1000.00), //
                                         hasSource("CallgeldReduktion01.txt"), //
                                         hasNote("Auftragsnummer: 202616273 | Callgeld AT.1115562")))));
+    }
+
+    @Test
+    public void testKontoauszug01()
+    {
+        var extractor = new LGTBankPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kontoauszug01.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(4L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(4));
+        new AssertImportActions().check(results, "EUR");
+
+        // check tax refund transaction
+        assertThat(results, hasItem(taxRefund( //
+                        hasDate("2026-08-05"), //
+                        hasSource("Kontoauszug01.txt"), //
+                        hasNote("Steuerkorrektur"), //
+                        hasAmount("EUR", 187.17), hasGrossValue("EUR", 187.17), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check tax refund transaction
+        assertThat(results, hasItem(taxRefund( //
+                        hasDate("2026-08-07"), //
+                        hasSource("Kontoauszug01.txt"), //
+                        hasNote("Steuerkorrektur"), //
+                        hasAmount("EUR", 597.28), hasGrossValue("EUR", 597.28), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check taxes transaction
+        assertThat(results, hasItem(taxes( //
+                        hasDate("2026-08-28"), //
+                        hasSource("Kontoauszug01.txt"), //
+                        hasNote("Steuerkorrektur"), //
+                        hasAmount("EUR", 98.59), hasGrossValue("EUR", 98.59), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check fee transaction
+        assertThat(results, hasItem(fee( //
+                        hasDate("2026-09-17"), //
+                        hasSource("Kontoauszug01.txt"), //
+                        hasNote("Quartalsgebühren"), //
+                        hasAmount("EUR", 1146.34), hasGrossValue("EUR", 1146.34), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 }
