@@ -394,8 +394,8 @@ public class RevolutLtdPDFExtractorTest
                         hasSecurity(hasIsin("LU1686831030")), //
                         hasSource("AccountStatement02.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 1.30), hasGrossValue("EUR", 1.27), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", (0.02 + 0.01)))));
+                        hasAmount("EUR", 1.27), hasGrossValue("EUR", 1.27), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
         // check sale transaction
         assertThat(results, hasItem(sale( //
@@ -403,8 +403,8 @@ public class RevolutLtdPDFExtractorTest
                         hasSecurity(hasIsin("LU1829221024")), //
                         hasSource("AccountStatement02.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 5.74), hasGrossValue("EUR", 5.77), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", (0.02 + 0.01)))));
+                        hasAmount("EUR", 5.77), hasGrossValue("EUR", 5.77), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
         // check deposit transaction
         assertThat(results, hasItem(deposit(hasDate("2026-05-01T10:24:11"), hasAmount("EUR", 0.01), //

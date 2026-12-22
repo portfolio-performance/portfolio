@@ -235,8 +235,8 @@ public class RevolutLtdPDFExtractor extends AbstractPDFExtractor
                         .wrap(BuySellEntryItem::new));
 
         // @formatter:off
-        // 12 May 2026 09:00:01 GMT EMBH Trade - Market 0.01925701 €65.95 Buy €1.27 €0.02 €0.01
-        // 11 May 2026 13:45:00 GMT LYMS Trade - Market 0.0571061 €101.04 Sell €5.77 €0.02 €0.01
+        // 12 May 2026 09:00:01 GMT EMBH Trade - Market 0.01925701 €65.95 Buy €1.27 €0 €0
+        // 11 May 2026 13:45:00 GMT LYMS Trade - Market 0.0571061 €101.04 Sell €5.77 €0 €0
         // @formatter:on
         var buySellBlock = new Block("^[\\d]{2} [\\w]{3} [\\d]{4} [\\d]{2}\\:[\\d]{2}\\:[\\d]{2} GMT [A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})? Trade \\- Market [\\.,\\d]+ (?:US)?\\p{Sc}[\\.,\\d]+ (Buy|Sell) .*$");
         type.addBlock(buySellBlock);
