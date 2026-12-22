@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Locale;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.DocumentContext;
 import name.abuchen.portfolio.datatransfer.ExtrExchangeRate;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
@@ -45,6 +46,8 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
         addDividendeTransaction();
         addFundAccumulationTransaction();
         addForeignExchangeTransaction();
+        addCallMoneyInterestTransaction();
+        addCallMoneyReductionTransaction();
     }
 
     @Override
@@ -412,6 +415,109 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> t.setNote(trim(v.get("note"))))
 
                         .wrap(t -> new AccountTransferItem(t, true));
+    }
+
+    private void addCallMoneyInterestTransaction()
+    {
+        final var type = new DocumentType("Zinsabrechnung Callgeld");
+        this.addDocumentTyp(type);
+
+        var pdfTransaction = new Transaction<AccountTransaction>();
+
+        var firstRelevantLine = new Block("^Zinsabrechnung Callgeld .*$", "^Valuta [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}[\\s]*$");
+        type.addBlock(firstRelevantLine);
+        firstRelevantLine.set(pdfTransaction);
+
+        pdfTransaction //
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.INTEREST))
+
+                        // @formatter:off
+                        // Valuta 30.09.2026
+                        // @formatter:on
+                        .section("date") //
+                        .match("^Valuta (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})[\\s]*$") //
+                        .assign((t, v) -> t.setDateTime(asDate(v.get("date"))))
+
+                        // @formatter:off
+                        // Gutschrift EUR Konto 2005875.935 437,95
+                        // @formatter:on
+                        .section("currency", "amount") //
+                        .match("^Gutschrift (?<currency>[A-Z]{3}) Konto .* (?<amount>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> {
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
+                            t.setAmount(asAmount(v.get("amount")));
+                        })
+
+                        // @formatter:off
+                        // Auftragsnummer: 203545881 Portfolio: 3569975.224
+                        // @formatter:on
+                        .section("note").optional() //
+                        .match("^(?<note>Auftragsnummer: [\\d]+) .*$") //
+                        .assign((t, v) -> t.setNote(trim(v.get("note"))))
+
+                        // @formatter:off
+                        // Zinsabrechnung Callgeld EUR Callgeld AT.850340
+                        // @formatter:on
+                        .section("note").optional() //
+                        .match("^Zinsabrechnung Callgeld [A-Z]{3} (?<note>Callgeld .*)$") //
+                        .assign((t, v) -> t.setNote(concatenate(t.getNote(), v.get("note"), " | ")))
+
+                        .wrap(TransactionItem::new);
+    }
+
+    private void addCallMoneyReductionTransaction()
+    {
+        final var type = new DocumentType("Reduktion Callgeld");
+        this.addDocumentTyp(type);
+
+        var pdfTransaction = new Transaction<AccountTransaction>();
+
+        var firstRelevantLine = new Block("^Reduktion Callgeld .*$", "^Valuta [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}[\\s]*$");
+        type.addBlock(firstRelevantLine);
+        firstRelevantLine.set(pdfTransaction);
+
+        pdfTransaction //
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
+
+                        // @formatter:off
+                        // Valuta 18.09.2026
+                        // @formatter:on
+                        .section("date") //
+                        .match("^Valuta (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})[\\s]*$") //
+                        .assign((t, v) -> t.setDateTime(asDate(v.get("date"))))
+
+                        // The money is only moved from the call money account to
+                        // the current account, therefore it is not imported
+                        //
+                        // @formatter:off
+                        // Gutschrift EUR Konto 3254470.096 EUR 1.000,00
+                        // @formatter:on
+                        .section("currency", "amount") //
+                        .match("^Gutschrift [A-Z]{3} .* (?<currency>[A-Z]{3}) (?<amount>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> {
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
+                            t.setAmount(asAmount(v.get("amount")));
+
+                            v.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+                        })
+
+                        // @formatter:off
+                        // Auftragsnummer: 202616273 Portfolio: 7962388.454
+                        // @formatter:on
+                        .section("note").optional() //
+                        .match("^(?<note>Auftragsnummer: [\\d]+) .*$") //
+                        .assign((t, v) -> t.setNote(trim(v.get("note"))))
+
+                        // @formatter:off
+                        // Reduktion Callgeld EUR Callgeld AT.1115562
+                        // @formatter:on
+                        .section("note").optional() //
+                        .match("^Reduktion Callgeld [A-Z]{3} (?<note>Callgeld .*)$") //
+                        .assign((t, v) -> t.setNote(concatenate(t.getNote(), v.get("note"), " | ")))
+
+                        .wrap(TransactionItem::new);
     }
 
     private <T extends Transaction<?>> void addTaxesSectionsTransaction(T transaction, DocumentType type)
