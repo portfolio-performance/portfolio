@@ -36,6 +36,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.FormAttachment;
 import org.eclipse.swt.layout.FormLayout;
+import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
@@ -619,6 +620,8 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         populateAccountSelectionContainer(entries);
         checkEntries(entries);
 
+        updateOptionVisibility(allEntries);
+
         itemsTable.getTableViewer().setInput(allEntries);
         itemsTable.updateColumnVisibility();
     }
@@ -757,6 +760,29 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         primaryContainer.getParent().getParent().layout(true, true);
 
         preselectDropDowns();
+    }
+
+    // called only after reading the documents, an option must not disappear while the user works with it
+    private void updateOptionVisibility(List<ExtractedEntry> entries)
+    {
+        var hasBuySell = ExtractedEntryValues.hasBuySell(entries);
+        var hasDividends = ExtractedEntryValues.hasDividends(entries);
+
+        setOptionVisible(cbConvertToDelivery, hasBuySell);
+        setOptionVisible(cbRemoveDividends, hasDividends);
+
+        optionsRow.layout(true);
+        optionsRow.getParent().layout(true, true);
+    }
+
+    private void setOptionVisible(Button option, boolean isVisible)
+    {
+        option.setVisible(isVisible);
+
+        // do not leave a gap for a hidden option
+        var data = new GridData();
+        data.exclude = !isVisible;
+        option.setLayoutData(data);
     }
 
     private void onTypesChanged()

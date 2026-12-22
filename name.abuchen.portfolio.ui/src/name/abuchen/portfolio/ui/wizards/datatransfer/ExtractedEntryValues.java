@@ -1,7 +1,9 @@
 package name.abuchen.portfolio.ui.wizards.datatransfer;
 
+import java.util.List;
 
 import name.abuchen.portfolio.datatransfer.Extractor.Item;
+import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.Annotated;
 import name.abuchen.portfolio.model.BuySellEntry;
@@ -31,6 +33,17 @@ final class ExtractedEntryValues
     static String getNote(Item item)
     {
         return item.getSubject() instanceof Annotated annotated ? annotated.getNote() : null;
+    }
+
+    static boolean hasBuySell(List<ExtractedEntry> entries)
+    {
+        return entries.stream().anyMatch(e -> e.getItem().getSubject() instanceof BuySellEntry);
+    }
+
+    static boolean hasDividends(List<ExtractedEntry> entries)
+    {
+        return entries.stream().anyMatch(e -> e.getItem().getSubject() instanceof AccountTransaction transaction
+                        && transaction.getType() == AccountTransaction.Type.DIVIDENDS);
     }
 
     private static Money getUnitSum(Item item, Unit.Type type)

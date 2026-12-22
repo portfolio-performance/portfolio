@@ -120,4 +120,31 @@ public class ExtractedEntryValuesTest
         assertThat(ExtractedEntryValues.getTaxes(item), is(nullValue()));
         assertThat(ExtractedEntryValues.getFees(item), is(nullValue()));
     }
+
+    // -- which import options apply
+
+    @Test
+    public void testOptionsForBuyAndDividend()
+    {
+        var entries = entries(buy(), account(AccountTransaction.Type.DIVIDENDS), new Extractor.SecurityItem(security));
+
+        assertThat(ExtractedEntryValues.hasBuySell(entries), is(true));
+        assertThat(ExtractedEntryValues.hasDividends(entries), is(true));
+    }
+
+    @Test
+    public void testNoOptionsForAccountStatement()
+    {
+        var entries = entries(account(AccountTransaction.Type.DEPOSIT), account(AccountTransaction.Type.INTEREST));
+
+        assertThat(ExtractedEntryValues.hasBuySell(entries), is(false));
+        assertThat(ExtractedEntryValues.hasDividends(entries), is(false));
+    }
+
+    @Test
+    public void testOptionsForEmptyList()
+    {
+        assertThat(ExtractedEntryValues.hasBuySell(List.of()), is(false));
+        assertThat(ExtractedEntryValues.hasDividends(List.of()), is(false));
+    }
 }
