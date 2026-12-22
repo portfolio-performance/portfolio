@@ -2519,6 +2519,43 @@ public class FinTechGroupBankPDFExtractorTest
     }
 
     @Test
+    public void testFlatExVorabpauschale01WithBaseCurrencyCHF()
+    {
+        var client = new Client();
+        client.setBaseCurrency("CHF");
+
+        var extractor = new FinTechGroupBankPDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "FlatExVorabpauschale01.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("IE00BKM4GZ66"), hasWkn("A111X9"), hasTicker(null), //
+                        hasName("ISHS MSCI EM USD-AC"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check taxes transaction
+        assertThat(results, hasItem(taxes( //
+                        hasDate("2020-01-11"), //
+                        hasSource("FlatExVorabpauschale01.txt"), //
+                        hasNote("Transaktion-Nr.: 1776319005"), //
+                        hasAmount("EUR", 4.69), hasGrossValue("EUR", 4.69), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
     public void testFlatExVorabpauschale02()
     {
         var extractor = new FinTechGroupBankPDFExtractor(new Client());

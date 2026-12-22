@@ -2628,9 +2628,11 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
 
                         // @formatter:off
                         // ISHS MSCI EM USD-AC                 IE00BKM4GZ66/A111X9
+                        //                                  ** Einbeh. Steuer                    4,69 EUR
                         // @formatter:on
-                        .section("name", "isin", "wkn") //
+                        .section("name", "isin", "wkn", "currency") //
                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])\\/(?<wkn>[A-Z0-9]{6}).*$") //
+                        .match("^.* Einbeh\\. Steuer[\\s]{1,}[\\.,\\d]+ (?<currency>[A-Z]{3}).*$") //
                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
 
                         // @formatter:off
@@ -2655,7 +2657,7 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                         .match("^.* Einbeh\\. Steuer[\\s]{1,}(?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3}).*$") //
                         .assign((t, v) -> {
                             t.setAmount(asAmount(v.get("amount")));
-                            t.setCurrencyCode(asCurrencyCode("currency"));
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                         })
 
                         .optionalOneOf( //
