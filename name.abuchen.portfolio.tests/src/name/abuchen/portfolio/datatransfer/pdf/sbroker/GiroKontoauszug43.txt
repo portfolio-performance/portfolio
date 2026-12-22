@@ -1,13 +1,15 @@
-PDFBox Version: 1.8.17
-Portfolio Performance Version: 0.68.4
+```
+PDFBox Version: 3.0.8
+Portfolio Performance Version: 0.91.0
+System: linux | x86_64 | 11.0.33.1+1-post-1ubuntu1-22.04.1-Ubuntu | Ubuntu
 -----------------------------------------
 S Sparkasse
 Schweinfurt-Haßberge
 341 00 00 81
 Herrn Ihr Ansprechpartner:
 Max Max Max Max
-Egerländerstr. 8 Kundenberatung Hofheim
-96250 Ebensfeld Marktplatz 7
+Musterweg 1 Kundenberatung Hofheim
+99999 Stadt Marktplatz 7
 97461 Hofheim i.UFr.
 Telefon 09721 721-7752
 Fax 09521 58-499
@@ -37,10 +39,10 @@ Max Max
 Taschengeld
 02.01.2020 02.01.2020 Lastschrift                4,60-
 Lotto24 AG
-C95558853 T237926169895 Spieleinsat
+C99999999 T237926169895 Spieleinsat
 z per Bankeinzug
-C95558853-T237926169895
-LOTTO24AG-95558853-151117160142
+C99999999-T237926169895
+LOTTO24AG-99999999-151117160142
 Gläubiger-ID: DE68ZZZ00000071398
 03.01.2020 03.01.2020 Überweisung online                5,00-
 Max Max
@@ -54,7 +56,7 @@ HOTLINE BUNDESBANK: (0800) 1234-111
 YYW1007628960906 PAYPAL
 07.01.2020 07.01.2020 Lastschrift              260,78-
 KREDITKARTENABRECHNUNG
-VISA-ABR. 999999XXXXXX1287
+VISA-ABR. 999999XXXXXX9999
 Übertrag:            6.501,57+
 Sparkasse Schweinfurt-Haßberge Anstalt des öffentlichen Rechts Telefon 09721/721-0 www.sparkasse-sw-has.de
 Jägersbrunnen 1-7 HR Nr. A/1124 (AG Schweinfurt) Telefax 09721/721-3229 info@sparkasse-sw-has.de
@@ -71,10 +73,10 @@ Datum Wert Erläuterung Betrag Soll EUR Betrag Haben EUR
 Übertrag:            6.501,57+
 07.01.2020 07.01.2020 Lastschrift               10,50-
 Lotto24 AG
-C95558853 T592430697351 Spieleinsat
+C99999999 T592430697351 Spieleinsat
 z per Bankeinzug
-C95558853-T592430697351
-LOTTO24AG-95558853-151117160142
+C99999999-T592430697351
+LOTTO24AG-99999999-151117160142
 Gläubiger-ID: DE68ZZZ00000071398
 08.01.2020 08.01.2020 GutschriftÜberweisung               64,53+
 PAYPAL EUROPE SARL ET CIE SCA
@@ -93,7 +95,7 @@ Abrechnung Dezember
 CT-5-09.01.2020
 13.01.2020 13.01.2020 Überweisung online               10,00-
 Max Max
-Max Manne Max Taschengeld
+Max Max Max Taschengeld
 . DATUM 11.01.2020, 19.47 UHR
 1.TAN 699451
 -1810591702-20200111194705
@@ -135,7 +137,7 @@ Giro Plus 190999999, DE78 7935 0101 0190 999999 Max Max
 Datum Wert Erläuterung Betrag Soll EUR Betrag Haben EUR
 Übertrag:            3.118,91+
 20.01.2020 20.01.2020 Überweisung online               22,00-
-Karl-Heinz u. Martina Max
+Max u. Max Max
 TN-2120 Brother Toner Neu OVP Ebay-
 Kleinanzeigen
 DATUM 19.01.2020, 19.12 UHR
@@ -164,10 +166,10 @@ g1nRT9ltjN4mFYjZD2pRmMFAnksDzk
 Gläubiger-ID: DE94ZZZ00000561653
 27.01.2020 27.01.2020 Lastschrift               34,98-
 Telefonica Germany GmbH + Co. OHG
-Kd-Nr.: 96250530, Rg-Nr.: 143579999
+Kd-Nr.: 99999999, Rg-Nr.: 143579999
 8/6, Ihre Tarifrechnung
 3303058753500001435750838006RCUR
-T0010001B000000096250530
+T0010001B000000099999999
 Gläubiger-ID: DE9700000000142462
 30.01.2020 30.01.2020 Lastschrift            1.442,17-
 PayPal Europe S.a.r.l. et Cie S.C.A
@@ -244,3 +246,4 @@ Sparkassen-Finanzgruppe
 0.53.2.4980300 900087.0.10.02 2(F2a8ssung November 2013) - (V1) 
 Finanz Informatik 
 Urheberrechtlich geschützt
+```

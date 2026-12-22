@@ -1,10 +1,13 @@
 ```
-PDFBox Version: 1.8.17
-Portfolio Performance Version: 0.62.1
+PDFBox Version: 3.0.8
+Portfolio Performance Version: 0.91.0
+System: linux | x86_64 | 11.0.33.1+1-post-1ubuntu1-22.04.1-Ubuntu | Ubuntu
 -----------------------------------------
 StarMoney 09.05.2023
-Sparkasse Bankleitzahl: 79351730SWIFT-BIC: BYLADEM1HAS
-Ostunterfranken IBAN: DE0779351730000099999 
+Bankleitzahl: 79351730
+Sparkasse SWIFT-BIC: BYLADEM1HAS
+IBAN: DE0779351730000099999 
+Ostunterfranken
 Max Mustermann Konto Kontoauszug Seite
 99999 11 1 von 2
 Buch.-Tag Wert Verwendungszweck/Erläuterungen Umsatz (EUR)
@@ -22,15 +25,15 @@ Entgeltabrechnung siehe Anlage
 01.07 01.07.14 Abrechnung 30.06.2014 0,00
 Abrechnung 30.06.2014 siehe Anlage
 01.07 01.07.14 Lastschrift -119,00
-DAA - Technikum GmbH
-EREF+2001391316 MREF+1799125018001
-CRED+DE68DAA00000092350 SVWZ+2001391316179912501800
-1Nr.SOLL06/2014/1.6.2014Stu diengebuehr 6/2014
+Muster GmbH
+EREF+9999999999 MREF+9999999999999
+CRED+DE99ZZZ99999999999 SVWZ+9999999999999999999999
+1Nr.SOLL06/2014/1.6.2014Mus terrechnung 6/2014
 01.07 01.07.14 Lastschrift -28,50
-IGM Schweinfurt
-EREF+9391934 MREF+1140893701
-CRED+DE71ZZZ00000053593 SVWZ+BEITRAG BIS 06/14 MAND
-ATSREF 1140893701 GLAEUBIGE R-ID DE71ZZZ00000053593 NAE
+Muster Verein
+EREF+9999999 MREF+9999999999
+CRED+DE99ZZZ99999999999 SVWZ+BEITRAG BIS 06/14 MAND
+ATSREF 9999999999 GLAEUBIGE R-ID DE99ZZZ99999999999 NAE
 CHSTER BEITRAGSEINZUG IN BE KANNTER HOEHE UND VEREINBAR
 TEM TURNUS
 07.07 07.07.14 Geldautomat -500,00
@@ -52,8 +55,10 @@ Kontostand am 30.06.2014                                        3.562,57 +
 Abrechnungszeitraum vom 01.04.2014 bis 30.06.2014
 Abrechnung 30.06.2014                                                0,00+
 StarMoney 09.05.2023
-Sparkasse Bankleitzahl: 79351730SWIFT-BIC: BYLADEM1HAS
-Ostunterfranken IBAN: DE0779351730000099999 
+Bankleitzahl: 79351730
+Sparkasse SWIFT-BIC: BYLADEM1HAS
+IBAN: DE0779351730000099999 
+Ostunterfranken
 Max Mustermann Konto Kontoauszug Seite
 99999 11 2 von 2
 Sollzinssätze am 30.06.2014
@@ -100,5 +105,4 @@ bedingungen und besonderen Bedingungen stellen wir Ihnen auf Wunsch gern
 zur Verfügung.
 Mit freundlichen Grüßen
 Ihre Sparkasse
-
 ```
