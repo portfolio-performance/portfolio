@@ -2,15 +2,26 @@ package name.abuchen.portfolio.datatransfer.pdf.abnamrogroup;
 
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.check;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.deposit;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.dividend;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.fee;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasExDate;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasFees;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasGrossValue;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasIsin;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasName;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasNote;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasShares;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasSource;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTaxes;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTicker;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasWkn;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.interest;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.removal;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransactions;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransfers;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countBuySell;
@@ -249,6 +260,186 @@ public class ABNAMROGroupPDFExtractorTest
                         hasSource("Kontoauszug03.txt"), //
                         hasNote("Ihre Zinsabrechnung"), //
                         hasAmount("EUR", 63.28), hasGrossValue("EUR", 63.28), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testAccountStatement_nl01()
+    {
+        var extractor = new ABNAMROGroupPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "AccountStatement_nl01.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(8L));
+        assertThat(countAccountTransactions(results), is(16L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(25));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin(null), hasWkn("098020"), hasTicker(null), //
+                        hasName("VANG FTSE WLD"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-03-02"), hasShares(1.7308), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 251.00), hasGrossValue("EUR", 251.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-04-02"), hasShares(1.8034), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 251.00), hasGrossValue("EUR", 251.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-05-04"), hasShares(1.6605), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 251.00), hasGrossValue("EUR", 251.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-06-02"), hasShares(1.5709), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 251.00), hasGrossValue("EUR", 251.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-08-19"), hasShares(1.8585), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 300.00), hasGrossValue("EUR", 300.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-08-25"), hasShares(1.2410), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 200.00), hasGrossValue("EUR", 200.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-08-26"), hasShares(1.2392), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 200.00), hasGrossValue("EUR", 200.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-08-28"), hasShares(1.3808), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 224.35), hasGrossValue("EUR", 224.35), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check dividend transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-03-31"), hasExDate(null), //
+                        hasShares(1.7308), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 0.69), hasGrossValue("EUR", 0.69), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check dividend transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-06-30"), hasExDate(null), //
+                        hasShares(6.7656), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 5.37), hasGrossValue("EUR", 5.37), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-03-01"), hasAmount("EUR", 251.00), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-04-01"), hasAmount("EUR", 251.00), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-05-01"), hasAmount("EUR", 251.00), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-06-01"), hasAmount("EUR", 251.00), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-08-19"), hasAmount("EUR", 300.00), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-08-25"), hasAmount("EUR", 200.00), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-08-26"), hasAmount("EUR", 200.00), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-08-27"), hasAmount("EUR", 224.35), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2026-06-16"), hasAmount("EUR", 90.00), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2026-07-16"), hasAmount("EUR", 11.15), //
+                        hasSource("AccountStatement_nl01.txt"), hasNote("SEPA Overboeking"))));
+
+        // assert transaction
+        assertThat(results, hasItem(interest( //
+                        hasDate("2026-04-02"), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote("from 31.12.2025 to 31.03.2026"), //
+                        hasAmount("EUR", 0.02), hasGrossValue("EUR", 0.02), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // assert transaction
+        assertThat(results, hasItem(interest( //
+                        hasDate("2026-06-12"), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote("Frisse Start bonus (cashback)"), //
+                        hasAmount("EUR", 100.00), hasGrossValue("EUR", 100.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // assert transaction
+        assertThat(results, hasItem(interest( //
+                        hasDate("2026-07-02"), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote("from 31.03.2026 to 30.06.2026"), //
+                        hasAmount("EUR", 0.12), hasGrossValue("EUR", 0.12), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // assert transaction
+        assertThat(results, hasItem(fee( //
+                        hasDate("2026-06-12"), //
+                        hasSource("AccountStatement_nl01.txt"), //
+                        hasNote("ABNAMRO Investments"), //
+                        hasAmount("EUR", 0.05), hasGrossValue("EUR", 0.05), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 }
