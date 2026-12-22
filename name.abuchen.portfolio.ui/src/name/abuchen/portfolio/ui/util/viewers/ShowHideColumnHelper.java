@@ -187,6 +187,31 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             WindowsHeaderWrap.update(policy.getViewer().getControl());
     }
 
+    /**
+     * Returns the line by which a column is fitted on a double click on its divider,
+     * so that a long label keeps two lines, or null if the label cannot wrap.
+     */
+    static String headerLineToFit(Item column, Control measureControl)
+    {
+        if (!(column.getData(REFLOW_KEY) instanceof Runnable))
+            return null;
+
+        var label = (String) column.getData(WRAP_LABEL_KEY);
+        if (label == null || !label.contains(" ")) //$NON-NLS-1$
+            return null;
+
+        var gc = new GC(measureControl);
+        try
+        {
+            useHeaderFont(gc, measureControl);
+            return HeaderLabelWrap.longerLineOfBalancedSplit(label, text -> gc.textExtent(text).x);
+        }
+        finally
+        {
+            gc.dispose();
+        }
+    }
+
     /** Returns 0 on macOS, where the measurement includes the margin, see the reflow. */
     private static int headerLabelMargin(Control control, Item column)
     {
@@ -203,6 +228,39 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
     {
         if (Platform.OS_LINUX.equals(Platform.getOS()))
             gc.setFont(LinuxHeaderWrap.headerFont(control));
+    }
+
+    /**
+     * Widens the column until the header fits, which the native fit of Windows
+     * ignores, then wraps the label.
+     *
+     * @param line
+     *            the result of {@link #headerLineToFit(Item, Control)}
+     */
+    static void fitHeader(Item column, Control control, String line)
+    {
+        if (column.isDisposed() || control.isDisposed())
+            return;
+
+        var headerText = line != null ? line : getColumnLabel(column);
+        if (!headerText.isEmpty())
+        {
+            var gc = new GC(control);
+            try
+            {
+                useHeaderFont(gc, control);
+                var needed = gc.textExtent(headerText).x + headerLabelMargin(control, column);
+                if (getWidth(column) < needed)
+                    setWidth(column, needed);
+            }
+            finally
+            {
+                gc.dispose();
+            }
+        }
+
+        if (column.getData(REFLOW_KEY) instanceof Runnable reflow)
+            reflow.run();
     }
 
     /**
@@ -349,7 +407,10 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         if (isWindows)
             WindowsHeaderWrap.attach(measureControl);
         else if (isLinux)
+        {
             LinuxHeaderWrap.alignLines(column);
+            LinuxHeaderWrap.attach(measureControl);
+        }
 
         if (column instanceof TableColumn tc)
             tc.addControlListener(ControlListener.controlResizedAdapter(e -> reflow.run()));
