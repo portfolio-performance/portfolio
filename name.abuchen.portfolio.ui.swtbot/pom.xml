@@ -18,7 +18,7 @@
 		<sonar.skip>true</sonar.skip>
 		<os.vmargs></os.vmargs>
 		<!-- the locale is fixed because the tests find widgets by their English labels -->
-		<tycho.testArgLine>-Duser.language=en -Duser.country=US -Djdk.xml.elementAttributeLimit=0 -Dportfolio.failure-report.dir=${project.build.directory}/failure-report ${os.vmargs}</tycho.testArgLine>
+		<tycho.testArgLine>-XX:+EnableDynamicAgentLoading -Duser.language=en -Duser.country=US -Djdk.xml.elementAttributeLimit=0 -Dportfolio.failure-report.dir=${project.build.directory}/failure-report ${os.vmargs}</tycho.testArgLine>
 	</properties>
 
 	<repositories>

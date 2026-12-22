@@ -6,6 +6,7 @@ import static org.eclipse.swtbot.swt.finder.matchers.WidgetMatcherFactory.withId
 import static org.eclipse.swtbot.swt.finder.matchers.WidgetMatcherFactory.withText;
 import static org.junit.Assert.assertEquals;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -17,9 +18,13 @@ import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabItem;
+import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.TableColumn;
+import org.eclipse.swt.widgets.Widget;
 import org.eclipse.swtbot.swt.finder.SWTBot;
 import org.eclipse.swtbot.swt.finder.finders.UIThreadRunnable;
 import org.eclipse.swtbot.swt.finder.results.ListResult;
@@ -29,6 +34,7 @@ import org.eclipse.swtbot.swt.finder.waits.Conditions;
 import org.eclipse.swtbot.swt.finder.waits.DefaultCondition;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotCTabItem;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
+import org.eclipse.swtbot.swt.finder.widgets.SWTBotTable;
 import org.hamcrest.Matcher;
 import org.junit.rules.ExternalResource;
 import org.junit.runner.Description;
@@ -101,9 +107,9 @@ public class PortfolioBot extends ExternalResource
     }
 
     /** Selects an entry of the menu bar, for example "View", "All transactions". */
-    public void selectMenu(String menu, String entry)
+    public void selectMenu(String menu, String... path)
     {
-        selectMenu(menu, entry, 0);
+        window.menu().menu(menu).menu(path).click();
     }
 
     /** Selects one of several entries with the same label. */
@@ -137,12 +143,61 @@ public class PortfolioBot extends ExternalResource
         assertEquals("errors logged: " + context, "", String.join("\n", errors.getErrors()));
     }
 
+    /** Finds the only visible table with these columns; most views show more than one table. */
+    public SWTBotTable tableWithColumns(String... columns)
+    {
+        waitUntil(() -> findTables(columns).size() == 1, () -> findTables(columns).size()
+                        + " instead of one table with the columns " + Arrays.toString(columns));
+        return new SWTBotTable(findTables(columns).getFirst());
+    }
+
+    private List<Table> findTables(String... columns)
+    {
+        ListResult<Table> query = () -> {
+            var tables = new ArrayList<Table>();
+            collectTables(window.widget, tables);
+            tables.removeIf(table -> !Arrays.stream(table.getColumns()).map(TableColumn::getText).toList()
+                            .containsAll(List.of(columns)));
+            return tables;
+        };
+        return UIThreadRunnable.syncExec(query);
+    }
+
+    private static void collectTables(Composite parent, List<Table> tables)
+    {
+        for (var child : parent.getChildren())
+        {
+            if (child instanceof Table table && table.isVisible())
+                tables.add(table);
+            else if (child instanceof Composite composite)
+                collectTables(composite, tables);
+        }
+    }
+
+    public void waitUntilDisposed(Widget widget)
+    {
+        waitUntil(() -> isDisposed(widget), "still shown: " + widget);
+    }
+
     /** Counts the open files, the welcome page, and the error log if it is shown. */
     public int countTabs()
     {
         var welcome = window().cTabItem(WELCOME).widget;
         Result<Integer> query = () -> welcome.getParent().getItemCount();
         return UIThreadRunnable.syncExec(query);
+    }
+
+    public void waitForFile(String label)
+    {
+        window().cTabItem(label);
+    }
+
+    /** Closes a file that has no unsaved changes. */
+    public void closeFile(String label)
+    {
+        var tab = window().cTabItem(label).activate();
+        selectMenu("File", "Close File");
+        waitUntil(() -> isDisposed(tab.widget), "file not closed, probably it has unsaved changes");
     }
 
     public void addDeposit(String amount)
@@ -243,9 +298,9 @@ public class PortfolioBot extends ExternalResource
         return UIThreadRunnable.syncExec(query);
     }
 
-    private static boolean isDisposed(CTabItem tab)
+    private static boolean isDisposed(Widget widget)
     {
-        Result<Boolean> query = tab::isDisposed;
+        Result<Boolean> query = widget::isDisposed;
         return UIThreadRunnable.syncExec(query);
     }
 

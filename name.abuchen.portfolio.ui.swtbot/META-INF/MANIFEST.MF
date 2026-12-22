@@ -11,6 +11,7 @@ Require-Bundle: org.eclipse.core.runtime,
  org.eclipse.swtbot.swt.finder,
  org.hamcrest.core,
  org.junit,
+ org.mockito.mockito-core,
  name.abuchen.portfolio.bootstrap,
  name.abuchen.portfolio.ui
 Automatic-Module-Name: name.abuchen.portfolio.ui.swtbot

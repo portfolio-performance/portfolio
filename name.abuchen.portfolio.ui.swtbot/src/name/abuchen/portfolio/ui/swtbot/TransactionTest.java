@@ -165,7 +165,7 @@ public class TransactionTest
 
     private SWTBotTable table()
     {
-        return app.window().table();
+        return app.tableWithColumns("Type", "Offset Account", "Note");
     }
 
     private SWTBotTable selectTransaction()
