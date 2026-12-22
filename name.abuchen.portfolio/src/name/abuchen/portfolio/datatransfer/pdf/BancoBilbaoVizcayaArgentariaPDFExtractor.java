@@ -402,9 +402,10 @@ public class BancoBilbaoVizcayaArgentariaPDFExtractor extends AbstractPDFExtract
 
                         // @formatter:off
                         // SUBTOTAL EN ORIGEN) EUR                8,13
+                        // SUBTOTAL EN ORIGEN) EUR               -4,88
                         // @formatter:on
                         .section("currency", "fee").optional() //
-                        .match("^SUBTOTAL EN ORIGEN\\) (?<currency>[A-Z]{3})[\\s]{1,}(?<fee>[\\.,\\d]+)$") //
+                        .match("^SUBTOTAL EN ORIGEN\\) (?<currency>[A-Z]{3})[\\s]{1,}(\\-)?(?<fee>[\\.,\\d]+)$") //
                         .assign((t, v) -> processFeeEntries(t, v, type))
 
                         // @formatter:off

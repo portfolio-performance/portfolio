@@ -189,9 +189,9 @@ public class BancoBilbaoVizcayaArgentariaPDFExtractorTest
                         hasDate("2025-06-17T20:18:37"), hasShares(10.00), //
                         hasSource("Venta01.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 1081.36), hasGrossValue("EUR", 1100.71), //
-                        hasForexGrossValue("USD", 1270.00), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", (4.95 + 12.00 + 2.40)))));
+                        hasAmount("EUR", 1081.36), hasGrossValue("EUR", 1105.59), //
+                        hasForexGrossValue("USD", 1275.63), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", (4.95 + 12.00 + 2.40 + 4.88)))));
     }
 
     @Test
@@ -224,8 +224,8 @@ public class BancoBilbaoVizcayaArgentariaPDFExtractorTest
                         hasDate("2025-06-17T20:18:37"), hasShares(10.00), //
                         hasSource("Venta01.txt"), //
                         hasNote(null), //
-                        hasAmount("EUR", 1081.36), hasGrossValue("EUR", 1100.71), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", (4.95 + 12.00 + 2.40)), //
+                        hasAmount("EUR", 1081.36), hasGrossValue("EUR", 1105.59), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", (4.95 + 12.00 + 2.40 + 4.88)), //
                         check(tx -> {
                             var c = new CheckCurrenciesAction();
                             var s = c.process((PortfolioTransaction) tx, new Portfolio());
