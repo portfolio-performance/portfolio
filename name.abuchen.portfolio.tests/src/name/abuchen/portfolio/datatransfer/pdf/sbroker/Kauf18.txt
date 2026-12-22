@@ -5,37 +5,46 @@ System: macosx | aarch64 | 21.0.5+11-LTS | Azul Systems, Inc.
 BELEGDRUCK=J
 ORIGINAL=1
 FAXVERSAND=N
-Wertpapierabrechnung EMAILVERSAND=N
-DEPOTNUMMER=577/0570/503
-Kauf Limitauftrag DEPOTUNTERBEZEICHNUNG=
-Kommissionsgeschäft VERSANDARTENSCHLUESSEL=0000
-ADRESSZEILE1=pFUR
-ADRESSZEILE2=LpPaSZ aeGwpb
-ADRESSZEILE3=JT YnOTDfNPAyx 0
-Tdri        Depot-Nr. Abrechnungs-Nr. ADRESSZEILE4=49863 qDmKnx
-owqxBy hhmBmT 623/0294/247 21404248 ADRESSZEILE5=
-Ee QQNGjEvYfVC 8 ADRESSZEILE6=
-28254 qBsDhK BELEGNUMMER=6520
-SEITENNUMMER=1
-Depotinhaber STEUERERSTATTUNG=N
-uXLpOi LwkXzf
-Wiesbaden, 20.01.2014
-Wir haben für Sie gekauft
+ EMAILVERSAND=N
+Wertpapierabrechnung DEPOTNUMMER=875/6932/647
+ DEPOTUNTERBEZEICHNUNG=
+VERSANDARTENSCHLUESSEL=0000
+Kauf ADRESSZEILE1=Frau
+Kommissionsgeschäft ADRESSZEILE2=jvuzzF JpRVtU
+ADRESSZEILE3=mr ieesfTXqsBT 2
+ADRESSZEILE4=58586 GUMQiM
+       ADRESSZEILE5=
+iPgz  Depot-Nr. Abrechnungs-Nr. ADRESSZEILE6=
+GDkHyM dvyMAo  100/2797/157 56742941 BELEGNUMMER=4227
+PJ eljZNmshQJo 3  qhqHAXDhDUpL=1
+43543 Ciznki  STEUERERSTATTUNG=N
+ 
+Depotinhaber
+DQbRvg VfpsLV
+  
+Wir haben für Sie gekauft Wiesbaden, 07.03.2011
+  
 Gattungsbezeichnung ISIN
-Sandvik AB Namn-Aktier o.N. SE0000667891
+E.ON AG Namens-Aktien o.N. DE000ENAG999
 Nominal Kurs
-STK 400,000 EUR 10,5500
-Handelstag 20.01.2014 Kurswert EUR 4.220,00-
-Handelszeit 09:38 Orderentgelt EUR 16,45-
-Börse Quotrix Fremde Spesen EUR 2,08-
-Verwahrart Wertpapierrechnung
-Lagerland Schweden
-Wert Konto-Nr. Betrag zu Ihren Lasten
-22.01.2014 88/0352/460 EUR 4.238,53
+STK 170,000 EUR 23,1950
+  
+Handelstag 07.03.201 1 Kurswert                    EUR 3.943,15-
+Handelszeit 12:10 Orderentgelt                EUR 15,76-
+Börse Xetra/EDE Fremde Spesen               EUR 0,60-
+Verwahrart Girosammelverwahrung
+ 
+Wert  Konto-Nr. Betrag zu Ihren Lasten  
+09.03.2011 32/7781/462 EUR 3.959,51
+  
+ 
+ 
 Fremde Spesen beinhalten ggf. gesetzliche MwSt.
+Wir werden in Ihrem Depot wie angegeben buchen.
+ 
 Mit freundlichen Grüßen
 S Broker AG & Co. KG
 Dieser Beleg wird maschinell erstellt und daher nicht unterschrieben.
            
-3.18/ABREABHNHANDKFDI/GAAASAFG/006520/210114/005645
+3.31/ABREABHNHANDKFDI/IwbPFZkf/224033/642771/385142
             

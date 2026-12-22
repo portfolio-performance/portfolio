@@ -1,108 +1,150 @@
 ```
-PDFBox Version: 3.0.8
-Portfolio Performance Version: 0.91.0
-System: linux | x86_64 | 11.0.33.1+1-post-1ubuntu1-22.04.1-Ubuntu | Ubuntu
+PDFBox Version: 3.0.3 != 1.8.17
+Portfolio Performance Version: 0.74.0
+System: win32 | x86_64 | 21.0.5+11-LTS | Azul Systems, Inc.
 -----------------------------------------
-StarMoney 09.05.2023
-Bankleitzahl: 79351730
-Sparkasse SWIFT-BIC: BYLADEM1HAS
-IBAN: DE0779351730000099999 
-Ostunterfranken
-Max Mustermann Konto Kontoauszug Seite
-99999 11 1 von 2
-Buch.-Tag Wert Verwendungszweck/Erläuterungen Umsatz (EUR)
-Startsaldo am 26.06.2014 in EUR 3.981,61
-30.06 30.06.14 Überweisung -14,99
-Bon Prix Hamburg
-KREF+ab4b9b042-2640504-1923 3089-20140628
-SVWZ+RF5341635204 DATUM 28.06.2014, 19.24 UHR
-1.TAN 737990
-30.06 30.06.14 Überweisung -400,00
-Mustermann Max
-DATUM 28.06.2014, 19.25 UHR 1.TAN 085005
-01.07 01.07.14 Entgeltabrechnung -4,05
-Entgeltabrechnung siehe Anlage
-01.07 01.07.14 Abrechnung 30.06.2014 0,00
-Abrechnung 30.06.2014 siehe Anlage
-01.07 01.07.14 Lastschrift -119,00
-Muster GmbH
-EREF+9999999999 MREF+9999999999999
-CRED+DE99ZZZ99999999999 SVWZ+9999999999999999999999
-1Nr.SOLL06/2014/1.6.2014Mus terrechnung 6/2014
-01.07 01.07.14 Lastschrift -28,50
-Muster Verein
-EREF+9999999 MREF+9999999999
-CRED+DE99ZZZ99999999999 SVWZ+BEITRAG BIS 06/14 MAND
-ATSREF 9999999999 GLAEUBIGE R-ID DE99ZZZ99999999999 NAE
-CHSTER BEITRAGSEINZUG IN BE KANNTER HOEHE UND VEREINBAR
-TEM TURNUS
-07.07 07.07.14 Geldautomat -500,00
-GA NR00002029 BLZ79353090 5
-06.07/15.23UHR BADKOE.NEU EUR     500,00
-Endsaldo am 07.07.2014 in EUR 2.915,07
-Anlage Rechnungsabschluss:
-Abrechnung 30.06.2014
-Information zur Abrechnung
-Entgelte vom 31.05.2014 bis 30.06.2014                               4,05-
-Entgelte / Auslagen                                    4,05-
---------------
-Abrechnung 30.06.2014                                                4,05-
-Rechnungsnummer: 20140630-BY036-00000346306
-Abrechnung 30.06.2014
-Information zur Abrechnung
-Kontostand am 30.06.2014                                        3.562,57 +
---------------
-Abrechnungszeitraum vom 01.04.2014 bis 30.06.2014
-Abrechnung 30.06.2014                                                0,00+
-StarMoney 09.05.2023
-Bankleitzahl: 79351730
-Sparkasse SWIFT-BIC: BYLADEM1HAS
-IBAN: DE0779351730000099999 
-Ostunterfranken
-Max Mustermann Konto Kontoauszug Seite
-99999 11 2 von 2
-Sollzinssätze am 30.06.2014
-11,9500 v.H. für Dispositionskredit
-(aktuelle Kreditlinie       2.000,00)
-16,9500 v.H. für Kontoüberziehungen
-über die Kreditlinie hinaus
-Die Anpassung des Zinssatzes für Kontoüberziehungen ist abhängig von der
-Entwicklung des "Gleitenden Ein-Jahreszinssatzes für Bundeswertpapiere".
-Kontostand/Rechnungsabschluss am 30.06.2014                     3.562,57 +
-Rechnungsnummer: 20140630-BY036-00000346305
-SPARKASSE OSTUNTERFRANKEN UST ID: DE133906625
-GENEHMIGUNGSFIKTION:
+S Sparkasse
+Schweinfurt-Haßberge
+Herrn Ihr Ansprechpartner:
+max max max max
+strasse Kundenberatung Hofheim
+strasse 7 Marktplatz 7
+99999 stadt 99999 Hofheim
+Telefon 09521 58-764
+Fax 09521 58-499
+max.max@sparkasse-sw-has.de
+ 
+ 
+ 1. Dezember 2021
+Kontoauszug 20/2021 Seite 1 von 3
+S  -Giro Smart 190999999, DE34 7935 0101 0190 9999 99
+Datum Erläuterung Betrag Soll EUR Betrag Haben EUR
+ Kontostand am 29.10.2021, Auszug Nr.   19             2.648,17
+02.11.2021 Dauerauftrag / Wert: 01.11.2021              -600,00
+max max ETF
+02.11.2021 Lastschrift               -34,50
+IGM Schweinfurt Industriegewerkschaft Metall BEITRAG BIS
+10/21 MANDATSREF 999999 3701 GLAEUBIGER-ID
+DE71ZZZ000000535 93 NAECHSTER BEITRAGSEINZUG IN
+BEKA NNTER HOEHE UND VEREINBARTEM TURNUS
+162144784 9999993701 Gläubiger-ID:
+DE71ZZZ00000053593
+08.11.2021 Überweisung online            -1.000,00
+max max DATUM 07.11.2021, 14.38 UHR
+ed167428d-7976906-14375169-20211107
+16.11.2021 Lastschrift               -57,30
+PAYPAL (EUROPE) S.A.R.L ET CIE,S.C. PP.9962.PP . WES
+Handel . Dienstlei stung GmbH, Ihr Einkauf bei WES Han
+del . Dienstleistung GmbH 1016806442351 PP.9962.PP
+PAYPAL 4CU2224VNSRPG Gläubiger-ID:
+LU96ZZZ0000000000000000058
+16.11.2021 Lastschrift                -8,30
+Lotto24 by Adyen Lotto24 C99685998 T558459002550
+C7739369178101997C 1636257542382004 Gläubiger-ID:
+NL48ZZZ342764500000
+23.11.2021 Lastschrift               -86,39
+PAYPAL (EUROPE) S.A.R.L ET CIE,S.C. PP.9962.PP . Re-In
+Retail Internati onal GmbH, Ihr Einkauf bei Re-In Re tail
+International GmbH 1016920528968 PP.9962.PP PAYPAL
+4CU2224VNSRPG Gläubiger-ID:
+LU96ZZZ0000000000000000058
+23.11.2021 Lastschrift               -12,34
+AMAZON PAYMENTS EUROPE S.C.A.
+305-0193746-8690705 AMZN Mktp DE 6W
+ZH55YDCWHOML8K 6WZH55YDCWHOML8K
+KcoKMYuvg4ojtd-,O0?0,pPDaFQVWe Gläubiger-ID:
+DE94ZZZ00000561653
+Übertrag:               849,34
+Sparkasse Schweinfurt-Haßberge Anstalt des öffentlichen Rechts Telefon 09721/721-0 www.sparkasse-sw-has.de
+Jägersbrunnen 1-7 HR Nr. A/1124 (AG Schweinfurt) Telefax 09721/721-3229 info@sparkasse-sw-has.de
+97421 Schweinfurt USt-IdNr. DE 133 906 578 BLZ: 793 501 01 BIC: BYLADEM1KSW
+Sparkassen-Finanzgruppe
+S Sparkasse
+Schweinfurt-Haßberge
+Kontoauszug 20/2021 Seite 2 von 3
+S-Giro Smart 190999999, DE34 7935 0101 0190 9999 99,  max max
+Datum Erläuterung Betrag Soll EUR Betrag Haben EUR
+Übertrag:               849,34
+24.11.2021 Lastschrift               -73,73
+AMAZON PAYMENTS EUROPE S.C.A.
+305-9919388-8166721 AMZN Mktp DE FQ
+HRADKBJ0P27QTJ FQHRADKBJ0P27QTJ
+KcoKMYuvg4ojtd-,O0?0,pPDaFQVWe Gläubiger-ID:
+DE94ZZZ00000561653
+29.11.2021 Überweisung online              -250,00
+solarisBank AG BISON App DATUM 27.11.2021, 14.49 UHR
+7387004d-13537109-14483336-20211127
+29.11.2021 Lastschrift               -10,00
+PAYPAL (EUROPE) S.A.R.L ET CIE,S.C. . Telekom
+Deutschland GmbH, Ihr Ein kauf bei Telekom Deutschland
+GmbH 1017019999608 PAYPAL 4CU2224VNSRPG
+Gläubiger-ID: LU96ZZZ0000000000000000058
+29.11.2021 Lohn, Gehalt, Rente             3.499,31
+  ZF FRIEDRICHSHAFEN A Lohn/Gehalt 99999999/202111
+30.11.2021 Überweisung online            -1.000,00
+max max DATUM 30.11.2021, 17.24 UHR
+f1fd88a43-4759718-16500185-20211130
+30.11.2021 Dauerauftrag              -600,00
+max max ETF
+30.11.2021 Lastschrift               -10,96
+PAYPAL (EUROPE) S.A.R.L ET CIE,S.C. . eBay S.a r.l., Ihr
+Einkauf bei eB ay S.a r.l. 1017045769238 PAYPAL
+4CU2224VNSRPG Gläubiger-ID:
+LU96ZZZ0000000000000000058
+30.11.2021 Entgeltabrechnung / Wert: 01.12.2021                -5,10
+siehe Anlage Nr. 1
+ Kontostand am 30.11.2021 um 20:02 Uhr             2.398,86
+Der Kontostand kann Beträge mit späterer Wertstellung enthalten, bitte Hinweise zum Kontoauszug beachten.
+Anzahl Anlagen 1
+Ihr Kreditlimit EUR: 2.000,00
+Sparkasse Schweinfurt-Haßberge Anstalt des öffentlichen Rechts Telefon 09721/721-0 www.sparkasse-sw-has.de
+Jägersbrunnen 1-7 HR Nr. A/1124 (AG Schweinfurt) Telefax 09721/721-3229 info@sparkasse-sw-has.de
+97421 Schweinfurt USt-IdNr. DE 133 906 578 BLZ: 793 501 01 BIC: BYLADEM1KSW
+Sparkassen-Finanzgruppe
+S Sparkasse
+Schweinfurt-Haßberge
+Kontoauszug 20/2021 Seite 3 von 3
+S-Giro Smart 190999999, DE34 7935 0101 0190 9999 99,  max max
+Entgeltabschluss: Anlage     1
+Entgelte vom 30.10.2021 bis 30.11.2021                               5,10-
+Grundpreis (Kontoführung)                              4,00-
+Zahlungsverkehr                                        1,10-
+                                                            --------------
+Abrechnung 30.11.2021                                                5,10-
+Es handelt sich hierbei um eine umsatzsteuerfreie Leistung.
+Rechnungsnummer: 20211130-BY044-00013729379
+  
+Bitte beachten Sie die Hinweise zum Kontoauszug.
+Hinweise zum Kontoauszug:
 Sehr geehrte Kundin, sehr geehrter Kunde,
-bitte prüfen Sie die Buchungen und Berechnungen in diesem Kontoauszug.
-Eventuelle Rückfragen besprechen Sie bitte mit Ihrem Kundenberater.
-Einwendungen gegen den Kontoauszug richten Sie bitte unverzüglich an unsere
-Revisionsabteilung. Unsere Anschrift(en) entnehmen Sie bitte unserem Preis-
-und Leistungsverzeichnis.
-Der angegebene Kontostand berücksichtigt nicht die Wertstellung der einzel-
-nen Buchungen. Dies bedeutet, dass der genannte Betrag nicht dem für die
-Zinsrechnung maßgeblichen Kontostand entsprechen muss und bei Verfügungen
-möglicherweise Zinsen für die Inanspruchnahme einer eingeräumten oder gedul-
-deten Kontoüberziehung anfallen können.
-Rechnungsabschlüsse gelten als genehmigt, sofern Sie innerhalb von sechs
-Wochen nach Zugang keine Einwendungen erheben. Einwendungen gegen Rechnungs-
-abschlüsse müssen der Sparkasse schriftlich oder, wenn im Rahmen der Ge-
-schäftsbeziehung der elektronische Kommunikationsweg vereinbart wurde (z.B.
-Online-Banking), auf diesem Wege zugehen. Zur Fristwahrung genügt die recht-
-zeitige Absendung (Nr. 7 Abs. 3 unserer Allgemeinen Geschäftsbedingungen).
-Gutschriften aus eingereichten Schecks, Lastschriften und anderen
-Einzugspapieren erfolgen unter dem Vorbehalt der Einlösung.
-Schecks und andere Einzugspapiere sind erst dann eingelöst, wenn sie nicht
-bis zum Ablauf des übernächsten Bankarbeitstages storniert oder korrigiert
-werden. Diese Papiere sind auch eingelöst, wenn die Sparkasse ihren
-Einlösungswillen schon vorher Dritten gegenüber erkennbar bekundet hat (z.B.
-durch Bezahltmeldung). Für Lastschriften gelten die Einlösungsregeln in
-den hierfür vereinbarten besonderen Bedingungen.
-Sparkontoauszüge heften Sie bitte in Ihr Loseblatt-Sparkassenbuch ein.
-Dieser Kontoauszug gilt im Zusammenhang mit den zugrunde liegenden Verträgen
-laut angegebener Kontonummer als Rechnung im Sinne des UStG.
-Unsere für den Geschäftsverkehr mit Ihnen geltenden Allgemeinen Geschäfts-
-bedingungen und besonderen Bedingungen stellen wir Ihnen auf Wunsch gern
-zur Verfügung.
+bitte prüfen Sie die Buchungen und Berechnungen in diesem Kontoauszug. Eventuelle Rückfragen besprechen Sie bitte mit Ihrem
+Kundenberater.
+l Einwendungen gegen den Kontoauszug richten Sie bitte unverzüglich an unsere Revisionsabteilung. Unsere Anschrift(en)
+entnehmen Sie bitte unserem Preis- und Leistungsverzeichnis.
+l Der angegebene Kontostand berücksichtigt nicht die Wertstellung der einzelnen Buchungen. Dies bedeutet, dass der genannte
+Betrag nicht dem für die Zinsrechnung maßgeblichen Kontostand entsprechen muss und bei Verfügungen möglicherweise
+Zinsen für die Inanspruchnahme einer eingeräumten oder geduldeten Kontoüberziehung anfallen können.
+l Rechnungsabschlüsse gelten als genehmigt, sofern Sie innerhalb von sechs Wochen nach Zugang keine Einwendungen erheben.
+Einwendungen gegen Rechnungsabschlüsse müssen der Sparkasse zugehen. Zur Fristwahrung genügt die rechtzeitige
+Absendung (Nr. 7 Abs. 3 unserer Allgemeinen Geschäftsbedingungen).
+l Gutschriften aus eingereichten Schecks, Lastschriften und anderen Einzugspapieren erfolgen unter dem Vorbehalt der
+Einlösung.
+l Schecks und andere Einzugspapiere sind erst dann eingelöst, wenn sie nicht bis zum Ablauf des übernächsten Bankarbeitstages
+storniert oder korrigiert werden. Diese Papiere sind auch eingelöst, wenn die Sparkasse ihren Einlösungswillen schon vorher
+Dritten gegenüber erkennbar bekundet hat (z. B. durch Bezahltmeldung). Für Lastschriften gelten die Einlösungsregeln in den
+hierfür vereinbarten besonderen Bedingungen.
+l Sparkontoauszüge heften Sie bitte in Ihr Loseblatt-Sparkassenbuch ein.
+l Dieser Kontoauszug gilt im Zusammenhang mit den zugrunde liegenden Verträgen laut angegebener Kontonummer als
+Rechnung im Sinne des UStG.
+l Guthaben sind als Einlagen nach Maßgabe des Einlagensicherungsgesetzes entschädigungsfähig. Nähere Informationen können
+dem "Informationsbogen für den Einleger" entnommen werden.
+Unsere für den Geschäftsverkehr mit Ihnen geltenden Allgemeinen Geschäftsbedingungen und besonderen Bedingungen stellen
+wir Ihnen auf Wunsch gern zur Verfügung.
 Mit freundlichen Grüßen
-Ihre Sparkasse
+Ihre Sparkasse Schweinfurt-Haßberge
+Sparkasse Schweinfurt-Haßberge Anstalt des öffentlichen Rechts Telefon 09721/721-0 www.sparkasse-sw-has.de
+Jägersbrunnen 1-7 HR Nr. A/1124 (AG Schweinfurt) Telefax 09721/721-3229 info@sparkasse-sw-has.de
+97421 Schweinfurt USt-IdNr. DE 133 906 578 BLZ: 793 501 01 BIC: BYLADEM1KSW
+Sparkassen-Finanzgruppe
+
 ```
