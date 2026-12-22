@@ -1,10 +1,14 @@
 package name.abuchen.portfolio.datatransfer.pdf;
 
+import java.util.ArrayList;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.LineSpan;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.SplittingStrategy;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
@@ -24,12 +28,19 @@ import name.abuchen.portfolio.money.Values;
  *
  *           Trade confirmation reports use the date format DD-MM-YY and
  *           the currency of the respective account (CAD or USD).
+ *
+ *           Trades listed in "TRADES TO SETTLE AFTER MONTH END" are not imported,
+ *           because they are not yet part of the account activities and balances.
  * @formatter:on
  */
 
 @SuppressWarnings("nls")
 public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
 {
+    private static final String ACTIVITIES_START = "^[\\d]{2}\\. ACTIVITY DETAILS$";
+    private static final String ACTIVITIES_END = "^Closing balance \\-.*$";
+    private static final String ACTIVITY_LINE = "^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4} .*$";
+
     public QuestradeGroupPDFExtractor(Client client)
     {
         super(client);
@@ -50,7 +61,7 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
 
     private void addBuyTransaction()
     {
-        var sectionRange = new Block("^[\\d]{2}\\. ACTIVITY DETAILS$", "^Closing balance \\-.*$") //
+        var sectionRange = new Block(ACTIVITIES_START, ACTIVITIES_END) //
                         .asRange(section -> section //
                                         // @formatter:off
                                         // Combined in Combined in ¹Combined in CAD
@@ -63,7 +74,7 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
 
         var pdfTransaction = new Transaction<BuySellEntry>();
 
-        var firstRelevantLine = new Block("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4} Buy \\..*$");
+        var firstRelevantLine = new Block(activityBlocks("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4} Buy \\..*$"));
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 
@@ -383,6 +394,45 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
                             if (asAmount(v.get("fee")) != 0)
                                 processFeeEntries(t, v, type);
                         });
+    }
+
+    /**
+     * Splits the activity details into activities. An activity starts with a
+     * line matching the given pattern and ends before the next activity line or
+     * the closing balance. Lines outside the activity details are ignored, e.g.
+     * trades that settle after month end.
+     */
+    private static SplittingStrategy activityBlocks(String startsWith)
+    {
+        var activitiesStart = Pattern.compile(ACTIVITIES_START);
+        var activitiesEnd = Pattern.compile(ACTIVITIES_END);
+        var activityLine = Pattern.compile(ACTIVITY_LINE);
+        var startPattern = Pattern.compile(startsWith);
+
+        return lines -> {
+            var spans = new ArrayList<LineSpan>();
+            var isActivityDetails = false;
+
+            for (var ii = 0; ii < lines.length; ii++)
+            {
+                if (activitiesStart.matcher(lines[ii]).matches())
+                    isActivityDetails = true;
+                else if (activitiesEnd.matcher(lines[ii]).matches())
+                    isActivityDetails = false;
+
+                if (!isActivityDetails || !startPattern.matcher(lines[ii]).matches())
+                    continue;
+
+                var endLine = ii;
+                while (endLine + 1 < lines.length && !activityLine.matcher(lines[endLine + 1]).matches()
+                                && !activitiesEnd.matcher(lines[endLine + 1]).matches())
+                    endLine++;
+
+                spans.add(new LineSpan(ii, endLine));
+            }
+
+            return spans;
+        };
     }
 
     @Override
