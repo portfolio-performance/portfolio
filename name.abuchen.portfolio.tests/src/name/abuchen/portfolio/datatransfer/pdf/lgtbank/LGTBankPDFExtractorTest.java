@@ -1,11 +1,13 @@
 package name.abuchen.portfolio.datatransfer.pdf.lgtbank;
 
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.check;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.dividend;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasExDate;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasFees;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasForexGrossValue;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasGrossValue;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasIsin;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasName;
@@ -34,10 +36,17 @@ import java.util.List;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.datatransfer.ImportAction.Status;
 import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
+import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
 import name.abuchen.portfolio.datatransfer.pdf.LGTBankPDFExtractor;
 import name.abuchen.portfolio.datatransfer.pdf.PDFInputFile;
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Security;
 
 @SuppressWarnings("nls")
 public class LGTBankPDFExtractorTest
@@ -213,6 +222,40 @@ public class LGTBankPDFExtractorTest
     }
 
     @Test
+    public void testWertpapierKauf06()
+    {
+        var extractor = new LGTBankPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kauf06.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("NL0011540547"), hasWkn("A143G0"), hasTicker(null), //
+                        hasName("ABN AMRO Bank NV Namen-Aktien / NL-Zert."), //
+                        hasCurrencyCode("EUR"))));
+
+        // check buy sell transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-10-07T17:35:28"), hasShares(349.00), //
+                        hasSource("Kauf06.txt"), //
+                        hasNote("Auftragsnummer: 204746286 | Valorennummer 30405054"), //
+                        hasAmount("EUR", 14400.62), hasGrossValue("EUR", 14400.62), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
     public void testWertpapierVerkauf01()
     {
         var extractor = new LGTBankPDFExtractor(new Client());
@@ -312,6 +355,81 @@ public class LGTBankPDFExtractorTest
                         hasNote("Auftragsnummer: 219764567 | Valorennummer 1200526"), //
                         hasAmount("CHF", 21954.31), hasGrossValue("CHF", 21972.42), //
                         hasTaxes("CHF", 16.48), hasFees("CHF", 1.43 + 0.20))));
+    }
+
+    @Test
+    public void testWertpapierVerkauf04()
+    {
+        var extractor = new LGTBankPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Verkauf04.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "USD");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("US6501111073"), hasWkn("857534"), hasTicker(null), //
+                        hasName("New York Times Co Namen-Aktien -A-"), //
+                        hasCurrencyCode("USD"))));
+
+        // check buy sell transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-10-07T22:00:03"), hasShares(168.00), //
+                        hasSource("Verkauf04.txt"), //
+                        hasNote("Auftragsnummer: 204746282 | Valorennummer 956840"), //
+                        hasAmount("USD", 10164.42), hasGrossValue("USD", 10769.01), //
+                        hasTaxes("USD", 604.36), hasFees("USD", 0.23))));
+    }
+
+    @Test
+    public void testWertpapierVerkauf04WithSecurityInEUR()
+    {
+        var security = new Security("New York Times Co Namen-Aktien -A-", "EUR");
+        security.setIsin("US6501111073");
+        security.setWkn("857534");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new LGTBankPDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Verkauf04.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "USD");
+
+        // check buy sell transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-10-07T22:00:03"), hasShares(168.00), //
+                        hasSource("Verkauf04.txt"), //
+                        hasNote("Auftragsnummer: 204746282 | Valorennummer 956840"), //
+                        hasAmount("USD", 10164.42), hasGrossValue("USD", 10769.01), //
+                        hasForexGrossValue("EUR", 9567.35), //
+                        hasTaxes("USD", 604.36), hasFees("USD", 0.23), //
+                        check(tx -> {
+                            var c = new CheckCurrenciesAction();
+                            var s = c.process((PortfolioTransaction) tx, new Portfolio());
+                            assertThat(s, is(Status.OK_STATUS));
+                        }))));
     }
 
     @Test
@@ -487,5 +605,84 @@ public class LGTBankPDFExtractorTest
                         hasNote("Auftragsnummer: 303107922 | Ordentliche Dividende"), //
                         hasAmount("CHF", 127.40), hasGrossValue("CHF", 196.00), //
                         hasTaxes("CHF", 68.60), hasFees("CHF", 0.00))));
+    }
+
+    @Test
+    public void testDividende06()
+    {
+        var extractor = new LGTBankPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende06.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "USD");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("US9078181081"), hasWkn("979840"), hasTicker(null), //
+                        hasName("Union Pacific Corp Namen-Aktien"), //
+                        hasCurrencyCode("USD"))));
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-09-30"), hasExDate("2026-08-31"), //
+                        hasShares(100.00), //
+                        hasSource("Dividende06.txt"), //
+                        hasNote("Auftragsnummer: 203526408 | Ordentliche Dividende"), //
+                        hasAmount("USD", 102.94), hasGrossValue("USD", 142.00), //
+                        hasTaxes("USD", 17.76 + 21.30), hasFees("USD", 0.00))));
+    }
+
+    @Test
+    public void testDividende06WithSecurityInEUR()
+    {
+        var security = new Security("Union Pacific Corp Namen-Aktien", "EUR");
+        security.setIsin("US9078181081");
+        security.setWkn("979840");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new LGTBankPDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende06.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "USD");
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-09-30"), hasExDate("2026-08-31"), //
+                        hasShares(100.00), //
+                        hasSource("Dividende06.txt"), //
+                        hasNote("Auftragsnummer: 203526408 | Ordentliche Dividende"), //
+                        hasAmount("USD", 102.94), hasGrossValue("USD", 142.00), //
+                        hasForexGrossValue("EUR", 125.22), //
+                        hasTaxes("USD", 17.76 + 21.30), hasFees("USD", 0.00), //
+                        check(tx -> {
+                            var c = new CheckCurrenciesAction();
+                            var account = new Account();
+                            account.setCurrencyCode("USD");
+                            var s = c.process((AccountTransaction) tx, account);
+                            assertThat(s, is(Status.OK_STATUS));
+                        }))));
     }
 }

@@ -1,23 +1,37 @@
 package name.abuchen.portfolio.datatransfer.pdf;
 
+import static name.abuchen.portfolio.datatransfer.ExtractorUtils.checkAndSetGrossUnit;
 import static name.abuchen.portfolio.util.TextUtil.concatenate;
 import static name.abuchen.portfolio.util.TextUtil.trim;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 
+import name.abuchen.portfolio.datatransfer.DocumentContext;
+import name.abuchen.portfolio.datatransfer.ExtrExchangeRate;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.ParsedData;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 
 @SuppressWarnings("nls")
 public class LGTBankPDFExtractor extends AbstractPDFExtractor
 {
+    /**
+     * Documents of the Austrian branch use the German number format (1.234,56)
+     * instead of the Swiss number format (1'234.56). Amounts always have two
+     * decimal places and are detected automatically, shares and exchange rates
+     * without a comma depend on this flag.
+     */
+    private static final String IS_AUSTRIAN_BRANCH = "isAustrianBranch";
+
     public LGTBankPDFExtractor(Client client)
     {
         super(client);
@@ -36,12 +50,12 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
 
     private void addBuySellTransaction()
     {
-        final var type = new DocumentType("Abrechnung (Kauf|Verkauf|Zeichnung)");
+        final var type = new DocumentType("Abrechnung (Kauf|Verkauf|Zeichnung)", this::addDocumentContext);
         this.addDocumentTyp(type);
 
         var pdfTransaction = new Transaction<BuySellEntry>();
 
-        var firstRelevantLine = new Block("^Abrechnung (Kauf|Verkauf|Zeichnung).*$", "^Valuta [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}$");
+        var firstRelevantLine = new Block("^Abrechnung (Kauf|Verkauf|Zeichnung).*$", "^Valuta [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}[\\s]*$");
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 
@@ -65,14 +79,21 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                                         // Valorennummer 906020
                                         // Wertpapierkennnummer 861837
                                         // Kurswert DKK 80'784.00
+                                        //
+                                        // Titel  New York Times Co
+                                        // Namen-Aktien -A-
+                                        // ISIN US6501111073
+                                        // Valorennummer 956840
+                                        // Wertpapierkennnummer  857534
+                                        // Kurswert USD 10.769,01
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("name", "nameContinued", "isin", "wkn", "currency") //
                                                         .match("^Titel (?<name>.*)$") //
                                                         .match("^(?<nameContinued>.*)$") //
-                                                        .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
+                                                        .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])[\\s]*$") //
                                                         .match("^Wertpapierkennnummer (?<wkn>.*)$") //
-                                                        .match("^Kurswert (?<currency>[A-Z]{3}) [\\.'\\d]+$") //
+                                                        .match("^Kurswert (?<currency>[A-Z]{3}) [\\.,'\\d]+[\\s]*$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
                                         // @formatter:off
                                         // Titel JPMorgan Funds SICAV - Emerging Markets Sustainable Equity
@@ -86,31 +107,33 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                                                         .attributes("name", "nameContinued", "isin", "currency") //
                                                         .match("^Titel (?<name>.*)$") //
                                                         .match("^(?<nameContinued>.*)$") //
-                                                        .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
-                                                        .match("^Kurswert (?<currency>[A-Z]{3}) [\\.'\\d]+$") //
+                                                        .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])[\\s]*$") //
+                                                        .match("^Kurswert (?<currency>[A-Z]{3}) [\\.,'\\d]+[\\s]*$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))))
 
                         // @formatter:off
                         // Anzahl 12 Stück
+                        // Anzahl  168 Stück
                         // @formatter:on
                         .section("shares") //
-                        .match("^Anzahl (?<shares>[\\.,\\d]+) St.ck$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
+                        .match("^Anzahl[\\s]+(?<shares>[\\.,'\\d]+) St.ck[\\s]*$") //
+                        .assign((t, v) -> t.setShares(asShares(v.get("shares"), type.getCurrentContext())))
 
                         .oneOf( //
                                         // @formatter:off
                                         // Abschlussdatum 14.04.2020 09:00:02
+                                        // Abschlussdatum  07.10.2026 22:00:03
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "time") //
-                                                        .match("^Abschlussdatum (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) (?<time>[\\d]{2}\\:[\\d]{2}\\:[\\d]{2})$") //
+                                                        .match("^Abschlussdatum[\\s]+(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) (?<time>[\\d]{2}\\:[\\d]{2}\\:[\\d]{2})[\\s]*$") //
                                                         .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time")))),
                                         // @formatter:off
                                         // Abschlussdatum 04.07.2023
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date") //
-                                                        .match("^Abschlussdatum (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                                        .match("^Abschlussdatum[\\s]+(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})[\\s]*$") //
                                                         .assign((t, v) -> t.setDate(asDate(v.get("date")))),
                                         // @formatter:off
                                         // Zeichnungstag (NAV) 08.06.2023
@@ -124,13 +147,21 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                         // Belastung DKK Konto 0037156.021 DKK 82'452.21
                         // Belastung CHF Freizügigkeitskonto 2026457.031 CHF 48'502.01
                         // Gutschrift USD Konto 2026457.055 USD 8'332.19
+                        // Gutschrift USD Konto 9332814.677 USD 10.164,42
                         // @formatter:on
                         .section("currency", "amount") //
-                        .match("^(Belastung|Gutschrift) [A-Z]{3} .* (?<currency>[A-Z]{3}) (?<amount>[\\.'\\d]+)$") //
+                        .match("^(Belastung|Gutschrift) [A-Z]{3} .* (?<currency>[A-Z]{3}) (?<amount>[\\.,'\\d]+)[\\s]*$") //
                         .assign((t, v) -> {
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                             t.setAmount(asAmount(v.get("amount")));
                         })
+
+                        // @formatter:off
+                        // Kurswert USD 10.769,01
+                        // @formatter:on
+                        .section("currency", "gross").optional() //
+                        .match("^Kurswert (?<currency>[A-Z]{3}) (?<gross>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> addGrossUnit(t, v, type))
 
                         // @formatter:off
                         // Auftragsnummer: 210796978 Kundenportfolio
@@ -154,12 +185,12 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
 
     private void addDividendeTransaction()
     {
-        final var type = new DocumentType("Baraussch.ttung");
+        final var type = new DocumentType("Baraussch.ttung", this::addDocumentContext);
         this.addDocumentTyp(type);
 
         var pdfTransaction = new Transaction<AccountTransaction>();
 
-        var firstRelevantLine = new Block("^Baraussch.ttung .*$");
+        var firstRelevantLine = new Block("^Baraussch.ttung .*$", "^Valuta [\\d]{1,2}\\. .* [\\d]{4}[\\s]*$");
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 
@@ -168,50 +199,65 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS))
 
                         // @formatter:off
+                        // Stand Ihres Depots am 12. Mai 2020:
                         // 551 Veolia Environnement SA
                         // Namen- und Inhaber-Aktien
                         // ISIN: FR0000124141, Valoren-Nr.: 1098758
                         // Ausschüttung EUR 0.50
+                        //
+                        // Ihr Bestand am 31. August 2026:
+                        // 100 Union Pacific Corp
+                        //  Namen-Aktien
+                        //  ISIN: US9078181081, Valoren-Nr.: 979840
+                        // Ausschüttung USD 1,42
                         // @formatter:on
                         .section("name", "nameContinued", "isin", "wkn", "currency") //
-                        .find("Stand Ihres Depots am [\\d]{1,2}\\. .* [\\d]{4}:") //
-                        .match("^[\\.,\\d]+ (?<name>.*)$") //
+                        .find("(Stand Ihres Depots|Ihr Bestand) am [\\d]{1,2}\\. .* [\\d]{4}:[\\s]*") //
+                        .match("^[\\.,'\\d]+ (?<name>.*)$") //
                         .match("^(?<nameContinued>.*)$") //
                         .match("^.*ISIN: (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]), Valoren\\-Nr\\.: (?<wkn>.*)$") //
-                        .match("^Aussch.ttung (?<currency>[A-Z]{3}) [\\.,'\\d]+$") //
+                        .match("^Aussch.ttung (?<currency>[A-Z]{3}) [\\.,'\\d]+[\\s]*$") //
                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
 
                         // @formatter:off
                         // 551 Veolia Environnement SA
                         // @formatter:on
                         .section("shares") //
-                        .find("Stand Ihres Depots am [\\d]{1,2}\\. .* [\\d]{4}:") //
-                        .match("^(?<shares>[\\.,\\d]+) .*$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
+                        .find("(Stand Ihres Depots|Ihr Bestand) am [\\d]{1,2}\\. .* [\\d]{4}:[\\s]*") //
+                        .match("^(?<shares>[\\.,'\\d]+) .*$") //
+                        .assign((t, v) -> t.setShares(asShares(v.get("shares"), type.getCurrentContext())))
 
                         // @formatter:off
                         // Valuta 14. Mai 2020
                         // @formatter:on
                         .section("date") //
-                        .match("^Valuta (?<date>[\\d]{1,2}\\. .* [\\d]{4})$") //
+                        .match("^Valuta (?<date>[\\d]{1,2}\\. .* [\\d]{4})[\\s]*$") //
                         .assign((t, v) -> t.setDateTime(asDate(v.get("date"))))
 
                         // @formatter:off
                         // Ex-Datum 12. Mai 2020
                         // @formatter:on
                         .section("exDate").optional() //
-                        .match("^Ex\\-Datum (?<exDate>[\\d]{1,2}\\. .* [\\d]{4})$") //
+                        .match("^Ex\\-Datum (?<exDate>[\\d]{1,2}\\. .* [\\d]{4})[\\s]*$") //
                         .assign((t, v) -> t.setExDate(asDate(v.get("exDate"))))
 
                         // @formatter:off
                         // Netto EUR 198.36
+                        // Netto USD 102,94
                         // @formatter:on
                         .section("currency", "amount") //
-                        .match("^Netto (?<currency>[A-Z]{3}) (?<amount>[\\.'\\d]+)$") //
+                        .match("^Netto (?<currency>[A-Z]{3}) (?<amount>[\\.,'\\d]+)[\\s]*$") //
                         .assign((t, v) -> {
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                             t.setAmount(asAmount(v.get("amount")));
                         })
+
+                        // @formatter:off
+                        // Betrag USD 142,00
+                        // @formatter:on
+                        .section("currency", "gross").optional() //
+                        .match("^Betrag (?<currency>[A-Z]{3}) (?<gross>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> addGrossUnit(t, v, type))
 
                         // @formatter:off
                         // Auftragsnummer: 330401346 Kontonummer: 1234567.031
@@ -253,10 +299,19 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> processTaxEntries(t, v, type))
 
                         // @formatter:off
+                        // KESt   USD -604,36
+                        // KESt USD -17,76
+                        // @formatter:on
+                        .section("tax", "currency").optional() //
+                        .match("^KESt[\\s]+(?<currency>[A-Z]{3}) (\\-)?(?<tax>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> processTaxEntries(t, v, type))
+
+                        // @formatter:off
                         // Quellensteuer 28 % EUR -77.14
+                        // Quellensteuer 15 % USD -21,30
                         // @formatter:on
                         .section("withHoldingTax", "currency").optional() //
-                        .match("^Quellensteuer [\\d]+ % (?<currency>[A-Z]{3}) (\\-)?(?<withHoldingTax>[\\.'\\d]+)$") //
+                        .match("^Quellensteuer [\\d]+ % (?<currency>[A-Z]{3}) (\\-)?(?<withHoldingTax>[\\.,'\\d]+)[\\s]*$") //
                         .assign((t, v) -> processWithHoldingTaxEntries(t, v, "withHoldingTax", type));
     }
 
@@ -287,6 +342,13 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> processFeeEntries(t, v, type))
 
                         // @formatter:off
+                        // Börsengebühren   USD -0,23
+                        // @formatter:on
+                        .section("fee", "currency").optional() //
+                        .match("^Börsengebühren[\\s]+(?<currency>[A-Z]{3}) (\\-)?(?<fee>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> processFeeEntries(t, v, type))
+
+                        // @formatter:off
                         // Broker Kommission  DKK 12.12
                         // @formatter:on
                         .section("fee", "currency").optional() //
@@ -294,10 +356,67 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> processFeeEntries(t, v, type));
     }
 
+    private void addDocumentContext(Transaction<DocumentContext> documentContext)
+    {
+        documentContext //
+
+                        // @formatter:off
+                        // Zweigniederlassung Österreich
+                        // @formatter:on
+                        .section().optional() //
+                        .match("^Zweigniederlassung Österreich[\\s]*$") //
+                        .assign((ctx, v) -> ctx.putBoolean(IS_AUSTRIAN_BRANCH, true))
+
+                        // The exchange rate is part of the tax information on
+                        // the second page
+                        //
+                        // @formatter:off
+                        // Wechselkurs EUR/USD 1,134020
+                        // @formatter:on
+                        .section("baseCurrency", "termCurrency", "exchangeRate").optional() //
+                        .match("^Wechselkurs (?<baseCurrency>[A-Z]{3})\\/(?<termCurrency>[A-Z]{3}) (?<exchangeRate>[\\.,\\d]+)[\\s]*$") //
+                        .assign((ctx, v) -> ctx.putType(new ExtrExchangeRate( //
+                                        asExchangeRate(v.get("exchangeRate"), ctx), //
+                                        asCurrencyCode(v.get("baseCurrency")), //
+                                        asCurrencyCode(v.get("termCurrency")))));
+    }
+
+    private void addGrossUnit(Object transaction, ParsedData v, DocumentType type)
+    {
+        type.getCurrentContext().getType(ExtrExchangeRate.class).ifPresent(rate -> {
+            var gross = Money.of(asCurrencyCode(v.get("currency")), asAmount(v.get("gross")));
+            var fxGross = rate.convert(rate.getBaseCurrency(), gross);
+
+            checkAndSetGrossUnit(gross, fxGross, transaction, type.getCurrentContext());
+        });
+    }
+
+    private Locale numberLocale(String value, DocumentContext context)
+    {
+        // The Swiss number format never contains a comma, therefore a comma is
+        // always the decimal separator of the German number format, even if
+        // the branch could not be detected
+        if (context.getBoolean(IS_AUSTRIAN_BRANCH) || value.indexOf(',') >= 0)
+            return Locale.GERMANY;
+
+        return Locale.of("de", "CH");
+    }
+
+    private long asShares(String value, DocumentContext context)
+    {
+        return ExtractorUtils.convertToNumberLong(value, Values.Share, numberLocale(value, context));
+    }
+
+    private BigDecimal asExchangeRate(String value, DocumentContext context)
+    {
+        return ExtractorUtils.convertToNumberBigDecimal(value, Values.Share, numberLocale(value, context));
+    }
+
     @Override
     protected long asAmount(String value)
     {
-        return ExtractorUtils.convertToNumberLong(value, Values.Amount, "de", "CH");
+        return ExtractorUtils.convertToNumberLong(value, Values.Amount, //
+                        ExtractorUtils.guessNumberLocale(value, Locale.of("de", "CH")));
     }
 
     @Override
