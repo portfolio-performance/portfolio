@@ -9,6 +9,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyC
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasExDate;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasFees;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasForexGrossValue;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasGrossValue;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasIsin;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasName;
@@ -21,6 +22,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasWkn;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.interest;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.removal;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.sale;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransactions;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransfers;
@@ -38,14 +40,241 @@ import java.util.List;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.datatransfer.ImportAction.Status;
 import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
+import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
 import name.abuchen.portfolio.datatransfer.pdf.ABNAMROGroupPDFExtractor;
 import name.abuchen.portfolio.datatransfer.pdf.PDFInputFile;
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Security;
 
 @SuppressWarnings("nls")
 public class ABNAMROGroupPDFExtractorTest
 {
+
+    @Test
+    public void testWertpapierKauf01()
+    {
+        var extractor = new ABNAMROGroupPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kauf01.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("XS2940466316"), hasWkn(null), hasTicker(null), //
+                        hasName("iSHARES DIGITAL ASSETS AG Open End ETP Z. Bitcoin"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-09-25T17:00"), hasShares(25000.00), //
+                        hasSource("Kauf01.txt"), //
+                        hasNote("Beleg-Nr.: WP 33929294/7512819 | REFNR. 073641002"), //
+                        hasAmount("EUR", 183824.26), hasGrossValue("EUR", 183787.50), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 36.76))));
+    }
+
+    @Test
+    public void testWertpapierKauf02()
+    {
+        var extractor = new ABNAMROGroupPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kauf02.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("IE00BZ1NCS44"), hasWkn(null), hasTicker(null), //
+                        hasName("iShs VI-Bloomb.R.S.Comm.UC.ETF Registered Acc.Shs USD o.N."), //
+                        hasCurrencyCode("USD"))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-09-25T17:30"), hasShares(49000.00), //
+                        hasSource("Kauf02.txt"), //
+                        hasNote("Beleg-Nr.: WP 33929558/7512887 | REFNR. 360547306"), //
+                        hasAmount("EUR", 514584.61), hasGrossValue("EUR", 514481.72), //
+                        hasForexGrossValue("USD", 586123.30), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 102.89))));
+    }
+
+    @Test
+    public void testWertpapierKauf02WithSecurityInEUR()
+    {
+        var security = new Security("iShs VI-Bloomb.R.S.Comm.UC.ETF Registered Acc.Shs USD o.N.", "EUR");
+        security.setIsin("IE00BZ1NCS44");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new ABNAMROGroupPDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kauf02.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "EUR");
+
+       // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-09-25T17:30"), hasShares(49000.00), //
+                        hasSource("Kauf02.txt"), //
+                        hasNote("Beleg-Nr.: WP 33929558/7512887 | REFNR. 360547306"), //
+                        hasAmount("EUR", 514584.61), hasGrossValue("EUR", 514481.72), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 102.89), //
+                        check(tx -> {
+                            var c = new CheckCurrenciesAction();
+                            var s = c.process((PortfolioTransaction) tx, new Portfolio());
+                            assertThat(s, is(Status.OK_STATUS));
+                        }))));
+    }
+
+    @Test
+    public void testWertpapierVerkauf01()
+    {
+        var extractor = new ABNAMROGroupPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Verkauf01.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("IE00BYX2JD69"), hasWkn(null), hasTicker(null), //
+                        hasName("iShsIV-MSCI Wld.SRI UCITS ETF Registered Shs EUR Acc. o.N."), //
+                        hasCurrencyCode("EUR"))));
+
+        // check sale transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2022-12-14T10:03"), hasShares(18000.00), //
+                        hasSource("Verkauf01.txt"), //
+                        hasNote("Beleg-Nr.: WP 23659454/5173723 | REFNR. 2474555"), //
+                        hasAmount("EUR", 159041.42), hasGrossValue("EUR", 159156.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", (79.58 + 35.00)))));
+    }
+
+    @Test
+    public void testDividende01()
+    {
+        var extractor = new ABNAMROGroupPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende01.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "USD");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("US1912161007"), hasWkn(null), hasTicker(null), //
+                        hasName("Coca-Cola Co., The Registered Shares DL -,25"), //
+                        hasCurrencyCode("USD"))));
+
+        // check dividend transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2023-10-02"), hasExDate("2023-09-14"), //
+                        hasShares(726.00), //
+                        hasSource("Dividende01.txt"), //
+                        hasNote("Beleg-Nr.: CA 2845446/2010548 | REFNR. 12761060"), //
+                        hasAmount("USD", 233.78), hasGrossValue("USD", 333.96), //
+                        hasTaxes("USD", (50.09 + 50.09)), hasFees("USD", 0.00))));
+    }
+
+    @Test
+    public void testDividende01WithSecurityInEUR()
+    {
+        var security = new Security("Coca-Cola Co., The Registered Shares DL -,25", "EUR");
+        security.setIsin("US1912161007");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new ABNAMROGroupPDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende01.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "USD");
+
+       // check dividend transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2023-10-02"), hasExDate("2023-09-14"), //
+                        hasShares(726.00), //
+                        hasSource("Dividende01.txt"), //
+                        hasNote("Beleg-Nr.: CA 2845446/2010548 | REFNR. 12761060"), //
+                        hasAmount("USD", 233.78), hasGrossValue("USD", 333.96), //
+                        hasForexGrossValue("EUR", 315.29), //
+                        hasTaxes("USD", (50.09 + 50.09)), hasFees("USD", 0.00), //
+                        check(tx -> {
+                            var c = new CheckCurrenciesAction();
+                            var account = new Account();
+                            account.setCurrencyCode("USD");
+                            var s = c.process((AccountTransaction) tx, account);
+                            assertThat(s, is(Status.OK_STATUS));
+                        }))));
+    }
 
     @Test
     public void testKontoauszug01()
