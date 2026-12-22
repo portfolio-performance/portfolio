@@ -958,7 +958,7 @@ public class ErsteBankPDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAXES))
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAX_REFUND))
 
                         // @formatter:off
                         // Abcdefghijkl: 12.12.2012 Wien, 28.04.2013

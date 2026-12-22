@@ -2618,8 +2618,12 @@ public class ErsteBankPDFExtractorTest
         assertThat(results.size(), is(1));
         new AssertImportActions().check(results, "EUR");
 
-        // assert transaction
-        assertThat(results, hasItem(taxes(hasDate("2013-04-28"), hasAmount("EUR", 198.21), //
-                        hasSource("Verlustbescheinigung01.txt"), hasNote("01.04.2012 bis 31.12.2012"))));
+        // check tax refund transaction
+        assertThat(results, hasItem(taxRefund( //
+                        hasDate("2013-04-28"), //
+                        hasSource("Verlustbescheinigung01.txt"), //
+                        hasNote("01.04.2012 bis 31.12.2012"), //
+                        hasAmount("EUR", 198.21), hasGrossValue("EUR", 198.21), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 }
