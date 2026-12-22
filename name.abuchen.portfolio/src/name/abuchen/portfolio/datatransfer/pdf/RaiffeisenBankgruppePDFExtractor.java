@@ -560,15 +560,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .match("^Belastung KESt bei aussch.ttungsgleichen Ertr.gen .*$") //
                         .assign((t, v) -> t.setNote(concatenate(t.getNote(), "Ausschüttungsgleicher Ertrag", " | ")))
 
-                        .wrap((t, ctx) -> {
-                            // @formatter:off
-                            // If we have multiple entries in the document, then
-                            // the "noTax" flag must be removed.
-                            // @formatter:on
-                            type.getCurrentContext().remove("noTax");
-
-                            return new TransactionItem(t);
-                        });
+                        .wrap(TransactionItem::new);
 
         addTaxesSectionsTransaction(pdfTransaction, type);
         addFeesSectionsTransaction(pdfTransaction, type);
@@ -1218,7 +1210,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("n").optional() //
                         .match("^Zu (?<n>Lasten) .* \\-[\\.,\\d]+ [A-Z]{3}.*$") //
                         .match("^Belastung KESt bei aussch.ttungsgleichen Ertr.gen .*$") //
-                        .assign((t, v) -> type.getCurrentContext().putBoolean("noTax", true));
+                        .assign((t, v) -> v.getTransactionContext().putBoolean("noTax", true));
 
         transaction //
 
@@ -1228,7 +1220,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Kapitalertrags(s)?teuer [\\.,\\d]+([\\s]+)?% .* (?<tax>[\\.,\\d]+)\\- (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1238,7 +1230,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Solidarit.tszuschlag [\\.,\\d]+([\\s]+)?% .* (?<tax>[\\.,\\d]+)\\- (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1248,7 +1240,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Kirchensteuer [\\.,\\d]+([\\s]+)?% .* (?<tax>[\\.,\\d]+)\\- (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1258,7 +1250,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Quellensteuer: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1268,7 +1260,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Auslands\\-KESt: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1278,7 +1270,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^KESt ausl.ndische Dividende: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1288,7 +1280,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^KESt: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1298,7 +1290,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Umsatzsteuer: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1308,7 +1300,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Kursgewinn\\-KESt: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1318,7 +1310,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Verrechnungssteuer [\\.,\\d]+([\\s]+)?% .*(?<currency>[A-Z]{3}) \\-(?<tax>[\\.'\\d]+)[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1328,7 +1320,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Umsatzabgabe (?<currency>[A-Z]{3}) \\-(?<tax>[\\.'\\d]+)[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1338,7 +1330,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("withHoldingTax", "currency").optional() //
                         .match("^Einbehaltene Quellensteuer [\\.,\\d]+ % .* [\\.,\\d]+ [A-Z]{3} (?<withHoldingTax>[\\.,\\d]+)\\- (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processWithHoldingTaxEntries(t, v, "withHoldingTax", type);
                         })
 
@@ -1348,7 +1340,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("creditableWithHoldingTax", "currency").optional() //
                         .match("^Anrechenbare Quellensteuer [\\.,\\d]+ % .* [\\.,\\d]+ [A-Z]{3} (?<creditableWithHoldingTax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processWithHoldingTaxEntries(t, v, "creditableWithHoldingTax", type);
                         });
     }
