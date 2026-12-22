@@ -6,6 +6,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ImportAction;
@@ -120,21 +121,24 @@ public class DetectDuplicatesAction implements ImportAction
                         MessageFormat.format(Messages.LabelPotentialDuplicateOneSide, type, owner.getName()));
     }
 
-    private Optional<AccountTransaction> findDuplicate(AccountTransaction subject,
-                    List<AccountTransaction> transactions)
+    private static <T extends Transaction> Optional<T> findDuplicate(T subject, List<T> transactions)
     {
-        var equivalentTypes = equivalentTypesOf(subject.getType());
+        return findDuplicates(subject, transactions).findFirst();
+    }
 
-        for (AccountTransaction t : transactions)
-        {
-            if (!equivalentTypes.contains(t.getType()))
-                continue;
+    private static <T extends Transaction> Stream<T> findDuplicates(T subject, List<T> transactions)
+    {
+        return transactions.stream().filter(t -> isEquivalentType(subject, t) && isPotentialDuplicate(subject, t));
+    }
 
-            if (isPotentialDuplicate(subject, t))
-                return Optional.of(t);
-        }
-
-        return Optional.empty();
+    private static boolean isEquivalentType(Transaction subject, Transaction other)
+    {
+        if (subject instanceof AccountTransaction s && other instanceof AccountTransaction o)
+            return equivalentTypesOf(s.getType()).contains(o.getType());
+        else if (subject instanceof PortfolioTransaction s && other instanceof PortfolioTransaction o)
+            return equivalentTypesOf(s.getType()).contains(o.getType());
+        else
+            return false;
     }
 
     private static EnumSet<AccountTransaction.Type> equivalentTypesOf(AccountTransaction.Type type)
@@ -147,23 +151,6 @@ public class DetectDuplicatesAction implements ImportAction
                             AccountTransaction.Type.TRANSFER_OUT);
             default -> EnumSet.of(type);
         };
-    }
-
-    private Optional<PortfolioTransaction> findDuplicate(PortfolioTransaction subject,
-                    List<PortfolioTransaction> transactions)
-    {
-        var equivalentTypes = equivalentTypesOf(subject.getType());
-
-        for (var t : transactions)
-        {
-            if (!equivalentTypes.contains(t.getType()))
-                continue;
-
-            if (isPotentialDuplicate(subject, t))
-                return Optional.of(t);
-        }
-
-        return Optional.empty();
     }
 
     private static EnumSet<PortfolioTransaction.Type> equivalentTypesOf(PortfolioTransaction.Type type)
@@ -183,7 +170,7 @@ public class DetectDuplicatesAction implements ImportAction
         };
     }
 
-    private boolean isPotentialDuplicate(Transaction subject, Transaction other)
+    private static boolean isPotentialDuplicate(Transaction subject, Transaction other)
     {
         // existing transactions can lack a date, see
         // MissingTransactionDateCheck
@@ -208,7 +195,7 @@ public class DetectDuplicatesAction implements ImportAction
         return true;
     }
 
-    private boolean hasEquivalentInterestAmount(Transaction subject, Transaction other)
+    private static boolean hasEquivalentInterestAmount(Transaction subject, Transaction other)
     {
         if (!(subject instanceof AccountTransaction accountTransaction)
                         || accountTransaction.getType() != AccountTransaction.Type.INTEREST)
@@ -220,7 +207,7 @@ public class DetectDuplicatesAction implements ImportAction
                         || (otherTax > 0 && subjectTax == 0 && other.getGrossValue().getAmount() == subject.getAmount());
     }
 
-    private boolean hasMissingDividendShares(Transaction subject, Transaction other)
+    private static boolean hasMissingDividendShares(Transaction subject, Transaction other)
     {
         return subject instanceof AccountTransaction accountTransaction
                         && accountTransaction.getType() == AccountTransaction.Type.DIVIDENDS
