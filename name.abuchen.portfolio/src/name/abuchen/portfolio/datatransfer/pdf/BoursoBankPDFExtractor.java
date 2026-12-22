@@ -303,7 +303,7 @@ public class BoursoBankPDFExtractor extends AbstractPDFExtractor
                         // 11/05/2026 5 SCHNEIDER ELECTRIC (FR0000121972) 21,10 21,10 21,10
                         // @formatter:on
                         .section("amount") //
-                        .match("^[\\d]{2}\\/[\\d]{2}\\/[\\d]{4} [\\,\\d\\s]+ .* (?<amount>(\\d+,\\d+))$") //
+                        .match("^[\\d]{2}\\/[\\d]{2}\\/[\\d]{4} [\\,\\d\\s]+ .* \\([A-Z]{2}[A-Z0-9]{9}[0-9]\\) .*,[\\d]{2} (?<amount>[\\d\\s]+,[\\d]{2})$") //
                         .documentContext("currency") //
                         .assign((t, v) -> {
                             t.setCurrencyCode(v.get("currency"));
@@ -334,7 +334,7 @@ public class BoursoBankPDFExtractor extends AbstractPDFExtractor
                         // @formatter:on
                         .section("gross", "amount").optional() //
                         .documentContext("currency") //
-                        .match("^[\\d]{2}\\/[\\d]{2}\\/[\\d]{4} [\\,\\d\\s]+ .* (?<gross>[\\d\\s]+,[\\d]{2}) [\\d\\s]+,[\\d]{2} [\\d\\s]+,[\\d]{2} (?<amount>[\\d\\s]+,[\\d]{2})$") //
+                        .match("^[\\d]{2}\\/[\\d]{2}\\/[\\d]{4} [\\,\\d\\s]+ .* \\([A-Z]{2}[A-Z0-9]{9}[0-9]\\) (?<gross>[\\d\\s]+,[\\d]{2}) [\\d\\s]+,[\\d]{2} [\\d\\s]+,[\\d]{2} (?<amount>[\\d\\s]+,[\\d]{2})$") //
                         .assign((t, v) -> {
                             var gross = Money.of(v.get("currency"), asAmount(v.get("gross")));
                             var amount = Money.of(v.get("currency"), asAmount(v.get("amount")));
