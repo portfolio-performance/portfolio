@@ -40,6 +40,7 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
 
         addBuySellTransaction();
         addDividendeTransaction();
+        addFundAccumulationTransaction();
     }
 
     @Override
@@ -277,6 +278,66 @@ public class LGTBankPDFExtractor extends AbstractPDFExtractor
 
         addTaxesSectionsTransaction(pdfTransaction, type);
         addFeesSectionsTransaction(pdfTransaction, type);
+    }
+
+    private void addFundAccumulationTransaction()
+    {
+        final var type = new DocumentType("Fondsthesaurierung", this::addDocumentContext);
+        this.addDocumentTyp(type);
+
+        var pdfTransaction = new Transaction<AccountTransaction>();
+
+        var firstRelevantLine = new Block("^Fondsthesaurierung .*$", "^Valuta [\\d]{1,2}\\. .* [\\d]{4}[\\s]*$");
+        type.addBlock(firstRelevantLine);
+        firstRelevantLine.set(pdfTransaction);
+
+        pdfTransaction //
+
+                        // A tax charge on accumulated income (ausschüttungsgleicher
+                        // Ertrag) has no ex-date
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAXES))
+
+                        // @formatter:off
+                        // Ihr Bestand am 28. Juli 2026:
+                        // 228,889 LGT PB AIF SICAV - LGT Global Private Credit (LGPC) Feeder Fund
+                        //  Inhaber-Anteile -C- / Class EUR
+                        //  ISIN: LI1286282879, Valoren-Nr.: 128628287
+                        // Wir rechnen folgende Erträge unter Eingangsvorbehalt ab:
+                        // Fondsergebnis der Meldeperiode EUR 6,2315
+                        // @formatter:on
+                        .section("name", "nameContinued", "isin", "wkn", "currency") //
+                        .find("Ihr Bestand am [\\d]{1,2}\\. .* [\\d]{4}:[\\s]*") //
+                        .match("^[\\.,'\\d]+ (?<name>.*)$") //
+                        .match("^(?<nameContinued>.*)$") //
+                        .match("^.*ISIN: (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]), Valoren\\-Nr\\.: (?<wkn>.*)$") //
+                        .match("^Fondsergebnis der Meldeperiode (?<currency>[A-Z]{3}) [\\.,'\\d]+[\\s]*$") //
+                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
+
+                        // @formatter:off
+                        // Valuta 28. August 2026
+                        // @formatter:on
+                        .section("date") //
+                        .match("^Valuta (?<date>[\\d]{1,2}\\. .* [\\d]{4})[\\s]*$") //
+                        .assign((t, v) -> t.setDateTime(asDate(v.get("date"))))
+
+                        // @formatter:off
+                        // Zu Ihren Lasten EUR 323,35
+                        // @formatter:on
+                        .section("currency", "amount") //
+                        .match("^Zu Ihren Lasten (?<currency>[A-Z]{3}) (?<amount>[\\.,'\\d]+)[\\s]*$") //
+                        .assign((t, v) -> {
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
+                            t.setAmount(asAmount(v.get("amount")));
+                        })
+
+                        // @formatter:off
+                        // Auftragsnummer: 197707898 Kontonummer: 3852893.339
+                        // @formatter:on
+                        .section("note").optional() //
+                        .match("^(?<note>Auftragsnummer: [\\d]+) .*$") //
+                        .assign((t, v) -> t.setNote(concatenate(v.get("note"), "Fondsthesaurierung", " | ")))
+
+                        .wrap(TransactionItem::new);
     }
 
     private <T extends Transaction<?>> void addTaxesSectionsTransaction(T transaction, DocumentType type)
