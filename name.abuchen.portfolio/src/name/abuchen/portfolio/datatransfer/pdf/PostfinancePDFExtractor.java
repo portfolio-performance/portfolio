@@ -7,6 +7,7 @@ import static name.abuchen.portfolio.util.TextUtil.trim;
 
 import java.math.BigDecimal;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
@@ -736,6 +737,9 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
 
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.FEES))
 
+                        // The statement only adds up the account fees of the
+                        // year. The fees themselves are booked with the account
+                        // statements ("Kontoauszug").
                         // @formatter:off
                         // Gebührenausweis 01.01.2015 - 31.12.2015
                         // Zusammenstellung der belasteten Kontoführungsgebühr:
@@ -752,6 +756,8 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                             t.setAmount(asAmount(v.get("amount")));
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                             t.setNote("Gebührenausweis " + v.get("note"));
+
+                            v.markAsFailure(Messages.MsgErrorTransactionAlternativeDocumentRequired);
                         })
 
                         .wrap(TransactionItem::new);

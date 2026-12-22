@@ -27,6 +27,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.removal;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.sale;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.taxes;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.withFailureMessage;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransactions;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransfers;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countBuySell;
@@ -43,6 +44,7 @@ import java.util.List;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ImportAction.Status;
 import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
 import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
@@ -1002,7 +1004,7 @@ public class PostfinancePDFExtractorTest
         assertThat(countBuySell(results), is(0L));
         assertThat(countAccountTransactions(results), is(2L));
         assertThat(countAccountTransfers(results), is(0L));
-        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(1L));
         assertThat(countSkippedItems(results), is(0L));
         assertThat(results.size(), is(2));
         new AssertImportActions().check(results, "CHF");
@@ -1016,12 +1018,14 @@ public class PostfinancePDFExtractorTest
                         hasTaxes("CHF", 0.00), hasFees("CHF", 0.00))));
 
         // check fees transaction
-        assertThat(results, hasItem(fee( //
-                        hasDate("2015-12-31"), //
-                        hasSource("Zinsabschluss03.txt"), //
-                        hasNote("Gebührenausweis 01.01.2015 - 31.12.2015"), //
-                        hasAmount("CHF", 60.00), hasGrossValue("CHF", 60.00), //
-                        hasTaxes("CHF", 0.00), hasFees("CHF", 0.00))));
+        assertThat(results, hasItem(withFailureMessage( //
+                        Messages.MsgErrorTransactionAlternativeDocumentRequired, //
+                        fee( //
+                                        hasDate("2015-12-31"), //
+                                        hasSource("Zinsabschluss03.txt"), //
+                                        hasNote("Gebührenausweis 01.01.2015 - 31.12.2015"), //
+                                        hasAmount("CHF", 60.00), hasGrossValue("CHF", 60.00), //
+                                        hasTaxes("CHF", 0.00), hasFees("CHF", 0.00)))));
     }
 
     @Test
@@ -1038,7 +1042,7 @@ public class PostfinancePDFExtractorTest
         assertThat(countBuySell(results), is(0L));
         assertThat(countAccountTransactions(results), is(3L));
         assertThat(countAccountTransfers(results), is(0L));
-        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(1L));
         assertThat(countSkippedItems(results), is(0L));
         assertThat(results.size(), is(3));
         new AssertImportActions().check(results, "CHF");
@@ -1060,12 +1064,14 @@ public class PostfinancePDFExtractorTest
                         hasTaxes("CHF", 0.00), hasFees("CHF", 0.00))));
 
         // check fees transaction
-        assertThat(results, hasItem(fee( //
-                        hasDate("2017-12-31"), //
-                        hasSource("Zinsabschluss04.txt"), //
-                        hasNote("Gebührenausweis 01.01.2017 - 31.12.2017"), //
-                        hasAmount("CHF", 60.00), hasGrossValue("CHF", 60.00), //
-                        hasTaxes("CHF", 0.00), hasFees("CHF", 0.00))));
+        assertThat(results, hasItem(withFailureMessage( //
+                        Messages.MsgErrorTransactionAlternativeDocumentRequired, //
+                        fee( //
+                                        hasDate("2017-12-31"), //
+                                        hasSource("Zinsabschluss04.txt"), //
+                                        hasNote("Gebührenausweis 01.01.2017 - 31.12.2017"), //
+                                        hasAmount("CHF", 60.00), hasGrossValue("CHF", 60.00), //
+                                        hasTaxes("CHF", 0.00), hasFees("CHF", 0.00)))));
     }
 
     @Test
