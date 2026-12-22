@@ -22,6 +22,10 @@ Eclipse is the preferred IDE for launching the RCP app and JUnit Plug-in Tests.
 
 Follow the existing Eclipse formatter and organize imports automatically. Use Java 21 features conservatively; prefer `var` for obvious local types. Keep package names lowercase and mirror the existing bundle structure. Name tests `*Test.java`; PDF importer pairs should follow `BankNamePDFExtractor.java` and `BankNamePDFExtractorTest.java`. Do not mass-reformat unrelated files. For PDF extractor sources, preserve manual alignment and use `@formatter:off` only where necessary.
 
+## Reuse Core Logic
+
+Do not reimplement calculations in the UI. Before calculating or caching something in a widget, view, column, or chart, search `name.abuchen.portfolio` and the neighboring UI classes for an existing method, base class, or result and use it. If the core lacks it or discards the result, add or expose it there with a test. If a similar method defines the figure differently, keep both and say why in a comment.
+
 ## Comments
 
 Comment the *why* the code cannot say: a workaround, a side effect, an ordering constraint, a surprise from SWT, Eclipse, or a bank's document format. One line; link the issue for the rest. Names and types carry the *what*. Write Javadoc only for a contract the signature hides (units, sign, null, threading).
