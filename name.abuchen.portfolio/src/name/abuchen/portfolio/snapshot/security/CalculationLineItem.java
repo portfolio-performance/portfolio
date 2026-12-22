@@ -131,6 +131,15 @@ public interface CalculationLineItem
             this.movingAverageCost = movingAverageCost;
         }
 
+        /**
+         * Returns the shares held at the date of the payment, across all
+         * securities accounts.
+         */
+        /* package */ long getTotalShares()
+        {
+            return totalShares;
+        }
+
         /* package */ void setTotalShares(long totalShares)
         {
             this.totalShares = totalShares;

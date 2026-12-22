@@ -326,9 +326,9 @@ public class DividendCalculationTest
         security.addPrice(new SecurityPrice(LocalDate.parse("2020-02-03"), Values.Quote.factorize(100)));
 
         var single = Calculation.perform(DividendCalculation.class, converter, security,
-                        createSoldPositionWithPayments(security, 10));
+                        createSaleWithPayments(security, 10, 10));
         var split = Calculation.perform(DividendCalculation.class, converter, security,
-                        createSoldPositionWithPayments(security, 5, 5));
+                        createSaleWithPayments(security, 10, 5, 5));
 
         // 62.50 / (10 * 100)
         assertEquals(0.0625, single.getRateOfReturnPerYear(), 0.000001);
@@ -340,7 +340,7 @@ public class DividendCalculationTest
     {
         security.addPrice(new SecurityPrice(LocalDate.parse("2020-02-03"), Values.Quote.factorize(100)));
 
-        var transactions = createSoldPositionWithPayments(security);
+        var transactions = createSaleWithPayments(security, 10);
         var account = new Account();
         transactions.add(CalculationLineItem.of(account,
                         dividend(security, LocalDateTime.of(2020, 2, 3, 0, 0), Values.Amount.factorize(50))));
@@ -354,7 +354,20 @@ public class DividendCalculationTest
         assertEquals(0.06, dividends.getRateOfReturnPerYear(), 0.000001);
     }
 
-    private List<CalculationLineItem> createSoldPositionWithPayments(Security security, int... shares)
+    @Test
+    public void rateOfReturnIfPositionIsPartiallySoldBeforePayment()
+    {
+        var single = Calculation.perform(DividendCalculation.class, converter, security,
+                        createSaleWithPayments(security, 9, 10));
+        var split = Calculation.perform(DividendCalculation.class, converter, security,
+                        createSaleWithPayments(security, 9, 5, 5));
+
+        // 62.50 / 1000
+        assertEquals(0.0625, single.getRateOfReturnPerYear(), 0.000001);
+        assertEquals(0.0625, split.getRateOfReturnPerYear(), 0.000001);
+    }
+
+    private List<CalculationLineItem> createSaleWithPayments(Security security, int sharesSold, int... shares)
     {
         var portfolio = new Portfolio();
         var transactions = new ArrayList<CalculationLineItem>();
@@ -364,8 +377,8 @@ public class DividendCalculationTest
                                         Type.BUY, 0L, 0L)));
         transactions.add(CalculationLineItem.of(portfolio,
                         new PortfolioTransaction(LocalDateTime.of(2020, 1, 10, 0, 0), CurrencyUnit.EUR,
-                                        Values.Amount.factorize(1100), security, Values.Share.factorize(10),
-                                        Type.SELL, 0L, 0L)));
+                                        Values.Amount.factorize(110 * sharesSold), security,
+                                        Values.Share.factorize(sharesSold), Type.SELL, 0L, 0L)));
         for (int s : shares)
         {
             var t = dividend(security, LocalDateTime.of(2020, 2, 3, 0, 0), Values.Amount.factorize(6.25 * s));

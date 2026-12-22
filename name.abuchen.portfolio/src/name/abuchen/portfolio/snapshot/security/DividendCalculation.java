@@ -54,6 +54,15 @@ import name.abuchen.portfolio.util.Dates;
          */
         public final long marketValue;
         public final Object owner;
+        /**
+         * Number of shares the dividend is paid for.
+         */
+        public final long shares;
+        /**
+         * Number of shares held at the payment date. The moving average cost
+         * covers only these.
+         */
+        public final long sharesHeld;
 
         /**
          * Constructs an instance.
@@ -72,6 +81,8 @@ import name.abuchen.portfolio.util.Dates;
             this.year = time.getYear();
             this.date = time.toLocalDate();
             this.owner = t.getOwner();
+            this.shares = t.getTransaction().map(Transaction::getShares).orElse(0L);
+            this.sharesHeld = t.getTotalShares();
 
             // try to set rate of return, default is NaN
             double rr = Double.NaN;
@@ -106,7 +117,6 @@ import name.abuchen.portfolio.util.Dates;
         private long marketValueAtPayment(CurrencyConverter converter, CalculationLineItem.DividendPayment t,
                         Security security)
         {
-            long shares = t.getTransaction().map(Transaction::getShares).orElse(0L);
             var value = SecurityPosition.calculateValue(shares, security.getSecurityPrice(date));
 
             var currencyCode = security.getCurrencyCode() != null ? security.getCurrencyCode()
@@ -144,6 +154,7 @@ import name.abuchen.portfolio.util.Dates;
         int insignificantYears = 0;
         double sumRateOfReturn = 0;
 
+        var sharesPerDay = sumPerDay(p -> p.shares);
         var marketValuePerDay = sumPerDay(p -> p.marketValue);
 
         // first calc total sum of all payments
@@ -153,7 +164,13 @@ import name.abuchen.portfolio.util.Dates;
             sum.add(p.amount);
 
             if (!Double.isNaN(p.rateOfReturn))
-                sumRateOfReturn += p.rateOfReturn;
+            {
+                // shares sold between ex-date and payment date receive the
+                // dividend, but are no longer part of the cost
+                long sharesPaid = sharesPerDay.get(p.date);
+                sumRateOfReturn += sharesPaid > p.sharesHeld ? p.rateOfReturn * p.sharesHeld / sharesPaid
+                                : p.rateOfReturn;
+            }
             else if (p.marketValue != 0)
                 sumRateOfReturn += p.amount.getAmount() / (double) marketValuePerDay.get(p.date);
         }
