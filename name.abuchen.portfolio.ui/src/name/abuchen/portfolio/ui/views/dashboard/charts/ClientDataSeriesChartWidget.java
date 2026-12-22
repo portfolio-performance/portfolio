@@ -1,10 +1,8 @@
 package name.abuchen.portfolio.ui.views.dashboard.charts;
 
-import static name.abuchen.portfolio.util.ArraysUtil.accumulateAndToDouble;
-import static name.abuchen.portfolio.util.ArraysUtil.add;
-import static name.abuchen.portfolio.util.ArraysUtil.toDouble;
-
 import java.time.LocalDate;
+import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.eclipse.jface.layout.GridDataFactory;
@@ -17,7 +15,6 @@ import org.eclipse.swt.widgets.Label;
 
 import name.abuchen.portfolio.model.Dashboard;
 import name.abuchen.portfolio.model.Dashboard.Widget;
-import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.DataSeriesColors;
@@ -33,7 +30,9 @@ import name.abuchen.portfolio.ui.views.dashboard.EnumBasedConfig;
 import name.abuchen.portfolio.ui.views.dashboard.ReportingPeriodConfig;
 import name.abuchen.portfolio.ui.views.dashboard.WidgetDelegate;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeries.ClientDataSeries;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeriesCache;
+import name.abuchen.portfolio.ui.views.dataseries.StatementOfAssetsSeriesBuilder;
 import name.abuchen.portfolio.util.Interval;
 import name.abuchen.portfolio.util.TextUtil;
 
@@ -46,39 +45,80 @@ public class ClientDataSeriesChartWidget extends WidgetDelegate<PerformanceIndex
 
     public enum ClientDataSeriesType
     {
-        TOTALS(Messages.LabelTotalSum), //
-        TRANSFERALS(Messages.LabelTransferals), //
-        TRANSFERALS_ACCUMULATED(Messages.LabelAccumulatedTransferals), //
-        INVESTED_CAPITAL(Messages.LabelInvestedCapital), //
-        ABSOLUTE_INVESTED_CAPITAL(Messages.LabelAbsoluteInvestedCapital), //
-        ABSOLUTE_DELTA(Messages.LabelDelta), //
-        ABSOLUTE_DELTA_ALL_RECORDS(Messages.LabelAbsoluteDelta), //
-        DIVIDENDS(Messages.LabelDividends), //
-        DIVIDENDS_ACCUMULATED(Messages.LabelAccumulatedDividends), //
-        INTEREST(Messages.LabelInterest), //
-        INTEREST_ACCUMULATED(Messages.LabelAccumulatedInterest), //
-        INTEREST_CHARGE(Messages.LabelInterestCharge), //
-        INTEREST_CHARGE_ACCUMULATED(Messages.LabelAccumulatedInterestCharge), //
-        EARNINGS(Messages.LabelEarnings), //
-        EARNINGS_ACCUMULATED(Messages.LabelAccumulatedEarnings), //
-        FEES(Messages.LabelFees), //
-        FEES_ACCUMULATED(Messages.LabelFeesAccumulated), //
-        TAXES(Messages.ColumnTaxes), //
-        TAXES_ACCUMULATED(Messages.LabelAccumulatedTaxes); //
+        TOTALS(ClientDataSeries.TOTALS, Style.LINE, DataSeriesColors::totalsColor), //
+        TRANSFERALS(ClientDataSeries.TRANSFERALS, Style.BAR, DataSeriesColors::transferalsColor), //
+        TRANSFERALS_ACCUMULATED(ClientDataSeries.TRANSFERALS_ACCUMULATED, Style.AREA, //
+                        DataSeriesColors::transferalsAccumulatedColor), //
+        INVESTED_CAPITAL(ClientDataSeries.INVESTED_CAPITAL, Style.AREA, DataSeriesColors::investedCapitalColor), //
+        ABSOLUTE_INVESTED_CAPITAL(ClientDataSeries.ABSOLUTE_INVESTED_CAPITAL, Style.AREA, //
+                        DataSeriesColors::absoluteInvestedCapitalColor), //
+        ABSOLUTE_DELTA(ClientDataSeries.ABSOLUTE_DELTA, Style.LINE, DataSeriesColors::absoluteDeltaColor), //
+        ABSOLUTE_DELTA_ALL_RECORDS(ClientDataSeries.ABSOLUTE_DELTA_ALL_RECORDS, Style.LINE, //
+                        DataSeriesColors::absoluteDeltaAllRecordColor), //
+        DIVIDENDS(ClientDataSeries.DIVIDENDS, Style.BAR, DataSeriesColors::dividendsColor), //
+        DIVIDENDS_ACCUMULATED(ClientDataSeries.DIVIDENDS_ACCUMULATED, Style.LINE, //
+                        DataSeriesColors::dividendsAccumulatedColor), //
+        INTEREST(ClientDataSeries.INTEREST, Style.BAR, DataSeriesColors::interestColor), //
+        INTEREST_ACCUMULATED(ClientDataSeries.INTEREST_ACCUMULATED, Style.LINE, //
+                        DataSeriesColors::interestAccumulatedColor), //
+        INTEREST_CHARGE(ClientDataSeries.INTEREST_CHARGE, Style.BAR, DataSeriesColors::interestChargeColor), //
+        INTEREST_CHARGE_ACCUMULATED(ClientDataSeries.INTEREST_CHARGE_ACCUMULATED, Style.LINE, //
+                        DataSeriesColors::interestChargeAccumulatedColor), //
+        EARNINGS(ClientDataSeries.EARNINGS, Style.BAR, DataSeriesColors::earningsColor), //
+        EARNINGS_ACCUMULATED(ClientDataSeries.EARNINGS_ACCUMULATED, Style.LINE, //
+                        DataSeriesColors::earningsAccumulatedColor), //
+        FEES(ClientDataSeries.FEES, Style.BAR, DataSeriesColors::feesColor), //
+        FEES_ACCUMULATED(ClientDataSeries.FEES_ACCUMULATED, Style.LINE, DataSeriesColors::feesAccumulatedColor), //
+        TAXES(ClientDataSeries.TAXES, Style.BAR, DataSeriesColors::taxesColor), //
+        TAXES_ACCUMULATED(ClientDataSeries.TAXES_ACCUMULATED, Style.AREA, DataSeriesColors::taxesAccumulatedColor);
 
-        private String label;
-
-        private ClientDataSeriesType(String label)
+        private enum Style
         {
-            this.label = label;
+            LINE, AREA, BAR
+        }
+
+        private final ClientDataSeries aspect;
+        private final Style style;
+        private final Function<DataSeriesColors, Color> color;
+
+        private ClientDataSeriesType(ClientDataSeries aspect, Style style, Function<DataSeriesColors, Color> color)
+        {
+            this.aspect = aspect;
+            this.style = style;
+            this.color = color;
         }
 
         @Override
         public String toString()
         {
-            return label;
+            return aspect.getLabel();
         }
     }
+
+    /**
+     * The order in which the series are drawn: later ones are plotted in front
+     * of earlier ones.
+     */
+    /* package */ static final List<ClientDataSeriesType> DRAWING_ORDER = List.of( //
+                    ClientDataSeriesType.INVESTED_CAPITAL, //
+                    ClientDataSeriesType.ABSOLUTE_INVESTED_CAPITAL, //
+                    ClientDataSeriesType.TRANSFERALS, //
+                    ClientDataSeriesType.TRANSFERALS_ACCUMULATED, //
+                    ClientDataSeriesType.TAXES, //
+                    ClientDataSeriesType.TAXES_ACCUMULATED, //
+                    ClientDataSeriesType.ABSOLUTE_DELTA, //
+                    ClientDataSeriesType.ABSOLUTE_DELTA_ALL_RECORDS, //
+                    ClientDataSeriesType.DIVIDENDS, //
+                    ClientDataSeriesType.DIVIDENDS_ACCUMULATED, //
+                    ClientDataSeriesType.INTEREST, //
+                    ClientDataSeriesType.INTEREST_ACCUMULATED, //
+                    ClientDataSeriesType.INTEREST_CHARGE, //
+                    ClientDataSeriesType.INTEREST_CHARGE_ACCUMULATED, //
+                    ClientDataSeriesType.EARNINGS, //
+                    ClientDataSeriesType.EARNINGS_ACCUMULATED, //
+                    ClientDataSeriesType.FEES, //
+                    ClientDataSeriesType.FEES_ACCUMULATED, //
+                    ClientDataSeriesType.TOTALS);
 
     static class AspectConfig extends EnumBasedConfig<ClientDataSeriesType>
     {
@@ -173,129 +213,10 @@ public class ClientDataSeriesChartWidget extends WidgetDelegate<PerformanceIndex
 
             var metrics = get(AspectConfig.class).getValues();
 
-            if (metrics.contains(ClientDataSeriesType.INVESTED_CAPITAL))
+            for (var type : DRAWING_ORDER)
             {
-                double[] values = toDouble(index.calculateInvestedCapital(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.investedCapitalColor(), Messages.LabelInvestedCapital,
-                                true);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.ABSOLUTE_INVESTED_CAPITAL))
-            {
-                double[] values = toDouble(index.calculateAbsoluteInvestedCapital(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.absoluteInvestedCapitalColor(),
-                                Messages.LabelAbsoluteInvestedCapital, true);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.TRANSFERALS))
-            {
-                double[] values = toDouble(index.getTransferals(), Values.Amount.divider());
-                addBarSerie(values, index.getDates(), colors.transferalsColor(), Messages.LabelTransferals);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.TRANSFERALS_ACCUMULATED))
-            {
-                double[] values = accumulateAndToDouble(index.getTransferals(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.transferalsAccumulatedColor(),
-                                Messages.LabelAccumulatedTransferals, true);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.TAXES))
-            {
-                double[] values = toDouble(index.getTaxes(), Values.Amount.divider());
-                addBarSerie(values, index.getDates(), colors.taxesColor(), Messages.ColumnTaxes);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.TAXES_ACCUMULATED))
-            {
-                double[] values = accumulateAndToDouble(index.getTaxes(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.taxesAccumulatedColor(), Messages.LabelAccumulatedTaxes,
-                                true);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.ABSOLUTE_DELTA))
-            {
-                double[] values = toDouble(index.calculateDelta(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.absoluteDeltaColor(), Messages.LabelDelta);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.ABSOLUTE_DELTA_ALL_RECORDS))
-            {
-                double[] values = toDouble(index.calculateAbsoluteDelta(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.absoluteDeltaAllRecordColor(),
-                                Messages.LabelAbsoluteDelta);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.DIVIDENDS))
-            {
-                double[] values = toDouble(index.getDividends(), Values.Amount.divider());
-                addBarSerie(values, index.getDates(), colors.dividendsColor(), Messages.LabelDividends);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.DIVIDENDS_ACCUMULATED))
-            {
-                double[] values = accumulateAndToDouble(index.getDividends(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.dividendsAccumulatedColor(),
-                                Messages.LabelAccumulatedDividends);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.INTEREST))
-            {
-                double[] values = toDouble(index.getInterest(), Values.Amount.divider());
-                addBarSerie(values, index.getDates(), colors.interestColor(), Messages.LabelInterest);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.INTEREST_ACCUMULATED))
-            {
-                double[] values = accumulateAndToDouble(index.getInterest(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.interestAccumulatedColor(),
-                                Messages.LabelAccumulatedInterest);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.INTEREST_CHARGE))
-            {
-                double[] values = toDouble(index.getInterestCharge(), Values.Amount.divider());
-                addBarSerie(values, index.getDates(), colors.interestChargeColor(), Messages.LabelInterestCharge);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.INTEREST_CHARGE_ACCUMULATED))
-            {
-                double[] values = accumulateAndToDouble(index.getInterestCharge(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.interestChargeAccumulatedColor(),
-                                Messages.LabelAccumulatedInterestCharge);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.EARNINGS))
-            {
-                double[] values = toDouble(add(index.getDividends(), index.getInterest()), Values.Amount.divider());
-                addBarSerie(values, index.getDates(), colors.earningsColor(), Messages.LabelEarnings);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.EARNINGS_ACCUMULATED))
-            {
-                double[] values = accumulateAndToDouble(add(index.getDividends(), index.getInterest()),
-                                Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.earningsAccumulatedColor(),
-                                Messages.LabelAccumulatedEarnings);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.FEES))
-            {
-                double[] values = toDouble(index.getFees(), Values.Amount.divider());
-                addBarSerie(values, index.getDates(), colors.feesColor(), Messages.LabelFees);
-            }
-
-            if (metrics.contains(ClientDataSeriesType.FEES_ACCUMULATED))
-            {
-                double[] values = accumulateAndToDouble(index.getFees(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.feesAccumulatedColor(), Messages.LabelFeesAccumulated);
-            }
-
-            // Totals at the end to be plotted in front of all the other
-            if (metrics.contains(ClientDataSeriesType.TOTALS))
-            {
-                double[] values = toDouble(index.getTotals(), Values.Amount.divider());
-                addLineSerie(values, index.getDates(), colors.totalsColor(), Messages.LabelTotalSum);
+                if (metrics.contains(type))
+                    addSeries(index, type);
             }
 
             chart.adjustRange();
@@ -307,26 +228,24 @@ public class ClientDataSeriesChartWidget extends WidgetDelegate<PerformanceIndex
         chart.redraw();
     }
 
-    private void addLineSerie(double[] values, LocalDate[] dates, Color color, String label)
+    private void addSeries(PerformanceIndex index, ClientDataSeriesType type)
     {
-        addLineSerie(values, dates, color, label, false);
-    }
+        var values = StatementOfAssetsSeriesBuilder.getValues(index, type.aspect);
+        var color = type.color.apply(colors);
 
-    private void addLineSerie(double[] values, LocalDate[] dates, Color color, String label, boolean showarea)
-    {
-        String lineID = get(DataSeriesConfig.class).getDataSeries().getUUID() + label;
-        label = label + " (" + get(DataSeriesConfig.class).getDataSeries().getLabel() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+        var dataSeries = get(DataSeriesConfig.class).getDataSeries();
+        var id = dataSeries.getUUID() + type;
+        var label = type + " (" + dataSeries.getLabel() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
 
-        var lineSeries = chart.addDateSeries(lineID, dates, values, color, label);
-        lineSeries.enableArea(showarea);
-    }
-
-    private void addBarSerie(double[] values, LocalDate[] dates, Color color, String label)
-    {
-        String lineID = get(DataSeriesConfig.class).getDataSeries().getUUID() + label;
-        label = label + " (" + get(DataSeriesConfig.class).getDataSeries().getLabel() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
-
-        var barSeries = chart.addDateBarSeries(lineID, dates, values, label);
-        barSeries.setBarColor(color);
+        if (type.style == ClientDataSeriesType.Style.BAR)
+        {
+            var barSeries = chart.addDateBarSeries(id, index.getDates(), values, label);
+            barSeries.setBarColor(color);
+        }
+        else
+        {
+            var lineSeries = chart.addDateSeries(id, index.getDates(), values, color, label);
+            lineSeries.enableArea(type.style == ClientDataSeriesType.Style.AREA);
+        }
     }
 }

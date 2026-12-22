@@ -38,72 +38,10 @@ public class StatementOfAssetsSeriesBuilder extends AbstractChartSeriesBuilder
 
     private void addClient(DataSeries series, PerformanceIndex clientIndex)
     {
-        double[] values;
+        var aspect = series.getInstance() instanceof DerivedDataSeries derived ? derived.getAspect()
+                        : (ClientDataSeries) series.getInstance();
 
-        switch (series.getInstance() instanceof DerivedDataSeries derived ? derived.getAspect()
-                        : (ClientDataSeries) series.getInstance())
-        {
-            case TOTALS:
-                values = toDouble(clientIndex.getTotals(), Values.Amount.divider());
-                break;
-            case TRANSFERALS:
-                values = toDouble(clientIndex.getTransferals(), Values.Amount.divider());
-                break;
-            case TRANSFERALS_ACCUMULATED:
-                values = accumulateAndToDouble(clientIndex.getTransferals(), Values.Amount.divider());
-                break;
-            case INVESTED_CAPITAL:
-                values = toDouble(clientIndex.calculateInvestedCapital(), Values.Amount.divider());
-                break;
-            case ABSOLUTE_INVESTED_CAPITAL:
-                values = toDouble(clientIndex.calculateAbsoluteInvestedCapital(), Values.Amount.divider());
-                break;
-            case ABSOLUTE_DELTA:
-                values = toDouble(clientIndex.calculateDelta(), Values.Amount.divider());
-                break;
-            case ABSOLUTE_DELTA_ALL_RECORDS:
-                values = toDouble(clientIndex.calculateAbsoluteDelta(), Values.Amount.divider());
-                break;
-            case TAXES:
-                values = toDouble(clientIndex.getTaxes(), Values.Amount.divider());
-                break;
-            case TAXES_ACCUMULATED:
-                values = accumulateAndToDouble(clientIndex.getTaxes(), Values.Amount.divider());
-                break;
-            case DIVIDENDS:
-                values = toDouble(clientIndex.getDividends(), Values.Amount.divider());
-                break;
-            case DIVIDENDS_ACCUMULATED:
-                values = accumulateAndToDouble(clientIndex.getDividends(), Values.Amount.divider());
-                break;
-            case INTEREST:
-                values = toDouble(clientIndex.getInterest(), Values.Amount.divider());
-                break;
-            case INTEREST_ACCUMULATED:
-                values = accumulateAndToDouble(clientIndex.getInterest(), Values.Amount.divider());
-                break;
-            case INTEREST_CHARGE:
-                values = toDouble(clientIndex.getInterestCharge(), Values.Amount.divider());
-                break;
-            case INTEREST_CHARGE_ACCUMULATED:
-                values = accumulateAndToDouble(clientIndex.getInterestCharge(), Values.Amount.divider());
-                break;
-            case EARNINGS:
-                values = toDouble(add(clientIndex.getDividends(), clientIndex.getInterest()), Values.Amount.divider());
-                break;
-            case EARNINGS_ACCUMULATED:
-                values = accumulateAndToDouble(add(clientIndex.getDividends(), clientIndex.getInterest()),
-                                Values.Amount.divider());
-                break;
-            case FEES:
-                values = toDouble(clientIndex.getFees(), Values.Amount.divider());
-                break;
-            case FEES_ACCUMULATED:
-                values = accumulateAndToDouble(clientIndex.getFees(), Values.Amount.divider());
-                break;
-            default:
-                throw new IllegalArgumentException(String.valueOf(series.getInstance()));
-        }
+        var values = getValues(clientIndex, aspect);
 
         if (series.isLineChart())
         {
@@ -117,5 +55,37 @@ public class StatementOfAssetsSeriesBuilder extends AbstractChartSeriesBuilder
                             series.getLabel());
             configure(series, barSeries);
         }
+    }
+
+    /**
+     * Returns the values of the given data series, one per date of the index.
+     */
+    public static double[] getValues(PerformanceIndex index, ClientDataSeries aspect)
+    {
+        var divider = Values.Amount.divider();
+
+        return switch (aspect)
+        {
+            case TOTALS -> toDouble(index.getTotals(), divider);
+            case TRANSFERALS -> toDouble(index.getTransferals(), divider);
+            case TRANSFERALS_ACCUMULATED -> accumulateAndToDouble(index.getTransferals(), divider);
+            case INVESTED_CAPITAL -> toDouble(index.calculateInvestedCapital(), divider);
+            case ABSOLUTE_INVESTED_CAPITAL -> toDouble(index.calculateAbsoluteInvestedCapital(), divider);
+            case ABSOLUTE_DELTA -> toDouble(index.calculateDelta(), divider);
+            case ABSOLUTE_DELTA_ALL_RECORDS -> toDouble(index.calculateAbsoluteDelta(), divider);
+            case TAXES -> toDouble(index.getTaxes(), divider);
+            case TAXES_ACCUMULATED -> accumulateAndToDouble(index.getTaxes(), divider);
+            case DIVIDENDS -> toDouble(index.getDividends(), divider);
+            case DIVIDENDS_ACCUMULATED -> accumulateAndToDouble(index.getDividends(), divider);
+            case INTEREST -> toDouble(index.getInterest(), divider);
+            case INTEREST_ACCUMULATED -> accumulateAndToDouble(index.getInterest(), divider);
+            case INTEREST_CHARGE -> toDouble(index.getInterestCharge(), divider);
+            case INTEREST_CHARGE_ACCUMULATED -> accumulateAndToDouble(index.getInterestCharge(), divider);
+            case EARNINGS -> toDouble(add(index.getDividends(), index.getInterest()), divider);
+            case EARNINGS_ACCUMULATED -> accumulateAndToDouble(add(index.getDividends(), index.getInterest()), divider);
+            case FEES -> toDouble(index.getFees(), divider);
+            case FEES_ACCUMULATED -> accumulateAndToDouble(index.getFees(), divider);
+            default -> throw new IllegalArgumentException(aspect.name());
+        };
     }
 }
