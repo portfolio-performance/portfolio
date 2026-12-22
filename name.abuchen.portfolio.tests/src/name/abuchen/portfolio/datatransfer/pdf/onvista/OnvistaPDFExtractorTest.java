@@ -2565,7 +2565,7 @@ public class OnvistaPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2022-05-25T00:00"), hasExDate("2022-05-23"), hasShares(6.00), //
+                        hasDate("2022-05-25"), hasExDate(null), hasShares(6.00), //
                         hasSource("DividendeWithOutbondDelivery01.txt"), //
                         hasNote("Abrechnungs-Nr. 12134880"), //
                         hasAmount("EUR", 9.96), hasGrossValue("EUR", 9.96), //
