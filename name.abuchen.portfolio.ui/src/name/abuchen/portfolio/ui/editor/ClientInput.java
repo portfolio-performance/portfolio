@@ -136,6 +136,15 @@ public class ClientInput
         }
     }
 
+    private void moveTo(File file)
+    {
+        // released first: acquiring the same file while still holding it would fail
+        releaseMarker();
+        clientFile = file;
+        label = file.getName();
+        OpenFileMarker.acquire(file.toPath()).ifPresent(this::holdMarker);
+    }
+
     public void addListener(ClientInputListener listener)
     {
         this.listeners.add(listener);
@@ -322,18 +331,14 @@ public class ClientInput
             password = pwdDialog.getPassword().toCharArray();
         }
 
-        clientFile = localFile;
-        label = localFile.getName();
         char[] pwd = password;
 
         BusyIndicator.showWhile(shell.getDisplay(), () -> {
             try
             {
-                ClientFactory.saveAs(client, clientFile, pwd, flags);
+                ClientFactory.saveAs(client, localFile, pwd, flags);
+                moveTo(localFile);
                 storePreferences(true);
-
-                releaseMarker();
-                OpenFileMarker.acquire(clientFile.toPath()).ifPresent(this::holdMarker);
 
                 broker.post(UIConstants.Event.File.SAVED, clientFile.getAbsolutePath());
 
