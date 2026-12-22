@@ -96,7 +96,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                                                         .attributes("name", "isin", "name1", "currency") //
                                                         .find("Gattungsbezeichnung ISIN") //
                                                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
-                                                        .match("^(?<name1>.*)") //
+                                                        .match("^(?<name1>.*)$") //
                                                         .find("Abfindung zu:") //
                                                         .match("^(?<currency>[A-Z]{3}) [\\.,\\d]+$") //
                                                         .assign((t, v) -> {
@@ -355,7 +355,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                         .find("Gattungsbezeichnung ISIN") //
                         .find("Gattungsbezeichnung ISIN") //
                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
-                        .match("^(?<name1>.*)") //
+                        .match("^(?<name1>.*)$") //
                         .match("^STK [\\.,\\d]+ (?<currency>[A-Z]{3}) [\\.,\\d]+$") //
                         .assign((t, v) -> {
                             if (!v.get("name1").startsWith("Nominal"))
@@ -369,7 +369,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                         // STK 1,000 GBP 14,910000
                         // @formatter:on
                         .section("shares") //
-                        .find("^STK [\\.,\\d]+ .*$") //
+                        .find("STK [\\.,\\d]+ .*") //
                         .match("^STK (?<shares>[\\.,\\d]+) .*$") //
                         .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
 
@@ -1026,7 +1026,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                         .section("name", "isin", "name1") //
                         .find("Gattungsbezeichnung ISIN") //
                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
-                        .match("^(?<name1>.*)") //
+                        .match("^(?<name1>.*)$") //
                         .assign((t, v) -> {
                             if (!v.get("name1").startsWith("Nominal"))
                                 v.put("name", trim(v.get("name")) + " " + trim(v.get("name1")));
@@ -1388,7 +1388,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                         .section("name", "isin", "name1") //
                         .find("Gattungsbezeichnung ISIN") //
                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
-                        .match("^(?<name1>.*)") //
+                        .match("^(?<name1>.*)$") //
                         .assign((t, v) -> {
                             if (!v.get("name1").startsWith("Nominal"))
                                 v.put("name", trim(v.get("name")) + " " + trim(v.get("name1")));
@@ -1530,7 +1530,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                                                         .attributes("name", "isin", "name1", "currency") //
                                                         .find("Gattungsbezeichnung ISIN") //
                                                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
-                                                        .match("^(?<name1>.*)") //
+                                                        .match("^(?<name1>.*)$") //
                                                         .find("Abfindung zu:") //
                                                         .match("^(?<currency>[A-Z]{3}) [\\.,\\d]+$") //
                                                         .assign((t, v) -> {
@@ -1624,7 +1624,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                                                         .find("(Einbuchung:|Ausbuchung:|Wir erhielten zu Gunsten Ihres Depots|Dividendengutschrift).*") //
                                                         .find("Gattungsbezeichnung ISIN") //
                                                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
-                                                        .match("^(?<name1>.*)") //
+                                                        .match("^(?<name1>.*)$") //
                                                         .assign((t, v) -> {
                                                             if (!v.get("name1").startsWith("Nominal"))
                                                                 v.put("name", trim(v.get("name")) + " " + trim(v.get("name1")));
@@ -1722,7 +1722,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date") //
-                                                        .match("(^|^[\\s]*).*, (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                                        .match("^.*, (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
                                                         .assign((t, v) -> t.setDateTime(asDate(v.get("date")))))
 
                         // @formatter:off
@@ -1731,7 +1731,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                         // 14.09.2016 172306238 47883712 EUR 1,18
                         // @formatter:on
                         .section("currency", "amount").optional() //
-                        .find("zu versteuern \\(negativ\\) .*$") //
+                        .find("zu versteuern \\(negativ\\) .*") //
                         .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\d]+ [\\d]+ (?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+)$") //
                         .assign((t, v) -> {
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
@@ -1745,7 +1745,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                         // @formatter:on
                         .section("baseCurrency", "termCurrency", "exchangeRate", "amount").optional() //
                         .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\d]+ (?<baseCurrency>[A-Z]{3})\\/(?<termCurrency>[A-Z]{3}) (?<exchangeRate>[\\.,\\d]+) [A-Z]{3} [\\.,\\d]+$") //
-                        .find("zu versteuern \\(negativ\\) .*$") //
+                        .find("zu versteuern \\(negativ\\) .*") //
                         .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\d]+ [\\d]+ [A-Z]{3} (?<amount>[\\.,\\d]+)$") //
                         .assign((t, v) -> {
                             var rate = asExchangeRate(v);
@@ -1763,7 +1763,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                         // 14.09.2016 172306238 47883712 EUR 1,18
                         // @formatter:on
                         .section("note1", "note2").optional() //
-                        .find("zu versteuern \\(negativ\\) .*$") //
+                        .find("zu versteuern \\(negativ\\) .*") //
                         .match("^.* (?<note1>Abrechnungs\\-Nr\\.).*$") //
                         .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\d]+ (?<note2>[\\d]+) [A-Z]{3} [\\.,\\d]+$") //
                         .assign((t, v) -> t.setNote(v.get("note1") + " " + v.get("note2")))
@@ -1842,7 +1842,7 @@ public class OnvistaPDFExtractor extends AbstractPDFExtractor
                         // ausländische Quellensteuer 27% DKK 8,34
                         // @formatter:on
                         .section("tax", "currency").optional() //
-                        .match("ausl.ndische Quellensteuer.* (?<currency>[A-Z]{3}) (?<tax>[\\.,\\d]+)$") //
+                        .match("^ausl.ndische Quellensteuer.* (?<currency>[A-Z]{3}) (?<tax>[\\.,\\d]+)$") //
                         .assign((t, v) -> {
                             if (!v.getTransactionContext().getBoolean("negative") && !v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
