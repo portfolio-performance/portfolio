@@ -153,32 +153,34 @@ Maven is used for CI/CD builds. Local development can use Eclipse or Maven.
 
 **Prerequisites:**
 - `JAVA_HOME` points to a Java 25 JDK (as in CI)
-- Maven installed
+- No Maven installation needed: the [Maven Wrapper](https://maven.apache.org/wrapper/) downloads the pinned version on first use
+
+Run the commands from the repository root. On Windows, use `mvnw.cmd` instead of `./mvnw`. An installed `mvn` works too, but CI uses the pinned version.
 
 **Standard Build:**
 
 ```bash
-mvn -f portfolio-app/pom.xml clean verify
+./mvnw -f portfolio-app/pom.xml clean verify
 ```
 
 **Build Core Module Only:**
 
 ```bash
-mvn -f portfolio-app/pom.xml clean compile \
+./mvnw -f portfolio-app/pom.xml clean compile \
   -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio -am -amd
 ```
 
 **Run Core Tests:**
 
 ```bash
-mvn -f portfolio-app/pom.xml verify -o \
+./mvnw -f portfolio-app/pom.xml verify -o \
   -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.junit,:name.abuchen.portfolio.tests -am -amd
 ```
 
 **Run Single Test Class:**
 
 ```bash
-mvn -f portfolio-app/pom.xml verify -o \
+./mvnw -f portfolio-app/pom.xml verify -o \
   -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.junit,:name.abuchen.portfolio.tests -am -amd \
   -Dtest=<fully qualified test class name>
 ```

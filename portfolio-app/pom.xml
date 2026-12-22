@@ -38,6 +38,8 @@
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
 		<sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
 		<argLine>-ea</argLine>
+		<!-- disable warnings about Mockito; must be this property, as JaCoCo prepends its agent to it -->
+		<tycho.testArgLine>-XX:+EnableDynamicAgentLoading -Djdk.xml.elementAttributeLimit=0</tycho.testArgLine>
 		<maven.compiler.source>21</maven.compiler.source>
 		<maven.compiler.target>21</maven.compiler.target>
 		<portfolio.build.command>check</portfolio.build.command>
@@ -490,8 +492,6 @@
 					<version>${tycho-version}</version>
 					<configuration>
 						<trimStackTrace>false</trimStackTrace>
-						<!-- disable warnings about Mockito -->
-						<argLine>-XX:+EnableDynamicAgentLoading -Djdk.xml.elementAttributeLimit=0</argLine>
 					</configuration>
 				</plugin>
 				<plugin>

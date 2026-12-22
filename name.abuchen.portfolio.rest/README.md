@@ -347,7 +347,7 @@ tag is pushed, add `-Popenapi-compat` next to `-Popenapi-lint` in both Maven job
 Run the tests:
 
 ```bash
-mvn -f portfolio-app/pom.xml verify -Plocal-dev -o \
+./mvnw -f portfolio-app/pom.xml verify -Plocal-dev -o \
   -pl :portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,\
 :name.abuchen.portfolio,:name.abuchen.portfolio.junit,:name.abuchen.portfolio.rest,\
 :name.abuchen.portfolio.rest.tests -am -amd
