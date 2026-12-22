@@ -459,7 +459,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("amount", "currency") //
-                                                        .match("^Gutschrift Valuta .* (?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+).*$") //
+                                                        .match("^Gutschrift Valuta .* (?<currency>[A-Z]{3}) (?<amount>[\\.'\\d]+).*$") //
                                                         .assign((t, v) -> {
                                                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                                                             t.setAmount(asAmount(v.get("amount")));
