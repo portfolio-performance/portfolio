@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 import java.util.stream.Stream;
 
 import org.eclipse.core.runtime.Platform;
@@ -28,6 +30,8 @@ import org.eclipse.jface.viewers.TreeViewer;
 import org.eclipse.jface.viewers.TreeViewerColumn;
 import org.eclipse.jface.viewers.ViewerColumn;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.ControlListener;
+import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Composite;
@@ -44,6 +48,8 @@ import org.eclipse.swt.widgets.Widget;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.preferences.Experiments;
+import name.abuchen.portfolio.ui.theme.ThemePreferences;
 import name.abuchen.portfolio.ui.util.ConfigurationStore;
 import name.abuchen.portfolio.ui.util.ConfigurationStore.ConfigurationStoreOwner;
 import name.abuchen.portfolio.ui.util.ContextMenu;
@@ -159,6 +165,99 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             // labels, but not Windows
             return Platform.OS_WIN32.equals(Platform.getOS()) ? TextUtil.wordwrap(text) : text;
         }
+    }
+
+    /** Returns the label without the line break of a wrapped header, e.g. for exports. */
+    public static String getColumnLabel(Item column)
+    {
+        var label = (String) column.getData(WRAP_LABEL_KEY);
+        return label != null ? label : column.getText();
+    }
+
+    private static void reflowHeader(Item column)
+    {
+        if (column.getData(REFLOW_KEY) instanceof Runnable reflow)
+            reflow.run();
+    }
+
+    /** An unknown size counts as too large: a cut off second line is worse than none. */
+    private static boolean isFontSizeSmallEnoughToWrap()
+    {
+        return ThemePreferences.getSessionFontSize().orElse(Integer.MAX_VALUE) <= MAX_FONT_SIZE_FOR_WRAP;
+    }
+
+    /**
+     * Wraps the label while it does not fit the column. The label is kept in
+     * {@link #WRAP_LABEL_KEY}, so that a later rename is wrapped, too.
+     */
+    private static void attachDynamicHeaderWrap(Item column, IntSupplier widthSupplier, Consumer<String> textSetter,
+                    Control measureControl, String fullLabel)
+    {
+        if (!new Experiments().isEnabled(Experiments.Feature.NOV26_WRAP_COLUMN_HEADERS))
+            return;
+
+        // macOS draws a label with a line break on two lines itself
+        if (!Platform.OS_MACOSX.equals(Platform.getOS()))
+            return;
+
+        // on macOS the header height is fixed, but the header inherits a larger
+        // font size configured for the table: the second line would be cut off
+        if (!isFontSizeSmallEnoughToWrap())
+            return;
+
+        column.setData(WRAP_LABEL_KEY, fullLabel);
+
+        Consumer<String> setIfChanged = text -> {
+            if (!text.equals(column.getText()))
+                textSetter.accept(text);
+        };
+
+        Runnable reflow = () -> {
+            var label = (String) column.getData(WRAP_LABEL_KEY);
+            if (label == null)
+                label = fullLabel;
+
+            if (!label.contains(" ")) //$NON-NLS-1$
+            {
+                setIfChanged.accept(label);
+                return;
+            }
+
+            var gc = new GC(measureControl);
+            try
+            {
+                // on macOS the header is drawn in an 11pt font, but measured here
+                // with the 13pt font of the table: the difference makes up for the
+                // sort arrow and the padding, which SWT does not expose
+                var available = widthSupplier.getAsInt();
+
+                if (available <= 0)
+                    return;
+
+                setIfChanged.accept(HeaderLabelWrap.wrap(label, column.getText(), available, UNWRAP_HYSTERESIS_PX,
+                                false, text -> gc.textExtent(text).x));
+            }
+            finally
+            {
+                gc.dispose();
+            }
+        };
+
+        column.setData(REFLOW_KEY, reflow);
+
+        if (column instanceof TableColumn tc)
+            tc.addControlListener(ControlListener.controlResizedAdapter(e -> reflow.run()));
+        else if (column instanceof TreeColumn tc)
+            tc.addControlListener(ControlListener.controlResizedAdapter(e -> reflow.run()));
+
+        reflow.run();
+
+        // the theme engine sets the font after the columns have been created and
+        // without a resize event: measure again with the final font
+        measureControl.getDisplay().asyncExec(() -> {
+            if (!column.isDisposed() && !measureControl.isDisposed())
+                reflow.run();
+        });
     }
 
     private static class TableViewerPolicy extends ViewerPolicy
@@ -291,6 +390,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 tableColumn.setText(column.getLabel());
                 tableColumn.setToolTipText(
                                 createToolTip(column.getLabel(), column.getDescription(), column.getMenuLabel()));
+                attachDynamicHeaderWrap(tableColumn, tableColumn::getWidth, tableColumn::setText, table.getTable(),
+                                column.getLabel());
             }
             else
             {
@@ -300,6 +401,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 tableColumn.setToolTipText(createToolTip(text, description, column.getMenuLabel()));
 
                 tableColumn.setData(OPTIONS_KEY, option);
+                attachDynamicHeaderWrap(tableColumn, tableColumn::getWidth, tableColumn::setText, table.getTable(),
+                                text);
             }
 
             CellLabelProvider labelProvider = column.getLabelProvider().get();
@@ -486,6 +589,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 treeColumn.setText(column.getLabel());
                 treeColumn.setToolTipText(
                                 createToolTip(column.getLabel(), column.getDescription(), column.getMenuLabel()));
+                attachDynamicHeaderWrap(treeColumn, treeColumn::getWidth, treeColumn::setText, tree.getTree(),
+                                column.getLabel());
             }
             else
             {
@@ -494,6 +599,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 String description = column.getOptions().getDescription(option);
                 treeColumn.setToolTipText(createToolTip(text, description, column.getMenuLabel()));
                 treeColumn.setData(OPTIONS_KEY, option);
+                attachDynamicHeaderWrap(treeColumn, treeColumn::getWidth, treeColumn::setText, tree.getTree(), text);
             }
 
             CellLabelProvider labelProvider = column.getLabelProvider().get();
@@ -539,6 +645,10 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
     /* package */static final String OPTIONS_KEY = Column.class.getName() + "_OPTION"; //$NON-NLS-1$
     private static final String ORIGINAL_LABEL_KEY = "$original_label$"; //$NON-NLS-1$
+    private static final String WRAP_LABEL_KEY = "$wrap_label$"; //$NON-NLS-1$
+    private static final String REFLOW_KEY = "$wrap_reflow$"; //$NON-NLS-1$
+    private static final int UNWRAP_HYSTERESIS_PX = 8;
+    private static final int MAX_FONT_SIZE_FOR_WRAP = 11;
     private static final int NO_COLUMN_SELECTED = -1;
 
     private final String identifier;
@@ -980,8 +1090,12 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
                 if (item.getLabel() != null)
                 {
-                    viewerColumn.setData(ORIGINAL_LABEL_KEY, viewerColumn.getText());
+                    var cleanDefault = viewerColumn.getData(WRAP_LABEL_KEY);
+                    viewerColumn.setData(ORIGINAL_LABEL_KEY,
+                                    cleanDefault != null ? cleanDefault : viewerColumn.getText());
                     viewerColumn.setText(item.getLabel());
+                    viewerColumn.setData(WRAP_LABEL_KEY, item.getLabel());
+                    reflowHeader(viewerColumn);
                 }
             });
 
@@ -1057,7 +1171,10 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             String originalLabel = (String) col.getData(ORIGINAL_LABEL_KEY);
             if (originalLabel != null)
-                item.setLabel(col.getText());
+            {
+                var wrapLabel = (String) col.getData(WRAP_LABEL_KEY);
+                item.setLabel(wrapLabel != null ? wrapLabel : col.getText());
+            }
 
             configuration.addItem(item);
         }
@@ -1098,12 +1215,14 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             return;
 
         String originalLabel = (String) widget.getData(ORIGINAL_LABEL_KEY);
+        var wrapLabel = (String) widget.getData(WRAP_LABEL_KEY);
+        var currentLabel = wrapLabel != null ? wrapLabel : widget.getText();
 
-        manager.add(new LabelOnly(originalLabel != null ? originalLabel : widget.getText()));
+        manager.add(new LabelOnly(originalLabel != null ? originalLabel : currentLabel));
 
         manager.add(new SimpleAction(Messages.MenuRenameColumn, a -> {
 
-            String oldLabel = widget.getText();
+            var oldLabel = currentLabel;
 
             InputDialog dlg = new InputDialog(Display.getCurrent().getActiveShell(), Messages.ColumnName,
                             Messages.ColumnName, oldLabel,
@@ -1113,6 +1232,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             String newLabel = dlg.getValue();
             widget.setText(newLabel);
+            widget.setData(WRAP_LABEL_KEY, newLabel);
+            reflowHeader(widget);
 
             if (originalLabel == null)
                 widget.setData(ORIGINAL_LABEL_KEY, oldLabel);
@@ -1123,6 +1244,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             manager.add(new SimpleAction(Messages.MenuResetColumnName, a -> {
                 widget.setData(ORIGINAL_LABEL_KEY, null);
                 widget.setText(originalLabel);
+                widget.setData(WRAP_LABEL_KEY, originalLabel);
+                reflowHeader(widget);
             }));
         }
 
