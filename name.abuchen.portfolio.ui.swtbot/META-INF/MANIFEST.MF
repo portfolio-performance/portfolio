@@ -5,7 +5,8 @@ Bundle-SymbolicName: name.abuchen.portfolio.ui.swtbot
 Bundle-Version: 0.91.1.qualifier
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Bundle-Vendor: Andreas Buchen
-Require-Bundle: org.eclipse.equinox.preferences,
+Require-Bundle: org.eclipse.core.runtime,
+ org.eclipse.equinox.preferences,
  org.eclipse.swt,
  org.eclipse.swtbot.swt.finder,
  org.hamcrest.core,

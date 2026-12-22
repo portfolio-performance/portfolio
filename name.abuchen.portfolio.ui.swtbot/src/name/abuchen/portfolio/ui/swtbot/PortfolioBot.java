@@ -1,20 +1,35 @@
 package name.abuchen.portfolio.ui.swtbot;
 
+import static org.eclipse.swtbot.swt.finder.matchers.WidgetMatcherFactory.allOf;
+import static org.eclipse.swtbot.swt.finder.matchers.WidgetMatcherFactory.widgetOfType;
+import static org.eclipse.swtbot.swt.finder.matchers.WidgetMatcherFactory.withId;
+import static org.eclipse.swtbot.swt.finder.matchers.WidgetMatcherFactory.withText;
+import static org.junit.Assert.assertEquals;
+
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
+import org.eclipse.core.runtime.Platform;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swtbot.swt.finder.SWTBot;
 import org.eclipse.swtbot.swt.finder.finders.UIThreadRunnable;
+import org.eclipse.swtbot.swt.finder.results.ListResult;
 import org.eclipse.swtbot.swt.finder.results.Result;
+import org.eclipse.swtbot.swt.finder.utils.SWTUtils;
 import org.eclipse.swtbot.swt.finder.waits.Conditions;
 import org.eclipse.swtbot.swt.finder.waits.DefaultCondition;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotCTabItem;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
+import org.hamcrest.Matcher;
 import org.junit.rules.ExternalResource;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
@@ -40,6 +55,7 @@ public class PortfolioBot extends ExternalResource
 
     private final SWTBot bot = new SWTBot();
     private final SWTBotShell window = bot.shell("Portfolio Performance");
+    private final ErrorRecorder errors = new ErrorRecorder();
 
     @Override
     public Statement apply(Statement base, Description description)
@@ -58,11 +74,16 @@ public class PortfolioBot extends ExternalResource
                         .putBoolean(UIConstants.Preferences.UPDATE_QUOTES_AFTER_FILE_OPEN, false);
 
         window().cTabItem(WELCOME).activate();
+
+        // an error of a job started earlier does not belong to this test
+        waitForBackgroundJobs();
+        Platform.addLogListener(errors);
     }
 
     @Override
     protected void after()
     {
+        Platform.removeLogListener(errors);
         closeDialogs();
         closeFiles();
     }
@@ -82,7 +103,38 @@ public class PortfolioBot extends ExternalResource
     /** Selects an entry of the menu bar, for example "View", "All transactions". */
     public void selectMenu(String menu, String entry)
     {
-        window.menu().menu(menu).menu(entry).click();
+        selectMenu(menu, entry, 0);
+    }
+
+    /** Selects one of several entries with the same label. */
+    public void selectMenu(String menu, String entry, int occurrence)
+    {
+        window.menu().menu(menu).menu(entry, false, occurrence).click();
+    }
+
+    /** Lists the entries of a menu of the menu bar, without submenus. */
+    public List<String> enabledMenuEntries(String menu)
+    {
+        var item = window.menu().menu(menu);
+        ListResult<String> query = () -> Arrays.stream(item.widget.getMenu().getItems())
+                        .filter(i -> (i.getStyle() & (SWT.CASCADE | SWT.SEPARATOR)) == 0 && i.isEnabled())
+                        .map(i -> SWTUtils.getText(i).replace("&", "")).toList();
+        return UIThreadRunnable.syncExec(query);
+    }
+
+    /** Waits until the active view has the title; the sidebar shows some of the titles, too. */
+    public void waitForViewTitle(String title)
+    {
+        List<Matcher<? extends Label>> matchers = List.of(widgetOfType(Label.class),
+                        withId(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.HEADING1), withText(title));
+        window().widget(allOf(matchers));
+    }
+
+    /** Waits for the background jobs before looking at the errors. */
+    public void assertNoErrorLogged(String context)
+    {
+        waitForBackgroundJobs();
+        assertEquals("errors logged: " + context, "", String.join("\n", errors.getErrors()));
     }
 
     /** Counts the open files, the welcome page, and the error log if it is shown. */
@@ -116,6 +168,18 @@ public class PortfolioBot extends ExternalResource
         Result<Shell> query = () -> Arrays.stream(window.widget.getShells()).filter(Shell::isVisible).findFirst()
                         .orElse(null);
         return UIThreadRunnable.syncExec(query);
+    }
+
+    private void waitForBackgroundJobs()
+    {
+        waitUntil(() -> activeJobs().isEmpty(), () -> "background jobs still running: " + activeJobs());
+    }
+
+    private static List<String> activeJobs()
+    {
+        return Arrays.stream(Job.getJobManager().find(null)) //
+                        .filter(job -> job.getState() == Job.RUNNING || job.getState() == Job.WAITING) //
+                        .map(job -> job.getName() + " (" + job.getClass().getName() + ")").toList();
     }
 
     private void closeDialogs()
@@ -187,6 +251,11 @@ public class PortfolioBot extends ExternalResource
 
     private void waitUntil(BooleanSupplier condition, String failureMessage)
     {
+        waitUntil(condition, () -> failureMessage);
+    }
+
+    private void waitUntil(BooleanSupplier condition, Supplier<String> failureMessage)
+    {
         bot.waitUntil(new DefaultCondition()
         {
             @Override
@@ -198,7 +267,7 @@ public class PortfolioBot extends ExternalResource
             @Override
             public String getFailureMessage()
             {
-                return failureMessage;
+                return failureMessage.get();
             }
         });
     }
