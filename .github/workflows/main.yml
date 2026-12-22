@@ -17,32 +17,35 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Cache Maven and Sonar artifacts
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.m2/repository
-            ~/.sonar/cache
-          # Include .target files: Tycho resolves OSGi dependencies from the
-          # target platform definition, which is not captured by pom.xml alone
-          key: ${{ runner.os }}-mvn-${{ hashFiles('**/pom.xml', '**/*.target') }}
-          restore-keys: |
-            ${{ runner.os }}-mvn-
-
+      # Also caches the Maven Wrapper distribution, under a key of its own
       - name: Set up Zulu JDK 25
+        id: setup-java
         uses: actions/setup-java@v6
         with:
           java-version: 25
           distribution: zulu
+          cache: maven
+          # Same literal path as in the fallback below: it is part of the cache identity
+          cache-path: ~/.m2/repository
+          # Include .target files: Tycho resolves OSGi dependencies from the
+          # target platform definition, which is not captured by pom.xml alone
+          cache-dependency-path: |
+            **/pom.xml
+            **/*.target
 
-      - name: Set up Maven 3.9.16
-        uses: stCarolas/setup-maven@v5
+      # setup-java restores exact matches only; start from the latest older cache instead of an empty repository
+      - name: Restore older Maven repository cache
+        if: steps.setup-java.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
         with:
-          maven-version: 3.9.16
+          path: ~/.m2/repository
+          key: ${{ steps.setup-java.outputs.cache-primary-key }}
+          restore-keys: |
+            setup-java-${{ runner.os }}-x64-maven-
 
       - name: Build
         run: |
-          mvn verify \
+          ./mvnw verify \
             --batch-mode \
             -Popenapi-lint,openapi-compat \
             --file portfolio-app/pom.xml
@@ -57,33 +60,42 @@ jobs:
         with:
           fetch-depth: 0  # full history required by Sonar for blame and new-code detection
 
-      - name: Cache Maven and Sonar artifacts
+      - name: Cache Sonar artifacts
         uses: actions/cache@v6
         with:
-          path: |
-            ~/.m2/repository
-            ~/.sonar/cache
-          # Include .target files: Tycho resolves OSGi dependencies from the
-          # target platform definition, which is not captured by pom.xml alone
-          key: ${{ runner.os }}-mvn-${{ hashFiles('**/pom.xml', '**/*.target') }}
-          restore-keys: |
-            ${{ runner.os }}-mvn-
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
 
+      # Also caches the Maven Wrapper distribution, under a key of its own
       - name: Set up Zulu JDK 25
+        id: setup-java
         uses: actions/setup-java@v6
         with:
           java-version: 25
           distribution: zulu
+          cache: maven
+          # Same literal path as in the fallback below: it is part of the cache identity
+          cache-path: ~/.m2/repository
+          # Include .target files: Tycho resolves OSGi dependencies from the
+          # target platform definition, which is not captured by pom.xml alone
+          cache-dependency-path: |
+            **/pom.xml
+            **/*.target
 
-      - name: Set up Maven 3.9.16
-        uses: stCarolas/setup-maven@v5
+      # setup-java restores exact matches only; start from the latest older cache instead of an empty repository
+      - name: Restore older Maven repository cache
+        if: steps.setup-java.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
         with:
-          maven-version: 3.9.16
+          path: ~/.m2/repository
+          key: ${{ steps.setup-java.outputs.cache-primary-key }}
+          restore-keys: |
+            setup-java-${{ runner.os }}-x64-maven-
 
       - name: Build and analyze
         # sonar.login is deprecated since SonarQube 10.0 / SonarCloud — use sonar.token
         run: |
-          mvn verify sonar:sonar \
+          ./mvnw verify sonar:sonar \
             --batch-mode \
             -Popenapi-lint,openapi-compat \
             -Dsonar.token=${{ secrets.SONAR_TOKEN }} \
