@@ -22,6 +22,7 @@ import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
@@ -34,6 +35,7 @@ import org.eclipse.swtbot.swt.finder.utils.SWTUtils;
 import org.eclipse.swtbot.swt.finder.waits.Conditions;
 import org.eclipse.swtbot.swt.finder.waits.DefaultCondition;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotCTabItem;
+import org.eclipse.swtbot.swt.finder.widgets.SWTBotMenu;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotTable;
 import org.hamcrest.Matcher;
@@ -125,6 +127,23 @@ public class PortfolioBot extends ExternalResource
     public void selectMenu(String menu, String entry, int occurrence)
     {
         window.menu().menu(menu).menu(entry, false, occurrence).click();
+    }
+
+    /** Opens the preferences; macOS shows the entry in the application menu. */
+    public SWTBotShell openPreferences()
+    {
+        Result<MenuItem> query = () -> {
+            var menu = Display.getDefault().getSystemMenu();
+            return menu == null ? null
+                            : Arrays.stream(menu.getItems()).filter(i -> i.getID() == SWT.ID_PREFERENCES).findFirst()
+                                            .orElse(null);
+        };
+        var item = UIThreadRunnable.syncExec(query);
+        if (item != null)
+            new SWTBotMenu(item).click();
+        else
+            selectMenu("Help", "Preferences...");
+        return dialogWithTitle("Settings");
     }
 
     /** Lists the entries of a menu of the menu bar, without submenus. */
