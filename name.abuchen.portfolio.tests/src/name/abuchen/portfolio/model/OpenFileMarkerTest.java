@@ -1,6 +1,7 @@
 package name.abuchen.portfolio.model;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.Assume.assumeNoException;
@@ -21,6 +22,8 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import name.abuchen.portfolio.model.OpenFileMarker.Acquisition;
 
 @SuppressWarnings("nls")
 public class OpenFileMarkerTest
@@ -57,6 +60,11 @@ public class OpenFileMarkerTest
         }, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
+    private static OpenFileMarker acquired(Path file, OpenFileMarker.Context context)
+    {
+        return ((Acquisition.Acquired) OpenFileMarker.acquire(file, context)).marker();
+    }
+
     private Path markerPath()
     {
         return clientFile.resolveSibling(".portfolio.xml.pp-open");
@@ -86,7 +94,7 @@ public class OpenFileMarkerTest
     @Test
     public void acquiredFileIsHeldByItsOwner() throws IOException
     {
-        var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        var marker = acquired(clientFile, context("alpha", 42));
         try
         {
             var holder = OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow();
@@ -105,13 +113,13 @@ public class OpenFileMarkerTest
     @Test
     public void fileHeldInThisProcessIsHeldUnderAnySpellingOfItsPath() throws IOException
     {
-        var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        var marker = acquired(clientFile, context("alpha", 42));
         try
         {
             var alias = clientFile.getParent().resolve(".").resolve(clientFile.getFileName());
 
             assertThat(OpenFileMarker.holder(alias, context("alpha", 7)).orElseThrow().pid(), is(42L));
-            assertThat(OpenFileMarker.acquire(alias, context("alpha", 7)), is(Optional.empty()));
+            assertThat(OpenFileMarker.acquire(alias, context("alpha", 7)), is(instanceOf(Acquisition.Held.class)));
         }
         finally
         {
@@ -133,7 +141,7 @@ public class OpenFileMarkerTest
             assumeNoException(e);
         }
 
-        var marker = OpenFileMarker.acquire(link, context("alpha", 42)).orElseThrow();
+        var marker = acquired(link, context("alpha", 42));
         try
         {
             assertThat(Files.exists(markerPath()), is(true));
@@ -201,8 +209,30 @@ public class OpenFileMarkerTest
     {
         writeMarker("locked", "beta", 42);
 
-        assertThat(OpenFileMarker.acquire(clientFile, context("alpha", 7)), is(Optional.empty()));
+        var held = (Acquisition.Held) OpenFileMarker.acquire(clientFile, context("alpha", 7));
+
+        assertThat(held.holder().host(), is("beta"));
         assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow().host(), is("beta"));
+    }
+
+    @Test
+    public void fileTakenByAnotherProgramBetweenCheckAndLockIsHeld()
+    {
+        var beaten = new OpenFileMarker.Context("alpha", 7, p -> false, (channel, shared) -> null,
+                        Clock.fixed(NOW, ZoneOffset.UTC));
+
+        var held = (Acquisition.Held) OpenFileMarker.acquire(clientFile, beaten);
+
+        assertThat(held.holder().marker(), is(markerPath()));
+    }
+
+    @Test
+    public void markerThatCannotBeWrittenIsNotReportedAsHeld()
+    {
+        var unreachable = clientFile.resolveSibling("missing").resolve("portfolio.xml");
+
+        assertThat(OpenFileMarker.acquire(unreachable, context("alpha", 7)),
+                        is(instanceOf(Acquisition.NotWritable.class)));
     }
 
     @Test
@@ -210,7 +240,7 @@ public class OpenFileMarkerTest
     {
         writeMarker("locked", "alpha", 13);
 
-        var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        var marker = acquired(clientFile, context("alpha", 42));
         try
         {
             assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow().pid(), is(42L));
@@ -224,7 +254,7 @@ public class OpenFileMarkerTest
     @Test
     public void releaseDeletesItsOwnMarker() throws IOException
     {
-        OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow().release();
+        acquired(clientFile, context("alpha", 42)).release();
 
         assertThat(Files.exists(markerPath()), is(false));
         assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)), is(Optional.empty()));
@@ -233,7 +263,7 @@ public class OpenFileMarkerTest
     @Test
     public void releaseLeavesAMarkerThatIsNoLongerItsOwn() throws IOException
     {
-        var marker = OpenFileMarker.acquire(clientFile, withoutLocking("alpha", 42)).orElseThrow();
+        var marker = acquired(clientFile, withoutLocking("alpha", 42));
         writeMarker("unlocked", "beta", 42);
 
         marker.release();
@@ -244,7 +274,7 @@ public class OpenFileMarkerTest
     @Test
     public void releaseLeavesAMarkerReplacedAtItsPath() throws IOException
     {
-        var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        var marker = acquired(clientFile, context("alpha", 42));
         var replacement = folder.newFile("replacement").toPath();
         Files.writeString(replacement, markerContent("locked", "beta", 42));
         try
@@ -266,7 +296,7 @@ public class OpenFileMarkerTest
     @Test
     public void releaseLeavesAMarkerDeletedAndWrittenAgainAtItsPath() throws IOException
     {
-        var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        var marker = acquired(clientFile, context("alpha", 42));
         try
         {
             Files.delete(markerPath());
@@ -286,7 +316,7 @@ public class OpenFileMarkerTest
     @Test
     public void releaseKeepsTheHolderOfAMarkerAcquiredAgainAtItsPath() throws IOException
     {
-        var older = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        var older = acquired(clientFile, context("alpha", 42));
         try
         {
             Files.delete(markerPath());
@@ -297,9 +327,10 @@ public class OpenFileMarkerTest
             assumeNoException("file system refuses to delete an open file", e);
         }
         var newer = OpenFileMarker.acquire(clientFile, context("alpha", 43));
-        if (newer.isEmpty())
+        if (!(newer instanceof Acquisition.Acquired))
             older.release();
-        assumeTrue("file system refuses to create a file in place of a deleted open one", newer.isPresent());
+        assumeTrue("file system refuses to create a file in place of a deleted open one",
+                        newer instanceof Acquisition.Acquired);
 
         try
         {
@@ -318,14 +349,14 @@ public class OpenFileMarkerTest
         }
         finally
         {
-            newer.get().release();
+            ((Acquisition.Acquired) newer).marker().release();
         }
     }
 
     @Test
     public void withoutLocksTheMarkerSaysUnlockedAndNamesItsProcess() throws IOException
     {
-        var marker = OpenFileMarker.acquire(clientFile, withoutLocking("alpha", 42)).orElseThrow();
+        var marker = acquired(clientFile, withoutLocking("alpha", 42));
         try
         {
             assertThat(Files.readString(markerPath()),

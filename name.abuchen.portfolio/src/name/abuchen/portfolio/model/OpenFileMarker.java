@@ -42,6 +42,21 @@ public final class OpenFileMarker
     {
     }
 
+    public sealed interface Acquisition
+    {
+        record Acquired(OpenFileMarker marker) implements Acquisition
+        {
+        }
+
+        record Held(Holder holder) implements Acquisition
+        {
+        }
+
+        record NotWritable() implements Acquisition
+        {
+        }
+    }
+
     interface Locker
     {
         FileLock tryLock(FileChannel channel, boolean shared) throws IOException;
@@ -178,19 +193,17 @@ public final class OpenFileMarker
         }
     }
 
-    /**
-     * Empty if someone else holds the file, or if the marker can't be written;
-     * never takes over a held marker.
-     */
-    public static Optional<OpenFileMarker> acquire(Path clientFile)
+    /** Never takes over a held marker. */
+    public static Acquisition acquire(Path clientFile)
     {
         return acquire(clientFile, Context.SYSTEM);
     }
 
-    static Optional<OpenFileMarker> acquire(Path clientFile, Context context)
+    static Acquisition acquire(Path clientFile, Context context)
     {
-        if (holder(clientFile, context).isPresent())
-            return Optional.empty();
+        var holder = holder(clientFile, context);
+        if (holder.isPresent())
+            return new Acquisition.Held(holder.get());
 
         var marker = markerOf(clientFile);
         FileChannel channel = null;
@@ -207,13 +220,13 @@ public final class OpenFileMarker
                 if (lock == null)
                 {
                     channel.close();
-                    return Optional.empty();
+                    return heldSinceTheCheck(clientFile, marker, context);
                 }
             }
             catch (OverlappingFileLockException e)
             {
                 channel.close();
-                return Optional.empty();
+                return heldSinceTheCheck(clientFile, marker, context);
             }
             catch (IOException e)
             {
@@ -234,15 +247,21 @@ public final class OpenFileMarker
                             context.clock().instant());
             var acquired = new OpenFileMarker(marker, channel, lock, written, fileKey, heldBy);
             HELD_HERE.put(acquired.heldKey, acquired);
-            return Optional.of(acquired);
+            return new Acquisition.Acquired(acquired);
         }
         catch (IOException e)
         {
             PortfolioLog.warning(MessageFormat.format("Could not write open-file marker {0}: {1}", marker, //$NON-NLS-1$
                             e.getMessage()));
             closeQuietly(channel);
-            return Optional.empty();
+            return new Acquisition.NotWritable();
         }
+    }
+
+    private static Acquisition heldSinceTheCheck(Path clientFile, Path marker, Context context)
+    {
+        // whoever has the lock may not have written its details yet
+        return new Acquisition.Held(holder(clientFile, context).orElse(new Holder(marker, null, null, null)));
     }
 
     private static void hideOnWindows(Path marker)

@@ -43,7 +43,7 @@ import org.eclipse.swt.widgets.Shell;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
-import name.abuchen.portfolio.model.OpenFileMarker;
+import name.abuchen.portfolio.model.ClientFileClaim;
 import name.abuchen.portfolio.model.SaveFlag;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
@@ -68,7 +68,7 @@ public class ClientInput
 
     private String label;
     private File clientFile;
-    private OpenFileMarker openFileMarker;
+    private ClientFileClaim claim;
     private Client client;
 
     private Navigation navigation;
@@ -96,10 +96,11 @@ public class ClientInput
     @Preference
     private IEclipsePreferences preferences;
 
-    /* protected */ ClientInput(String label, File clientFile)
+    /* protected */ ClientInput(String label, File clientFile, ClientFileClaim claim)
     {
         this.label = label;
         this.clientFile = clientFile;
+        this.claim = claim;
     }
 
     /**
@@ -116,33 +117,19 @@ public class ClientInput
         for (Runnable runnable : disposeJobs)
             runnable.run();
 
-        releaseMarker();
+        claim.release();
 
         this.client = null;
         this.clientFile = null;
     }
 
-    /* package */ void holdMarker(OpenFileMarker marker)
-    {
-        this.openFileMarker = marker;
-    }
-
-    private void releaseMarker()
-    {
-        if (openFileMarker != null)
-        {
-            openFileMarker.release();
-            openFileMarker = null;
-        }
-    }
-
     private void moveTo(File file)
     {
-        // released first: acquiring the same file while still holding it would fail
-        releaseMarker();
+        // released first: claiming the same file while still holding it would fail
+        claim.release();
         clientFile = file;
         label = file.getName();
-        OpenFileMarker.acquire(file.toPath()).ifPresent(this::holdMarker);
+        claim = ClientFileClaim.open(file.toPath(), holder -> true).orElseThrow();
     }
 
     public void addListener(ClientInputListener listener)

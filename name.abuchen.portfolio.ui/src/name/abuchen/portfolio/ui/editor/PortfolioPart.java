@@ -119,14 +119,16 @@ public class PortfolioPart implements ClientInputListener
             if (filename != null)
             {
                 var file = new File(filename);
-                if (!clientInputFactory.isOpen(file) && !confirmOpenIfHeldElsewhere(parent.getShell(), file))
+                var opened = clientInputFactory.open(file,
+                                holder -> confirmOpenAnyway(parent.getShell(), file, holder));
+                if (opened.isEmpty())
                 {
                     // the part can't be removed while it is being created
                     parent.getDisplay().asyncExec(() -> partService.hidePart(part, true));
                     return;
                 }
 
-                clientInput = clientInputFactory.lookup(file);
+                clientInput = opened.get();
                 part.getTransientData().put(ClientInput.class.getName(), clientInput);
 
                 broker.post(UIConstants.Event.File.OPENED, clientInput.getFile().getAbsolutePath());
@@ -162,13 +164,8 @@ public class PortfolioPart implements ClientInputListener
         clientInputFactory.incrementEditorCount(clientInput);
     }
 
-    private boolean confirmOpenIfHeldElsewhere(Shell shell, File file)
+    private boolean confirmOpenAnyway(Shell shell, File file, OpenFileMarker.Holder holder)
     {
-        var found = OpenFileMarker.holder(file.toPath());
-        if (found.isEmpty())
-            return true;
-
-        var holder = found.get();
         var host = holder.host() != null ? holder.host() : Messages.LabelUnknown;
         var since = holder.since() != null
                         ? Values.DateTime.format(LocalDateTime.ofInstant(holder.since(), ZoneId.systemDefault()))
