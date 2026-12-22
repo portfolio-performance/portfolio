@@ -1004,16 +1004,19 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                         // 07.01 UMBUCHUNG   INTERNET AM 2025-01-03 03.01 20.000,00
                         // 15.11 UMBUCHUNG   INTERNET AM 2021-11-15 15.11 2.500,00-
                         // @formatter:on
-                        .section("date", "amount").optional() //
+                        .section("date", "amount", "type").optional() //
                         .documentContext("year", "currency") //
-                        .match("^(?<date>[\\d]{1,2}\\.[\\d]{1,2}) UMBUCHUNG.* [\\d]{1,2}\\.[\\d]{1,2} (?<amount>[\\.,\\d]+)(\\-)?$") //
+                        .match("^(?<date>[\\d]{1,2}\\.[\\d]{1,2}) UMBUCHUNG.* [\\d]{1,2}\\.[\\d]{1,2} (?<amount>[\\.,\\d]+)(?<type>(\\-)?)$") //
                         .assign((t, v) -> {
+                            // Is type --> "-" the money leaves this account
+                            v.getTransactionContext().putBoolean("isOutbound", "-".equals(v.get("type")));
+
                             t.setDate(asDate(v.get("date") + "." + v.get("year")));
                             t.setCurrencyCode(v.get("currency"));
                             t.setAmount(asAmount(v.get("amount")));
                         })
 
-                        .wrap(t -> new AccountTransferItem(t, true));
+                        .wrap((t, ctx) -> new AccountTransferItem(t, ctx.getBoolean("isOutbound")));
     }
 
     private <T extends Transaction<?>> void addTaxesSectionsTransaction(T transaction, DocumentType type)
