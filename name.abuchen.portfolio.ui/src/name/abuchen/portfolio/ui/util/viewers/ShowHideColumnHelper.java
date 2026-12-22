@@ -180,10 +180,20 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             reflow.run();
     }
 
+    /** The reflow updates the height only if it changes a label itself. */
+    private void updateHeaderHeight()
+    {
+        if (new Experiments().isEnabled(Experiments.Feature.NOV26_WRAP_COLUMN_HEADERS))
+            WindowsHeaderWrap.update(policy.getViewer().getControl());
+    }
+
     /** Returns 0 on macOS, where the measurement includes the margin, see the reflow. */
     private static int headerLabelMargin(Control control, Item column)
     {
-        if (Platform.OS_LINUX.equals(Platform.getOS()))
+        var os = Platform.getOS();
+        if (Platform.OS_WIN32.equals(os))
+            return WindowsHeaderWrap.labelMargin(control);
+        if (Platform.OS_LINUX.equals(os))
             return LinuxHeaderWrap.labelMargin(control, column);
         return 0;
     }
@@ -276,8 +286,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         // macOS and GTK draw a label with a line break on two lines themselves
         var os = Platform.getOS();
         var isMac = Platform.OS_MACOSX.equals(os);
+        var isWindows = Platform.OS_WIN32.equals(os);
         var isLinux = Platform.OS_LINUX.equals(os);
-        if (!isMac && !isLinux)
+        if (!isMac && !isWindows && !isLinux)
             return;
 
         // on macOS the header height is fixed, but the header inherits a larger
@@ -285,11 +296,18 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         if (isMac && !isFontSizeSmallEnoughToWrap())
             return;
 
+        // WindowsHeaderWrap does not draw labels next to an image
+        if (isWindows && column.getImage() != null)
+            return;
+
         column.setData(WRAP_LABEL_KEY, fullLabel);
 
         Consumer<String> setIfChanged = text -> {
             if (!text.equals(column.getText()))
+            {
                 textSetter.accept(text);
+                WindowsHeaderWrap.update(measureControl);
+            }
         };
 
         Runnable reflow = () -> {
@@ -297,7 +315,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             if (label == null)
                 label = fullLabel;
 
-            if (!label.contains(" ")) //$NON-NLS-1$
+            // without WindowsHeaderWrap the header cannot show a second line
+            if (!label.contains(" ") || (isWindows && WindowsHeaderWrap.hasFailed())) //$NON-NLS-1$
             {
                 setIfChanged.accept(label);
                 return;
@@ -327,7 +346,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
         column.setData(REFLOW_KEY, reflow);
 
-        if (isLinux)
+        if (isWindows)
+            WindowsHeaderWrap.attach(measureControl);
+        else if (isLinux)
             LinuxHeaderWrap.alignLines(column);
 
         if (column instanceof TableColumn tc)
@@ -965,6 +986,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 policy.getViewer().setComparator(null);
 
             viewerColumn.dispose();
+            updateHeaderHeight();
 
             // no filler column without other columns
             policy.ensureFillerColumn();
@@ -1062,6 +1084,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             // no filler column without other columns
             policy.ensureFillerColumn();
+            updateHeaderHeight();
         }
         finally
         {
@@ -1177,6 +1200,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             // the old filler column has been disposed with the old columns
             policy.ensureFillerColumn();
+            updateHeaderHeight();
         }
         finally
         {
@@ -1208,6 +1232,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 column.dispose();
 
             policy.ensureFillerColumn();
+            updateHeaderHeight();
         }
         finally
         {
@@ -1307,6 +1332,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             widget.setText(newLabel);
             widget.setData(WRAP_LABEL_KEY, newLabel);
             reflowHeader(widget);
+            updateHeaderHeight();
 
             if (originalLabel == null)
                 widget.setData(ORIGINAL_LABEL_KEY, oldLabel);
@@ -1319,6 +1345,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 widget.setText(originalLabel);
                 widget.setData(WRAP_LABEL_KEY, originalLabel);
                 reflowHeader(widget);
+                updateHeaderHeight();
             }));
         }
 
