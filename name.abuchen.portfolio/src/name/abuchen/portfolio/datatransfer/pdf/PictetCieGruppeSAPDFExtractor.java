@@ -2,7 +2,7 @@ package name.abuchen.portfolio.datatransfer.pdf;
 
 import static name.abuchen.portfolio.util.TextUtil.trim;
 
-import java.math.BigDecimal;
+import java.util.Locale;
 
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
@@ -91,13 +91,8 @@ public class PictetCieGruppeSAPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("shares") //
                                                         .match("^(Purchase|Sale) [A-Z]{3} (\\-)?(?<shares>[\\.'\\d]+) .* at [\\.'\\d]+%$") //
-                                                        .assign((t, v) -> {
-                                                            // @formatter:off
-                                                            // Percentage quotation, workaround for bonds
-                                                            // @formatter:on
-                                                            var shares = asExchangeRate(v.get("shares"));
-                                                            t.setShares(Values.Share.factorize(shares.doubleValue() / 100));
-                                                        }))
+                                                        // Percentage quotation, workaround for bonds
+                                                        .assign((t, v) -> t.setShares(asBondNominal(v.get("shares")))))
 
                         // @formatter:off
                         // Swiss stamp duty USD -443.99 Execution date 24.05.2022 at 09:51:27 amExecuted quantity 24'728.000
@@ -273,8 +268,8 @@ public class PictetCieGruppeSAPDFExtractor extends AbstractPDFExtractor
     }
 
     @Override
-    protected BigDecimal asExchangeRate(String value)
+    protected long asBondNominal(String value)
     {
-        return ExtractorUtils.convertToNumberBigDecimal(value, Values.Share, "de", "CH");
+        return asBondNominal(value, Locale.forLanguageTag("de-CH"));
     }
 }
