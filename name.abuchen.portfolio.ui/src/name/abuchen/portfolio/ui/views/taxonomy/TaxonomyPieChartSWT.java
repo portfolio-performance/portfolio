@@ -169,8 +169,9 @@ public class TaxonomyPieChartSWT implements IPieChart
                 Node childNode = new Node(id, child.getActual().getAmount() / Values.Amount.divider(), node);
                 childNode.setData(child);
 
-                Color color = Colors.getColor(ColorConversion.hex2RGB(
-                                child.isAssignment() ? ColorConversion.brighter(parentColor) : child.getColor()));
+                var rgb = Colors.ensureVisible(
+                                ColorConversion.hex2RGB(child.isAssignment() ? parentColor : child.getColor()));
+                Color color = Colors.getColor(child.isAssignment() ? ColorConversion.brighter(rgb) : rgb);
                 id2color.put(id, color);
 
                 if (!child.getChildren().isEmpty())
