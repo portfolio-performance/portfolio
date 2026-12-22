@@ -1,12 +1,15 @@
 package name.abuchen.portfolio.datatransfer.pdf;
 
+import static name.abuchen.portfolio.util.TextUtil.trim;
+
+import java.util.List;
+
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Transaction.Unit;
-import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.Money;
 
 @SuppressWarnings("nls")
@@ -45,44 +48,34 @@ public class ABNAMROGroupPDFExtractor extends AbstractPDFExtractor
                                                         section -> section //
                                                                         .attributes("currency") //
                                                                         .match("^Tagesgeldkonto (?<currency>.*)$") //
-                                                                        .assign((ctx, v) -> ctx.put("currency",
-                                                                                        CurrencyUnit.EUR)))
+                                                                        .assign((ctx, v) -> ctx.put("currency", asCurrencyCode("EUR"))))
 
                                         .optionalOneOf( //
                                                         // @formatter:off
                                                         // 31.12.2012 01.01.2013 5000510765 Abgeltungssteuer 49,74
                                                         // @formatter:on
                                                         section -> section //
-                                                                        .attributes("taxDate1", "tax1").multipleTimes() //
-                                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<taxDate1>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* Abgeltungssteuer[\\s]{1,}(?<tax1>[\\.,\\d]+)$") //
-                                                                        .assign((ctx, v) -> {
-                                                                            ctx.put("taxDate1", v.get("taxDate1"));
-                                                                            ctx.put("tax1", v.get("tax1"));
-                                                                        }))
+                                                                        .attributes("taxDate", "tax").multipleTimes() //
+                                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<taxDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* Abgeltungssteuer[\\s]{1,}(?<tax>[\\.,\\d]+)$") //
+                                                                        .assign((ctx, v) -> ctx.put("Abgeltungssteuer" + v.get("taxDate"), v.get("tax"))))
 
                                         .optionalOneOf( //
                                                         // @formatter:off
                                                         // 31.12.2012 01.01.2013 5000510765 Solidarita¨tszuschlag 2,73
                                                         // @formatter:on
                                                         section -> section //
-                                                                        .attributes("taxDate2", "tax2") //
-                                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<taxDate2>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* Solidarit.*tszuschlag[\\s]{1,}(?<tax2>[\\.,\\d]+)$") //
-                                                                        .assign((ctx, v) -> {
-                                                                            ctx.put("taxDate2", v.get("taxDate2"));
-                                                                            ctx.put("tax2", v.get("tax2"));
-                                                                        }))
+                                                                        .attributes("taxDate", "tax").multipleTimes() //
+                                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<taxDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* Solidarit.*tszuschlag[\\s]{1,}(?<tax>[\\.,\\d]+)$") //
+                                                                        .assign((ctx, v) -> ctx.put("Solidaritätszuschlag" + v.get("taxDate"), v.get("tax"))))
 
                                         .optionalOneOf( //
                                                         // @formatter:off
                                                         // 31.12.2012 01.01.2013 5000510765 Kirchensteuer X,XX
                                                         // @formatter:on
                                                         section -> section //
-                                                                        .attributes("taxDate3", "tax3") //
-                                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<taxDate3>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* Kirchensteuer[\\s]{1,}(?<tax3>[\\.,\\d]+)$") //
-                                                                        .assign((ctx, v) -> {
-                                                                            ctx.put("taxDate3", v.get("taxDate3"));
-                                                                            ctx.put("tax3", v.get("tax3"));
-                                                                        })));
+                                                                        .attributes("taxDate", "tax").multipleTimes() //
+                                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<taxDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* Kirchensteuer[\\s]{1,}(?<tax>[\\.,\\d]+)$") //
+                                                                        .assign((ctx, v) -> ctx.put("Kirchensteuer" + v.get("taxDate"), v.get("tax")))));
 
         this.addDocumentTyp(type);
 
@@ -96,17 +89,21 @@ public class ABNAMROGroupPDFExtractor extends AbstractPDFExtractor
 
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
 
-                        .section("date", "amount") //
+                        .section("date", "note", "amount") //
                         .documentContext("currency") //
                         .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} " //
                                         + "(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* " //
-                                        + "(Zahlungseingang" //
+                                        + "(?<note>Zahlungseingang" //
                                         + "|Ru.ckzahlung Ihres Festgeldes)[\\s]{1,}" //
                                         + "(?<amount>[\\.,\\d]+)$")
                         .assign((t, v) -> {
                             t.setDateTime(asDate(v.get("date")));
                             t.setAmount(asAmount(v.get("amount")));
                             t.setCurrencyCode(v.get("currency"));
+
+                            // The PDF text contains a broken umlaut, e.g.
+                            // "Ru¨ckzahlung" instead of "Rückzahlung"
+                            t.setNote(trim(v.get("note")).replace("u¨", "ü"));
                         })
 
                         .wrap(TransactionItem::new));
@@ -121,16 +118,17 @@ public class ABNAMROGroupPDFExtractor extends AbstractPDFExtractor
 
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.REMOVAL))
 
-                        .section("date", "amount") //
+                        .section("date", "note", "amount") //
                         .documentContext("currency") //
                         .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* " //
-                                        + "(Zahlungsausgang" //
+                                        + "(?<note>Zahlungsausgang" //
                                         + "|Abschluss eines Festgeldes)[\\s]{1,}" //
                                         + "(?<amount>[\\.,\\d]+)$")
                         .assign((t, v) -> {
                             t.setDateTime(asDate(v.get("date")));
                             t.setAmount(asAmount(v.get("amount")));
                             t.setCurrencyCode(v.get("currency"));
+                            t.setNote(trim(v.get("note")));
                         })
 
                         .wrap(TransactionItem::new));
@@ -144,43 +142,38 @@ public class ABNAMROGroupPDFExtractor extends AbstractPDFExtractor
         // 31.12.2012 01.01.2013 5000510765 Solidarita¨tszuschlag 2,73
         // 31.12.2012 01.01.2013 5000510765 Ihre Tagesgeldzinsen 198,97
         // @formatter:on
+
+        // The interest is credited gross; taxes are debited in separate lines.
+        // Therefore the taxes are deducted from the credited amount.
         var interestBlock = new Block("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} .* (Ihre (Zinsabrechnung|Tagesgeldzinsen)|Zinszahlung Festgeld)[\\s]{1,}[\\.,\\d]+$");
         type.addBlock(interestBlock);
         interestBlock.set(new Transaction<AccountTransaction>()
 
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.INTEREST))
 
-                        .section("date", "amount") //
+                        .section("date", "note", "amount") //
                         .documentContext("currency") //
-                        .documentContextOptionally("taxDate1", "taxDate2", "taxDate3", "tax1", "tax2", "tax3") //
                         .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* " //
-                                        + "(Ihre (Zinsabrechnung|Tagesgeldzinsen)" //
+                                        + "(?<note>Ihre (Zinsabrechnung|Tagesgeldzinsen)" //
                                         + "|Zinszahlung Festgeld)[\\s]{1,}" //
                                         + "(?<amount>[\\.,\\d]+)$")
                         .assign((t, v) -> {
                             t.setDateTime(asDate(v.get("date")));
                             t.setAmount(asAmount(v.get("amount")));
                             t.setCurrencyCode(v.get("currency"));
+                            t.setNote(trim(v.get("note")));
 
-                            if (v.containsKey("taxDate1") && v.containsKey("tax1")
-                                            && t.getDateTime().equals(asDate(v.get("taxDate1"))))
+                            // A statement can contain several interest dates,
+                            // therefore the taxes are stored by date
+                            for (var label : List.of("Abgeltungssteuer", "Solidaritätszuschlag", "Kirchensteuer"))
                             {
-                                var tax = Money.of(v.get("currency"), asAmount(v.get("tax1")));
-                                t.addUnit(new Unit(Unit.Type.TAX, tax));
-                            }
+                                var amount = type.getCurrentContext().get(label + v.get("date"));
+                                if (amount == null)
+                                    continue;
 
-                            if (v.containsKey("taxDate2") && v.containsKey("tax2")
-                                            && t.getDateTime().equals(asDate(v.get("taxDate2"))))
-                            {
-                                var tax = Money.of(v.get("currency"), asAmount(v.get("tax2")));
+                                var tax = Money.of(v.get("currency"), asAmount(amount));
                                 t.addUnit(new Unit(Unit.Type.TAX, tax));
-                            }
-
-                            if (v.containsKey("taxDate3") && v.containsKey("tax3")
-                                            && t.getDateTime().equals(asDate(v.get("taxDate3"))))
-                            {
-                                var tax = Money.of(v.get("currency"), asAmount(v.get("tax3")));
-                                t.addUnit(new Unit(Unit.Type.TAX, tax));
+                                t.setMonetaryAmount(t.getMonetaryAmount().subtract(tax));
                             }
                         })
 
