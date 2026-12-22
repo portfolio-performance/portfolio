@@ -293,14 +293,17 @@ public final class OpenFileMarker
         if (!written.equals(readOwn()))
             return false;
 
-        // a sync tool may have replaced the file at the path, while the held channel still reads the original;
-        // Windows has no file keys, but it refuses to replace a file that is open
-        return fileKey == null || fileKey.equals(fileKey(marker));
+        // a sync tool may replace the file at the path while the held channel still reads the original
+        if (fileKey != null)
+            return fileKey.equals(fileKey(marker));
+
+        // Windows has no file keys, and its locks belong to one handle, so reading the path again keeps ours
+        return written.equals(Files.readString(marker, StandardCharsets.UTF_8));
     }
 
-    /** Reads attributes only: on Linux and macOS opening the marker again would free our lock. */
     private static Object fileKey(Path marker) throws IOException
     {
+        // attributes only: on Linux and macOS opening the marker again would free our lock
         return Files.readAttributes(marker, BasicFileAttributes.class).fileKey();
     }
 

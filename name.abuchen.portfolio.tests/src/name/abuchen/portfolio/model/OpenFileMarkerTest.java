@@ -64,9 +64,14 @@ public class OpenFileMarkerTest
         Files.writeString(markerPath(), content);
     }
 
+    private static String markerContent(String mode, String host, long pid)
+    {
+        return "mode=" + mode + "\nhost=" + host + "\npid=" + pid + "\nsince=2026-12-01T08:00:00Z\n";
+    }
+
     private void writeMarker(String mode, String host, long pid) throws IOException
     {
-        writeMarker("mode=" + mode + "\nhost=" + host + "\npid=" + pid + "\nsince=2026-12-01T08:00:00Z\n");
+        writeMarker(markerContent(mode, host, pid));
     }
 
     @Test
@@ -201,7 +206,7 @@ public class OpenFileMarkerTest
     {
         var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
         var replacement = folder.newFile("replacement").toPath();
-        Files.writeString(replacement, "mode=locked\nhost=beta\npid=42\nsince=2026-12-01T08:00:00Z\n");
+        Files.writeString(replacement, markerContent("locked", "beta", 42));
         try
         {
             Files.move(replacement, markerPath(), StandardCopyOption.REPLACE_EXISTING,
@@ -212,6 +217,26 @@ public class OpenFileMarkerTest
             marker.release();
             assumeNoException("file system refuses to replace an open file", e);
         }
+
+        marker.release();
+
+        assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow().host(), is("beta"));
+    }
+
+    @Test
+    public void releaseLeavesAMarkerDeletedAndWrittenAgainAtItsPath() throws IOException
+    {
+        var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        try
+        {
+            Files.delete(markerPath());
+        }
+        catch (IOException e)
+        {
+            marker.release();
+            assumeNoException("file system refuses to delete an open file", e);
+        }
+        writeMarker("locked", "beta", 42);
 
         marker.release();
 
