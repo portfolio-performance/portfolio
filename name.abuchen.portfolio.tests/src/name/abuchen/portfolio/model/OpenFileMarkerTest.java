@@ -3,10 +3,12 @@ package name.abuchen.portfolio.model;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.Assume.assumeNoException;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -188,6 +190,28 @@ public class OpenFileMarkerTest
     {
         var marker = OpenFileMarker.acquire(clientFile, withoutLocking("alpha", 42)).orElseThrow();
         writeMarker("unlocked", "beta", 42);
+
+        marker.release();
+
+        assertThat(OpenFileMarker.holder(clientFile, context("alpha", 7)).orElseThrow().host(), is("beta"));
+    }
+
+    @Test
+    public void releaseLeavesAMarkerReplacedAtItsPath() throws IOException
+    {
+        var marker = OpenFileMarker.acquire(clientFile, context("alpha", 42)).orElseThrow();
+        var replacement = folder.newFile("replacement").toPath();
+        Files.writeString(replacement, "mode=locked\nhost=beta\npid=42\nsince=2026-12-01T08:00:00Z\n");
+        try
+        {
+            Files.move(replacement, markerPath(), StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE);
+        }
+        catch (IOException e)
+        {
+            marker.release();
+            assumeNoException("file system refuses to replace an open file", e);
+        }
 
         marker.release();
 

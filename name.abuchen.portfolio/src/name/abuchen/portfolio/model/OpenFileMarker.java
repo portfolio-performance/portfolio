@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.text.MessageFormat;
 import java.time.Clock;
 import java.time.Instant;
@@ -92,13 +93,15 @@ public final class OpenFileMarker
     private final FileLock lock;
     private final Path marker;
     private final String written;
+    private final Object fileKey;
 
-    private OpenFileMarker(Path marker, FileChannel channel, FileLock lock, String written)
+    private OpenFileMarker(Path marker, FileChannel channel, FileLock lock, String written, Object fileKey)
     {
         this.marker = marker;
         this.channel = channel;
         this.lock = lock;
         this.written = written;
+        this.fileKey = fileKey;
     }
 
     public static Optional<Holder> holder(Path clientFile)
@@ -209,10 +212,11 @@ public final class OpenFileMarker
             channel.truncate(0);
             channel.write(ByteBuffer.wrap(written.getBytes(StandardCharsets.UTF_8)));
             channel.force(false);
+            var fileKey = fileKey(marker);
 
             HELD_HERE.put(identity(marker), new Holder(marker, context.host().isBlank() ? null : context.host(), context.pid(),
                             context.clock().instant()));
-            return Optional.of(new OpenFileMarker(marker, channel, lock, written));
+            return Optional.of(new OpenFileMarker(marker, channel, lock, written, fileKey));
         }
         catch (IOException e)
         {
@@ -253,12 +257,13 @@ public final class OpenFileMarker
         }
     }
 
+    /** Deletes the marker only if it is still the one this instance wrote. */
     public void release()
     {
         try
         {
-            // read through the held channel and deleted while still locked, so no one can take the marker in between
-            if (written.equals(readOwn()))
+            // checked and deleted while still locked, so no one can take the marker in between
+            if (pathIsOurs())
                 Files.delete(marker);
         }
         catch (IOException ignore)
@@ -279,6 +284,22 @@ public final class OpenFileMarker
             closeQuietly(channel);
             HELD_HERE.values().removeIf(h -> h.marker().equals(marker));
         }
+    }
+
+    private boolean pathIsOurs() throws IOException
+    {
+        if (!written.equals(readOwn()))
+            return false;
+
+        // a sync tool may have replaced the file at the path, while the held channel still reads the original;
+        // Windows has no file keys, but it refuses to replace a file that is open
+        return fileKey == null || fileKey.equals(fileKey(marker));
+    }
+
+    /** Reads attributes only: on Linux and macOS opening the marker again would free our lock. */
+    private static Object fileKey(Path marker) throws IOException
+    {
+        return Files.readAttributes(marker, BasicFileAttributes.class).fileKey();
     }
 
     private String readOwn() throws IOException
