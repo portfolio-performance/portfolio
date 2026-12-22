@@ -236,7 +236,7 @@ public class QuirinPrivatbankAGPDFExtractorTest
 
         // check tax refund transaction
         assertThat(results, hasItem(taxRefund( //
-                        hasDate("2014-03-10T00:00"), hasShares(0.1318), //
+                        hasDate("2014-03-10"), //
                         hasSource("Kauf04.txt"), //
                         hasNote("Zwischengewinn 0,17 EUR | Ref.-Nr.: O:002831939:1"), //
                         hasAmount("EUR", 0.05), hasGrossValue("EUR", 0.05), //
@@ -817,7 +817,8 @@ public class QuirinPrivatbankAGPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2024-01-02T00:00"), hasShares(852.8631), //
+                        hasDate("2024-01-02"), //
+                        hasSecurity(hasIsin("LU1048314196")), //
                         hasSource("Vorabpauschale01.txt"), //
                         hasNote("Ref.-Nr.: 350705756"), //
                         hasAmount("EUR", 4.66), hasGrossValue("EUR", 4.66), //
@@ -851,7 +852,8 @@ public class QuirinPrivatbankAGPDFExtractorTest
 
         // check taxes transaction
         assertThat(results, hasItem(taxes( //
-                        hasDate("2024-01-02T00:00"), hasShares(1734.0725), //
+                        hasDate("2024-01-02"), //
+                        hasSecurity(hasIsin("IE00B3M0BZ05")), //
                         hasSource("Vorabpauschale02.txt"), //
                         hasNote("Ref.-Nr.: 437935500"), //
                         hasAmount("EUR", 1.92), hasGrossValue("EUR", 1.92), //

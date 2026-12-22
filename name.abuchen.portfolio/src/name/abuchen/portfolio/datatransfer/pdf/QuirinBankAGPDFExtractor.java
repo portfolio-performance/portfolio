@@ -253,12 +253,10 @@ public class QuirinBankAGPDFExtractor extends AbstractPDFExtractor
 
                             // @formatter:off
                             // Handshake for tax lost adjustment transaction
-                            // Also use number for that is also used to (later) convert it back to a number
                             // @formatter:on
                             context.put("name", item.getSecurity().getName());
                             context.put("isin", item.getSecurity().getIsin());
                             context.put("wkn", item.getSecurity().getWkn());
-                            context.put("shares", Long.toString(item.getShares()));
 
                             return item;
                         });
@@ -557,13 +555,6 @@ public class QuirinBankAGPDFExtractor extends AbstractPDFExtractor
                                                         .match("^WKN (?<wkn>[A-Z0-9]{6})$") //
                                                         .match("^Vorabpauschale (?<currency>[A-Z]{3}) [\\.,\\d]+.*$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))))
-
-                        // @formatter:off
-                        // Nominal/Stück 852,8631 ST
-                        // @formatter:on
-                        .section("shares") //
-                        .match("^Nominal\\/St.ck (?<shares>[\\.,\\d]+) ST$") //
-                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
 
                         // @formatter:off
                         // Zahlungstag 16.09.2019
@@ -1071,7 +1062,6 @@ public class QuirinBankAGPDFExtractor extends AbstractPDFExtractor
                         .match("^Bemessungsgrundlage KESt .* Valuta (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
                         .assign((t, v) -> {
                             t.setDateTime(asDate(v.get("date")));
-                            t.setShares(Long.parseLong(context.get("shares")));
                             t.setSecurity(getOrCreateSecurity(context));
 
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
