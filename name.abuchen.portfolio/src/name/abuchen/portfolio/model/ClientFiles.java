@@ -21,7 +21,7 @@ public final class ClientFiles
 
         try
         {
-            // before normalizing: past a linked directory, ".." leads to the parent of the link's target
+            // before normalizing: on Unix, ".." past a linked directory leads to the parent of the link's target
             return Files.isSameFile(pathA, pathB);
         }
         catch (IOException e)

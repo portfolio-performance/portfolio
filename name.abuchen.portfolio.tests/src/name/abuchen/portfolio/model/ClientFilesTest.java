@@ -76,12 +76,14 @@ public class ClientFilesTest
     }
 
     @Test
-    public void parentOfALinkedDirectoryIsTheParentOfItsTarget() throws IOException
+    public void pathThroughALinkedDirectoryIsTheFileItOpens() throws IOException
     {
         var file = folder.newFile("portfolio.xml");
         var target = folder.newFolder("else", "sub");
         var elsewhere = folder.newFile("else/portfolio.xml");
         var link = new File(folder.getRoot(), "link");
+        Files.writeString(file.toPath(), "here");
+        Files.writeString(elsewhere.toPath(), "elsewhere");
 
         try
         {
@@ -95,7 +97,9 @@ public class ClientFilesTest
 
         var detour = new File(link, "../portfolio.xml");
 
-        assertThat(ClientFiles.isSameFile(detour, elsewhere), is(true));
-        assertThat(ClientFiles.isSameFile(detour, file), is(false));
+        // Windows resolves ".." before the link, Unix after it: assert against the file actually read
+        var opensElsewhere = Files.readString(detour.toPath()).equals("elsewhere");
+        assertThat(ClientFiles.isSameFile(detour, elsewhere), is(opensElsewhere));
+        assertThat(ClientFiles.isSameFile(detour, file), is(!opensElsewhere));
     }
 }
