@@ -30,6 +30,7 @@ import org.eclipse.jface.viewers.TableViewer;
 import org.eclipse.jface.viewers.TableViewerColumn;
 import org.eclipse.jface.window.ToolTip;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.FormAttachment;
 import org.eclipse.swt.layout.FormLayout;
 import org.eclipse.swt.widgets.Button;
@@ -277,7 +278,14 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         //
 
         itemsTable = new ExtractedItemsTable(compositeTable, client, allEntries);
+        itemsTable.setContext(this);
         itemsTable.setOnEntriesChanged(() -> checkEntriesAndRefresh(allEntries));
+
+        itemsTable.setImportOptions(this::doConvertToDelivery, this::doRemoveDividends);
+        cbConvertToDelivery.addSelectionListener(
+                        SelectionListener.widgetSelectedAdapter(e -> checkEntriesAndRefresh(allEntries)));
+        cbRemoveDividends.addSelectionListener(
+                        SelectionListener.widgetSelectedAdapter(e -> checkEntriesAndRefresh(allEntries)));
 
         TableColumnLayout layout = new SafeTableColumnLayout();
         errorTable.setLayout(layout);

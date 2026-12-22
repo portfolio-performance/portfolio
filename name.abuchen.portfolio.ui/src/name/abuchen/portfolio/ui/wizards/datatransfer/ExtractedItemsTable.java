@@ -1,9 +1,15 @@
 package name.abuchen.portfolio.ui.wizards.datatransfer;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.eclipse.jface.action.IMenuManager;
@@ -11,8 +17,14 @@ import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.layout.TableColumnLayout;
 import org.eclipse.jface.viewers.ArrayContentProvider;
+import org.eclipse.jface.viewers.CellEditor;
 import org.eclipse.jface.viewers.ColumnPixelData;
+import org.eclipse.jface.viewers.ColumnViewerEditor;
+import org.eclipse.jface.viewers.ColumnViewerEditorActivationEvent;
+import org.eclipse.jface.viewers.ColumnViewerEditorActivationStrategy;
 import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
+import org.eclipse.jface.viewers.ComboBoxViewerCellEditor;
+import org.eclipse.jface.viewers.EditingSupport;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.LabelProvider;
 import org.eclipse.jface.viewers.StyledCellLabelProvider;
@@ -20,10 +32,13 @@ import org.eclipse.jface.viewers.StyledString;
 import org.eclipse.jface.viewers.StyledString.Styler;
 import org.eclipse.jface.viewers.TableViewer;
 import org.eclipse.jface.viewers.TableViewerColumn;
+import org.eclipse.jface.viewers.TableViewerEditor;
 import org.eclipse.jface.viewers.ViewerCell;
 import org.eclipse.jface.window.ToolTip;
 import org.eclipse.jface.window.Window;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.CCombo;
+import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.TextStyle;
 import org.eclipse.swt.widgets.Composite;
@@ -45,6 +60,7 @@ import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
@@ -68,6 +84,12 @@ public class ExtractedItemsTable
     private Consumer<List<ExtractedEntry>> onDelete;
     private Consumer<ExtractedEntry> onEdit;
 
+    private ImportAction.Context context;
+
+    private BooleanSupplier convertToDelivery = () -> false;
+
+    private BooleanSupplier removeDividends = () -> false;
+
     public ExtractedItemsTable(Composite parent, Client client, List<ExtractedEntry> entries)
     {
         this.client = client;
@@ -88,6 +110,7 @@ public class ExtractedItemsTable
 
         addColumns(layout);
         attachContextMenu();
+        activateEditorsOnDoubleClick();
     }
 
     public TableViewer getTableViewer()
@@ -110,9 +133,101 @@ public class ExtractedItemsTable
         this.onEdit = onEdit;
     }
 
+    public void setContext(ImportAction.Context context)
+    {
+        this.context = context;
+    }
+
+    // only changes the display, the InsertAction converts the transactions during the import
+    public void setImportOptions(BooleanSupplier convertToDelivery, BooleanSupplier removeDividends)
+    {
+        this.convertToDelivery = convertToDelivery;
+        this.removeDividends = removeDividends;
+    }
+
     public void refresh()
     {
         tableViewer.refresh();
+    }
+
+    // same conversion as in the InsertAction
+    private String getTypeInformation(Item item)
+    {
+        var subject = item.getSubject();
+
+        if (subject instanceof BuySellEntry entry && convertToDelivery.getAsBoolean())
+        {
+            var type = entry.getPortfolioTransaction().getType() == PortfolioTransaction.Type.BUY
+                            ? PortfolioTransaction.Type.DELIVERY_INBOUND
+                            : PortfolioTransaction.Type.DELIVERY_OUTBOUND;
+            return type.toString();
+        }
+
+        if (subject instanceof AccountTransaction transaction
+                        && transaction.getType() == AccountTransaction.Type.DIVIDENDS
+                        && removeDividends.getAsBoolean())
+            return transaction.getType().toString() + " + " + AccountTransaction.Type.REMOVAL.toString(); //$NON-NLS-1$
+
+        return item.getTypeInformation();
+    }
+
+    // same resolution as in Item#apply
+    private Account getEffectiveAccountPrimary(Item item)
+    {
+        // a delivery is not booked on an account
+        if (item.getSubject() instanceof BuySellEntry && convertToDelivery.getAsBoolean())
+            return null;
+
+        if (item.getAccountPrimary() != null || context == null || item.isFailure() || item.isSkipped())
+            return item.getAccountPrimary();
+
+        var subject = item.getSubject();
+
+        if (subject instanceof AccountTransaction transaction)
+            return context.getAccount(transaction.getCurrencyCode());
+        else if (subject instanceof BuySellEntry entry)
+            return context.getAccount(entry.getAccountTransaction().getCurrencyCode());
+        else if (subject instanceof AccountTransferEntry entry)
+            return context.getAccount(entry.getSourceTransaction().getCurrencyCode());
+
+        return null;
+    }
+
+    private Account getEffectiveAccountSecondary(Item item)
+    {
+        if (item.getAccountSecondary() != null || context == null || item.isFailure() || item.isSkipped())
+            return item.getAccountSecondary();
+
+        if (item.getSubject() instanceof AccountTransferEntry entry)
+            return context.getSecondaryAccount(entry.getSourceTransaction().getCurrencyCode(),
+                            entry.getTargetTransaction().getCurrencyCode());
+
+        return null;
+    }
+
+    private Portfolio getEffectivePortfolioPrimary(Item item)
+    {
+        if (item.getPortfolioPrimary() != null || context == null || item.isFailure() || item.isSkipped())
+            return item.getPortfolioPrimary();
+
+        var subject = item.getSubject();
+
+        if (subject instanceof BuySellEntry || subject instanceof PortfolioTransaction
+                        || subject instanceof PortfolioTransferEntry)
+            return context.getPortfolio();
+
+        return null;
+    }
+
+    private Portfolio getEffectivePortfolioSecondary(Item item)
+    {
+        if (item.getPortfolioSecondary() != null || context == null || item.isFailure() || item.isSkipped())
+            return item.getPortfolioSecondary();
+
+        if (item.getSubject() instanceof PortfolioTransferEntry)
+            return context.getSecondaryPortfolio();
+
+        return null;
     }
 
     private Images getStatusImage(Code code)
@@ -180,7 +295,7 @@ public class ExtractedItemsTable
             @Override
             public String getText(ExtractedEntry entry)
             {
-                return entry.getItem().getTypeInformation();
+                return getTypeInformation(entry.getItem());
             }
 
             @Override
@@ -215,7 +330,6 @@ public class ExtractedItemsTable
             }
         });
         layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
-
         column = new TableViewerColumn(tableViewer, SWT.RIGHT);
         column.getColumn().setText(Messages.ColumnAmount);
         column.setLabelProvider(new FormattedLabelProvider() // NOSONAR
@@ -265,11 +379,14 @@ public class ExtractedItemsTable
             @Override
             public String getText(ExtractedEntry entry)
             {
-                Account a = entry.getItem().getAccountPrimary();
+                Account a = getEffectiveAccountPrimary(entry.getItem());
                 return a != null ? a.getName() : null;
             }
         });
         layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        addDropDownEditor(column, entry -> getAccountOptions(entry.getItem(), Role.ACCOUNT),
+                        (entry, account) -> account.getName(), entry -> getEffectiveAccountPrimary(entry.getItem()),
+                        (entry, account) -> applyToEntry(entry.getItem(), account, Item::setAccountPrimary));
 
         column = new TableViewerColumn(tableViewer, SWT.NONE);
         column.getColumn().setText(Messages.ColumnOffsetAccount);
@@ -278,11 +395,14 @@ public class ExtractedItemsTable
             @Override
             public String getText(ExtractedEntry entry)
             {
-                Account a = entry.getItem().getAccountSecondary();
+                Account a = getEffectiveAccountSecondary(entry.getItem());
                 return a != null ? a.getName() : null;
             }
         });
         layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        addDropDownEditor(column, entry -> getAccountOptions(entry.getItem(), Role.OFFSET_ACCOUNT),
+                        (entry, account) -> account.getName(), entry -> getEffectiveAccountSecondary(entry.getItem()),
+                        (entry, account) -> applyToEntry(entry.getItem(), account, Item::setAccountSecondary));
 
         column = new TableViewerColumn(tableViewer, SWT.NONE);
         column.getColumn().setText(Messages.ColumnPortfolio);
@@ -291,11 +411,15 @@ public class ExtractedItemsTable
             @Override
             public String getText(ExtractedEntry entry)
             {
-                Portfolio p = entry.getItem().getPortfolioPrimary();
+                Portfolio p = getEffectivePortfolioPrimary(entry.getItem());
                 return p != null ? p.getName() : null;
             }
         });
         layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        addDropDownEditor(column, entry -> getPortfolioOptions(entry.getItem(), Role.PORTFOLIO),
+                        (entry, portfolio) -> portfolio.getName(),
+                        entry -> getEffectivePortfolioPrimary(entry.getItem()),
+                        (entry, portfolio) -> applyToEntry(entry.getItem(), portfolio, Item::setPortfolioPrimary));
 
         column = new TableViewerColumn(tableViewer, SWT.NONE);
         column.getColumn().setText(Messages.ColumnOffsetPortfolio);
@@ -304,11 +428,16 @@ public class ExtractedItemsTable
             @Override
             public String getText(ExtractedEntry entry)
             {
-                Portfolio p = entry.getItem().getPortfolioSecondary();
+                Portfolio p = getEffectivePortfolioSecondary(entry.getItem());
                 return p != null ? p.getName() : null;
             }
         });
         layout.setColumnData(column.getColumn(), new ColumnPixelData(100, true));
+        addDropDownEditor(column, entry -> getPortfolioOptions(entry.getItem(), Role.OFFSET_PORTFOLIO),
+                        (entry, portfolio) -> portfolio.getName(),
+                        entry -> getEffectivePortfolioSecondary(entry.getItem()),
+                        (entry, portfolio) -> applyToEntry(entry.getItem(), portfolio, Item::setPortfolioSecondary));
+
     }
 
     private void attachContextMenu()
@@ -405,10 +534,20 @@ public class ExtractedItemsTable
 
         manager.add(new Separator());
 
-        showApplyToAllItemsMenu(manager, Messages.ColumnAccount, client::getAccounts, Item::setAccountPrimary);
-        showApplyToAllItemsMenu(manager, Messages.ColumnOffsetAccount, client::getAccounts, Item::setAccountSecondary);
-        showApplyToAllItemsMenu(manager, Messages.ColumnPortfolio, client::getPortfolios, Item::setPortfolioPrimary);
-        showApplyToAllItemsMenu(manager, Messages.ColumnOffsetPortfolio, client::getPortfolios,
+
+        var accounts = getAccountOptions();
+        var portfolios = getPortfolioOptions();
+
+        showApplyToAllItemsMenu(manager, Messages.ColumnAccount, Role.ACCOUNT, accounts,
+                        (item, account) -> isSuitableAccount(item, Role.ACCOUNT, account),
+                        this::getEffectiveAccountPrimary, Item::setAccountPrimary);
+        showApplyToAllItemsMenu(manager, Messages.ColumnOffsetAccount, Role.OFFSET_ACCOUNT, accounts,
+                        (item, account) -> isSuitableAccount(item, Role.OFFSET_ACCOUNT, account),
+                        this::getEffectiveAccountSecondary, Item::setAccountSecondary);
+        showApplyToAllItemsMenu(manager, Messages.ColumnPortfolio, Role.PORTFOLIO, portfolios,
+                        (item, portfolio) -> true, this::getEffectivePortfolioPrimary, Item::setPortfolioPrimary);
+        showApplyToAllItemsMenu(manager, Messages.ColumnOffsetPortfolio, Role.OFFSET_PORTFOLIO, portfolios,
+                        (item, portfolio) -> true, this::getEffectivePortfolioSecondary,
                         Item::setPortfolioSecondary);
 
         if (onEdit != null && selection.size() == 1)
@@ -430,24 +569,186 @@ public class ExtractedItemsTable
         }
     }
 
-    private <T extends Named> void showApplyToAllItemsMenu(IMenuManager parent, String label, Supplier<List<T>> options,
+    private <T extends Named> void showApplyToAllItemsMenu(IMenuManager parent, String label, Role role,
+                    List<T> options, BiPredicate<Item, T> isSuitable, Function<Item, T> current,
                     BiConsumer<Extractor.Item, T> applier)
     {
+        var items = new ArrayList<Item>();
+        for (Object element : tableViewer.getStructuredSelection().toList())
+        {
+            var item = ((ExtractedEntry) element).getItem();
+            if (getRequiredRoles(item).contains(role))
+                items.add(item);
+        }
+
+        var suitableOptions = options.stream() //
+                        .filter(option -> items.stream().anyMatch(item -> isSuitable.test(item, option))) //
+                        .toList();
+
+        if (suitableOptions.isEmpty())
+            return;
+
         IMenuManager manager = new MenuManager(label);
         parent.add(manager);
 
-        for (T subject : options.get())
+        for (T subject : suitableOptions)
         {
+            var isCurrent = items.stream() //
+                            .filter(item -> isSuitable.test(item, subject)) //
+                            .allMatch(item -> subject.equals(current.apply(item)));
+
             manager.add(new MenuContribution(subject.getName(), () -> {
-                for (Object element : tableViewer.getStructuredSelection().toList())
-                    applier.accept(((ExtractedEntry) element).getItem(), subject);
+                for (var item : items)
+                {
+                    if (isSuitable.test(item, subject))
+                        applier.accept(item, subject);
+                }
 
                 if (onEntriesChanged != null)
                     onEntriesChanged.run();
                 else
-                    tableViewer.refresh();
-            }));
+                    refresh();
+            }, isCurrent));
         }
+    }
+
+    private Set<Role> getRequiredRoles(Item item)
+    {
+        if (item.isFailure() || item.isSkipped())
+            return EnumSet.noneOf(Role.class);
+
+        var subject = item.getSubject();
+
+        if (subject instanceof AccountTransaction)
+            return EnumSet.of(Role.ACCOUNT);
+        else if (subject instanceof PortfolioTransaction)
+            return EnumSet.of(Role.PORTFOLIO);
+        else if (subject instanceof BuySellEntry)
+            return convertToDelivery.getAsBoolean() ? EnumSet.of(Role.PORTFOLIO)
+                            : EnumSet.of(Role.ACCOUNT, Role.PORTFOLIO);
+        else if (subject instanceof AccountTransferEntry)
+            return EnumSet.of(Role.ACCOUNT, Role.OFFSET_ACCOUNT);
+        else if (subject instanceof PortfolioTransferEntry)
+            return EnumSet.of(Role.PORTFOLIO, Role.OFFSET_PORTFOLIO);
+
+        return EnumSet.noneOf(Role.class);
+    }
+
+    private String getRequiredCurrency(Item item, Role role)
+    {
+        var subject = item.getSubject();
+
+        if (role == Role.ACCOUNT)
+        {
+            if (subject instanceof AccountTransaction transaction)
+                return transaction.getCurrencyCode();
+            else if (subject instanceof BuySellEntry entry)
+                return entry.getAccountTransaction().getCurrencyCode();
+            else if (subject instanceof AccountTransferEntry entry)
+                return entry.getSourceTransaction().getCurrencyCode();
+        }
+        else if (role == Role.OFFSET_ACCOUNT && subject instanceof AccountTransferEntry entry)
+        {
+            return entry.getTargetTransaction().getCurrencyCode();
+        }
+
+        return null;
+    }
+
+    // a single click must only select the row
+    private void activateEditorsOnDoubleClick()
+    {
+        var activation = new ColumnViewerEditorActivationStrategy(tableViewer)
+        {
+            @Override
+            protected boolean isEditorActivationEvent(ColumnViewerEditorActivationEvent event)
+            {
+                return event.eventType == ColumnViewerEditorActivationEvent.MOUSE_DOUBLE_CLICK_SELECTION;
+            }
+        };
+
+        TableViewerEditor.create(tableViewer, activation, ColumnViewerEditor.DEFAULT);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> void addDropDownEditor(TableViewerColumn column, Function<ExtractedEntry, List<T>> options,
+                    BiFunction<ExtractedEntry, T, String> label, Function<ExtractedEntry, T> current,
+                    BiConsumer<ExtractedEntry, T> apply)
+    {
+        column.setEditingSupport(new EditingSupport(tableViewer)
+        {
+            private final DropDownCellEditor editor = new DropDownCellEditor(tableViewer.getTable());
+            private ExtractedEntry editedEntry;
+
+            {
+                editor.setLabelProvider(LabelProvider.createTextProvider(o -> label.apply(editedEntry, (T) o)));
+            }
+
+            @Override
+            protected boolean canEdit(Object element)
+            {
+                return !options.apply((ExtractedEntry) element).isEmpty();
+            }
+
+            @Override
+            protected CellEditor getCellEditor(Object element)
+            {
+                editedEntry = (ExtractedEntry) element;
+                editor.setInput(options.apply(editedEntry));
+                return editor;
+            }
+
+            @Override
+            protected Object getValue(Object element)
+            {
+                return current.apply((ExtractedEntry) element);
+            }
+
+            @Override
+            protected void setValue(Object element, Object value)
+            {
+                if (value != null && !value.equals(getValue(element)))
+                    apply.accept((ExtractedEntry) element, (T) value);
+            }
+        });
+    }
+
+    private List<Account> getAccountOptions()
+    {
+        return client.getActiveAccounts().isEmpty() ? client.getAccounts() : client.getActiveAccounts();
+    }
+
+    private List<Portfolio> getPortfolioOptions()
+    {
+        return client.getActivePortfolios().isEmpty() ? client.getPortfolios() : client.getActivePortfolios();
+    }
+
+    private boolean isSuitableAccount(Item item, Role role, Account account)
+    {
+        return account.getCurrencyCode().equals(getRequiredCurrency(item, role));
+    }
+
+    private List<Account> getAccountOptions(Item item, Role role)
+    {
+        if (!getRequiredRoles(item).contains(role))
+            return List.of();
+
+        return getAccountOptions().stream().filter(account -> isSuitableAccount(item, role, account)).toList();
+    }
+
+    private List<Portfolio> getPortfolioOptions(Item item, Role role)
+    {
+        return getRequiredRoles(item).contains(role) ? getPortfolioOptions() : List.of();
+    }
+
+    private <T> void applyToEntry(Item item, T subject, BiConsumer<Item, T> applier)
+    {
+        applier.accept(item, subject);
+
+        if (onEntriesChanged != null)
+            onEntriesChanged.run();
+        else
+            refresh();
     }
 
     private void selectExistingSecurity(ExtractedEntry entry)
@@ -511,6 +812,36 @@ public class ExtractedItemsTable
             cell.setImage(getImage(entry));
 
             super.update(cell);
+        }
+    }
+
+    private enum Role
+    {
+        ACCOUNT, OFFSET_ACCOUNT, PORTFOLIO, OFFSET_PORTFOLIO
+    }
+
+    // the default applies a selection only on Enter or when the focus is lost
+    private static final class DropDownCellEditor extends ComboBoxViewerCellEditor
+    {
+        DropDownCellEditor(Composite parent)
+        {
+            super(parent, SWT.READ_ONLY);
+            setContentProvider(ArrayContentProvider.getInstance());
+
+            // runs after the listener of the super class which stores the selected value
+            ((CCombo) getControl()).addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> focusLost()));
+        }
+
+        @Override
+        public void activate(ColumnViewerEditorActivationEvent activationEvent)
+        {
+            super.activate(activationEvent);
+
+            var combo = (CCombo) getControl();
+            combo.getDisplay().asyncExec(() -> {
+                if (!combo.isDisposed())
+                    combo.setListVisible(true);
+            });
         }
     }
 }
