@@ -1437,12 +1437,16 @@ public class QuirinPrivatbankAGPDFExtractorTest
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
         assertThat(countBuySell(results), is(0L));
-        assertThat(countAccountTransactions(results), is(4L));
+        assertThat(countAccountTransactions(results), is(5L));
         assertThat(countAccountTransfers(results), is(0L));
         assertThat(countItemsWithFailureMessage(results), is(0L));
         assertThat(countSkippedItems(results), is(0L));
-        assertThat(results.size(), is(4));
+        assertThat(results.size(), is(5));
         new AssertImportActions().check(results, "EUR");
+
+        // check deposit transaction
+        assertThat(results, hasItem(deposit(hasDate("2010-06-02"), hasAmount("EUR", 75.00), //
+                        hasSource("Depotauszug03.txt"), hasNote("Dauerauftragsgutschrift | Ref.-Nr.: EU-0135070934"))));
 
         // check taxes transaction
         assertThat(results, hasItem(taxes(hasDate("2010-06-30"), hasAmount("EUR", 1.28), //

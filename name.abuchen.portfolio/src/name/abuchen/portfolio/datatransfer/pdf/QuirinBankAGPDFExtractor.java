@@ -675,15 +675,17 @@ public class QuirinBankAGPDFExtractor extends AbstractPDFExtractor
         // Überweisungsgutschrift aus dem Ausland 02.12.2019 02.12.2019 500,00 EUR
         // Interne Buchung 31.01.2020 31.01.2020 2,84 EUR
         // Überweisungsgutschrift, Ref: EU-0384051229  03.03.2014 03.03.2014 75,00 EUR
+        // Dauerauftragsgutschrift, Ref: EU-0135070934 02.06.2010 02.06.2010 75,00EUR
         // @formatter:on
         var depositBlock = new Block("^(Konto.bertrag [\\d]+" //
                         + "|Sammelgutschrift" //
                         + "|Interne Buchung" //
                         + "|.berweisungsgutschrift Inland" //
                         + "|.berweisungsgutschrift aus dem Ausland" //
-                        + "|.berweisungsgutschrift,) " //
+                        + "|.berweisungsgutschrift," //
+                        + "|Dauerauftragsgutschrift,) " //
                         + ".* " //
-                        + "[\\.,\\d]+[\\s]{1,}[A-Z]{3}.*$");
+                        + "[\\.,\\d]+[\\s]*[A-Z]{3}.*$");
         type.addBlock(depositBlock);
         depositBlock.setMaxSize(5);
         depositBlock.set(new Transaction<AccountTransaction>()
@@ -717,12 +719,13 @@ public class QuirinBankAGPDFExtractor extends AbstractPDFExtractor
                                                         }),
                                         // @formatter:off
                                         // Überweisungsgutschrift, Ref: EU-0384051229  03.03.2014 03.03.2014 75,00 EUR
+                                        // Dauerauftragsgutschrift, Ref: EU-0135070934 02.06.2010 02.06.2010 75,00EUR
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("note1", "note2", "date", "amount", "currency") //
-                                                        .match("^(?<note1>.berweisungsgutschrift),[\\s]{1,}.*: (?<note2>.*) [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} " //
+                                                        .match("^(?<note1>(.berweisungsgutschrift|Dauerauftragsgutschrift)),[\\s]{1,}.*: (?<note2>.*) [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} " //
                                                                         + "(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d\\s]+)[\\s]{1,}" //
-                                                                        + "(?<amount>[\\.,\\d]+)[\\s]{1,}(?<currency>[A-Z]{3}).*$") //
+                                                                        + "(?<amount>[\\.,\\d]+)[\\s]*(?<currency>[A-Z]{3}).*$") //
                                                         .assign((t, v) -> {
                                                             t.setDateTime(asDate(stripBlanks(v.get("date"))));
                                                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
