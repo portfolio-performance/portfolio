@@ -121,8 +121,9 @@ class MeasurementTool implements ChartTool
             Point txtExtend = e.gc.textExtent(text);
             Rectangle plotArea = ((Composite) chart.getPlotArea().getControl()).getClientArea();
 
-            e.gc.setBackground(Colors.brighter(color));
-            e.gc.setForeground(Colors.getTextColor(color));
+            var background = Colors.brighter(color);
+            e.gc.setBackground(background);
+            e.gc.setForeground(Colors.getTextColor(background));
 
             if (p2.x < plotArea.width / 2)
             {
