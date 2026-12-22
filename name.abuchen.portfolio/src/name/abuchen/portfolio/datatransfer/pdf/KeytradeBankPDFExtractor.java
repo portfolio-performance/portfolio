@@ -39,7 +39,7 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
 
     private void addBuySellTransaction()
     {
-        final DocumentType type = new DocumentType("(Kauf" //
+        final var type = new DocumentType("(Kauf" //
                         + "|Achat" //
                         + "|Aankoop" //
                         + "|Verkauf" //
@@ -47,9 +47,9 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
                         + "|Verkoop)");
         this.addDocumentTyp(type);
 
-        Transaction<BuySellEntry> pdfTransaction = new Transaction<>();
+        var pdfTransaction = new Transaction<BuySellEntry>();
 
-        Block firstRelevantLine = new Block("^(Num.ro.*)?(Kauf" //
+        var firstRelevantLine = new Block("^(Num.ro.*)?(Kauf" //
                         + "|Achat" //
                         + "|Aankoop" //
                         + "|Vente" //
@@ -218,14 +218,14 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
 
     private void addDividendeTransaction()
     {
-        final DocumentType type = new DocumentType("(Einkommensart" //
+        final var type = new DocumentType("(Einkommensart" //
                         + "|Nature des revenus" //
                         + "|Coupon)");
         this.addDocumentTyp(type);
 
-        Transaction<AccountTransaction> pdfTransaction = new Transaction<>();
+        var pdfTransaction = new Transaction<AccountTransaction>();
 
-        Block firstRelevantLine = new Block("^(Betrag:|Montant:|Coupon).*$");
+        var firstRelevantLine = new Block("^(Betrag:|Montant:|Coupon).*$");
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 
