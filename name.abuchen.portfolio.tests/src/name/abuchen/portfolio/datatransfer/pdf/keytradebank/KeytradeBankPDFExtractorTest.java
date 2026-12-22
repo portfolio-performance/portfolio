@@ -218,7 +218,7 @@ public class KeytradeBankPDFExtractorTest
                         hasSource("Kauf04.txt"), //
                         hasNote("Limit (37,45 USD)"), //
                         hasAmount("USD", 953.95), hasGrossValue("USD", 924.00), //
-                        hasForexGrossValue("EUR", 1037.65), //
+                        hasForexGrossValue("EUR", 822.80), //
                         hasTaxes("USD", 0.00), hasFees("USD", 29.95), //
                         check(tx -> {
                             var c = new CheckCurrenciesAction();
@@ -496,7 +496,7 @@ public class KeytradeBankPDFExtractorTest
                         hasSource("Verkauf02.txt"), //
                         hasNote("Limit (38,60 USD)"), //
                         hasAmount("USD", 938.83), hasGrossValue("USD", 968.78), //
-                        hasForexGrossValue("EUR", 1163.50), //
+                        hasForexGrossValue("EUR", 806.64), //
                         hasTaxes("USD", 0.00), hasFees("USD", 29.95), //
                         check(tx -> {
                             var c = new CheckCurrenciesAction();
@@ -824,7 +824,7 @@ public class KeytradeBankPDFExtractorTest
                         hasSource("Dividende03.txt"), //
                         hasNote("Belegnr.: CPN / 389876"), //
                         hasAmount("USD", 1.06), hasGrossValue("USD", 1.25), //
-                        hasForexGrossValue("EUR", 1.31), //
+                        hasForexGrossValue("EUR", 1.19), //
                         hasTaxes("USD", 0.19), hasFees("USD", 0.00), //
                         check(tx -> {
                             var c = new CheckCurrenciesAction();
