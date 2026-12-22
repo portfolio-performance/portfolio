@@ -180,6 +180,83 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             reflow.run();
     }
 
+    /** Returns 0 on macOS, where the measurement includes the margin, see the reflow. */
+    private static int headerLabelMargin(Control control, Item column)
+    {
+        if (Platform.OS_LINUX.equals(Platform.getOS()))
+            return LinuxHeaderWrap.labelMargin(control, column);
+        return 0;
+    }
+
+    /** Only GTK draws the header in another font than the control. */
+    private static void useHeaderFont(GC gc, Control control)
+    {
+        if (Platform.OS_LINUX.equals(Platform.getOS()))
+            gc.setFont(LinuxHeaderWrap.headerFont(control));
+    }
+
+    /**
+     * The sort indicator of GTK takes space from the label. Call after the sort
+     * column has changed to wrap the labels again and, if a line still does not fit,
+     * to widen the column by the space of the indicator.
+     */
+    static void updateSortColumn(Control control, Item previous, Item column)
+    {
+        if (previous == column || !Platform.OS_LINUX.equals(Platform.getOS())
+                        || !(column.getData(REFLOW_KEY) instanceof Runnable))
+            return;
+
+        if (previous != null && !previous.isDisposed())
+            reflowHeader(previous);
+        reflowHeader(column);
+
+        var gc = new GC(control);
+        try
+        {
+            useHeaderFont(gc, control);
+            var needed = headerLabelMargin(control, column);
+            needed += column.getText().lines().mapToInt(line -> gc.textExtent(line).x).max().orElse(0);
+
+            var width = getWidth(column);
+            if (width < needed)
+                setWidth(column, Math.min(needed, width + LinuxHeaderWrap.SORT_INDICATOR_WIDTH));
+        }
+        finally
+        {
+            gc.dispose();
+        }
+    }
+
+    static int getWidth(Item item)
+    {
+        if (item instanceof TableColumn tableColumn)
+            return tableColumn.getWidth();
+        if (!(item instanceof TreeColumn treeColumn))
+            return 0;
+
+        int width = treeColumn.getWidth();
+        if (width >= 0)
+            return width;
+
+        // on GTK a tree column that has no fixed width reports -1 (see
+        // SafeTreeColumnLayout). Never write such a value into the column
+        // configuration, but the width the layout keeps for the column
+        int storedWidth = SafeTreeColumnLayout.storedWidth(treeColumn);
+        if (storedWidth >= 0)
+            return storedWidth;
+
+        Object column = treeColumn.getData(Column.class.getName());
+        return column instanceof Column c ? c.getDefaultWidth() : 0;
+    }
+
+    private static void setWidth(Item column, int width)
+    {
+        if (column instanceof TableColumn tableColumn)
+            tableColumn.setWidth(width);
+        else if (column instanceof TreeColumn treeColumn)
+            treeColumn.setWidth(width);
+    }
+
     /** An unknown size counts as too large: a cut off second line is worse than none. */
     private static boolean isFontSizeSmallEnoughToWrap()
     {
@@ -196,13 +273,16 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         if (!new Experiments().isEnabled(Experiments.Feature.NOV26_WRAP_COLUMN_HEADERS))
             return;
 
-        // macOS draws a label with a line break on two lines itself
-        if (!Platform.OS_MACOSX.equals(Platform.getOS()))
+        // macOS and GTK draw a label with a line break on two lines themselves
+        var os = Platform.getOS();
+        var isMac = Platform.OS_MACOSX.equals(os);
+        var isLinux = Platform.OS_LINUX.equals(os);
+        if (!isMac && !isLinux)
             return;
 
         // on macOS the header height is fixed, but the header inherits a larger
         // font size configured for the table: the second line would be cut off
-        if (!isFontSizeSmallEnoughToWrap())
+        if (isMac && !isFontSizeSmallEnoughToWrap())
             return;
 
         column.setData(WRAP_LABEL_KEY, fullLabel);
@@ -230,12 +310,14 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 // with the 13pt font of the table: the difference makes up for the
                 // sort arrow and the padding, which SWT does not expose
                 var available = widthSupplier.getAsInt();
+                available -= headerLabelMargin(measureControl, column);
+                useHeaderFont(gc, measureControl);
 
                 if (available <= 0)
                     return;
 
                 setIfChanged.accept(HeaderLabelWrap.wrap(label, column.getText(), available, UNWRAP_HYSTERESIS_PX,
-                                false, text -> gc.textExtent(text).x));
+                                isLinux, text -> gc.textExtent(text).x));
             }
             finally
             {
@@ -244,6 +326,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         };
 
         column.setData(REFLOW_KEY, reflow);
+
+        if (isLinux)
+            LinuxHeaderWrap.alignLines(column);
 
         if (column instanceof TableColumn tc)
             tc.addControlListener(ControlListener.controlResizedAdapter(e -> reflow.run()));
@@ -517,19 +602,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         @Override
         public int getWidth(Item col)
         {
-            int width = ((TreeColumn) col).getWidth();
-            if (width >= 0)
-                return width;
-
-            // on GTK a tree column that has no fixed width reports -1 (see
-            // SafeTreeColumnLayout). Never write such a value into the column
-            // configuration, but the width the layout keeps for the column
-            int storedWidth = SafeTreeColumnLayout.storedWidth((TreeColumn) col);
-            if (storedWidth >= 0)
-                return storedWidth;
-
-            Object column = col.getData(Column.class.getName());
-            return column instanceof Column c ? c.getDefaultWidth() : 0;
+            return ShowHideColumnHelper.getWidth(col);
         }
 
         @Override
