@@ -49,3 +49,7 @@ Rules for importers: PDF importers follow `.claude/rules/pdfextractors.md`, CSV 
 ## Performance
 
 Before changing a calculation (performance figures, valuations, snapshots, currency conversion) or adding a feature that iterates over transactions, prices, or reporting periods, read `.claude/skills/performance/SKILL.md`.
+
+## Pull Requests
+
+Before preparing a pull request, read "Submitting Changes" in `CONTRIBUTING.md`; it lists the evidence needed for visible changes.
