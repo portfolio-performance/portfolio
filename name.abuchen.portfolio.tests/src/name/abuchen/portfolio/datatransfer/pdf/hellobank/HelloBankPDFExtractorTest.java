@@ -646,13 +646,13 @@ public class HelloBankPDFExtractorTest
     }
 
     @Test
-    public void testDividende05()
+    public void testDividende05_synthetic()
     {
         var extractor = new HelloBankPDFExtractor(new Client());
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende05.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende05_synthetic.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
@@ -674,7 +674,7 @@ public class HelloBankPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2017-05-15T00:00"), hasExDate("2017-04-18T00:00"), //
                         hasShares(213.00), //
-                        hasSource("Dividende05.txt"), //
+                        hasSource("Dividende05_synthetic.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 42.77), hasGrossValue("EUR", 68.16 / 1.1254), //
                         hasForexGrossValue("USD", 68.16), //
@@ -682,7 +682,7 @@ public class HelloBankPDFExtractorTest
     }
 
     @Test
-    public void testDividende05WithSecurityinEUR()
+    public void testDividende05_syntheticWithSecurityinEUR()
     {
         var security = new Security("S P D R  S & P  U S Divid.Aristocr.ETF Registered Shares (Dist) o.N.", "EUR");
         security.setIsin("IE00B6YX5D40");
@@ -694,7 +694,7 @@ public class HelloBankPDFExtractorTest
 
         List<Exception> errors = new ArrayList<>();
 
-        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende05.txt"), errors);
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende05_synthetic.txt"), errors);
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(0L));
@@ -710,7 +710,7 @@ public class HelloBankPDFExtractorTest
         assertThat(results, hasItem(dividend( //
                         hasDate("2017-05-15T00:00"), hasExDate("2017-04-18T00:00"), //
                         hasShares(213.00), //
-                        hasSource("Dividende05.txt"), //
+                        hasSource("Dividende05_synthetic.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 42.77), hasGrossValue("EUR", 68.16 / 1.1254), //
                         hasTaxes("EUR", 18.75 / 1.1254 + 0.19), hasFees("EUR", 0.95), //
