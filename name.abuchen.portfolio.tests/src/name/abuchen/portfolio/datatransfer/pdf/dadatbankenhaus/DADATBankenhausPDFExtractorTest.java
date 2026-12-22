@@ -1613,9 +1613,9 @@ public class DADATBankenhausPDFExtractorTest
         new AssertImportActions().check(results, "EUR");
 
         // check cash transfer transaction
-        assertThat(results, hasItem(outboundCash(hasDate("2024-01-07"), hasAmount("EUR", 20000.00), //
+        assertThat(results, hasItem(outboundCash(hasDate("2025-01-07"), hasAmount("EUR", 20000.00), //
                         hasSource("Kontoauszug28.txt"), hasNote(null))));
-        assertThat(results, hasItem(inboundCash(hasDate("2024-01-07"), hasAmount("EUR", 20000.00), //
+        assertThat(results, hasItem(inboundCash(hasDate("2025-01-07"), hasAmount("EUR", 20000.00), //
                         hasSource("Kontoauszug28.txt"), hasNote(null))));
 
         // check direction of the cash transfer

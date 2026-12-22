@@ -5,10 +5,13 @@ import static name.abuchen.portfolio.util.TextUtil.concatenate;
 import static name.abuchen.portfolio.util.TextUtil.replaceMultipleBlanks;
 import static name.abuchen.portfolio.util.TextUtil.trim;
 
+import java.time.LocalDateTime;
+
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.ParsedData;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
@@ -267,11 +270,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         .assign((ctx, v) -> ctx.put("currency", asCurrencyCode(v.get("currency"))))
 
                                         // @formatter:off
-                                        // Alter Saldo per 08.01.2024 45.452,58
+                                        // Schelhammer Capital Bank AG vom 07.01.2025
                                         // @formatter:on
-                                        .section("year") //
-                                        .match("^Alter Saldo per [\\d]{2}\\.[\\d]{2}\\.(?<year>[\\d]{4}).*$") //
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year"))));
+                                        .section("statementDate") //
+                                        .match("^.* AG vom (?<statementDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                        .assign((ctx, v) -> ctx.put("statementDate", v.get("statementDate"))));
 
         this.addDocumentTyp(type);
 
@@ -312,13 +315,13 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                         // Kurs                     98,195000  Kurswert           -15.711,20 EUR
                         // @formatter:on
                         .section("date", "isin", "name", "shares", "notation", "currency") //
-                        .documentContext("year") //
+                        .documentContext("statementDate") //
                         .match("^(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (Kauf|Kauf aus Dauerauftrag|Verkauf)[\\s]{1,}Depot[\\s]{1,}[\\d]+\\/[\\d]+\\-[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+(\\-)?$") //
                         .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*)[\\s]{1,}(?<shares>[\\.,\\d]+) (?<notation>[A-Z]{3})$") //
                         .match("^(?i).* KURSWERT[\\s]{1,}(\\-)?[\\.,\\d]+ (?<currency>[A-Z]{3})$") //
                         .assign((t, v) -> {
                             v.put("name", replaceMultipleBlanks(v.get("name")));
-                            t.setDate(asDate(v.get("date") + "." + v.get("year")));
+                            t.setDate(asBookingDate(v));
 
                             if (!"STK".equalsIgnoreCase(v.get("notation")))
                             {
@@ -394,11 +397,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         .assign((ctx, v) -> ctx.put("currency", asCurrencyCode(v.get("currency"))))
 
                                         // @formatter:off
-                                        // Alter Saldo per 08.01.2024 45.452,58
+                                        // Schelhammer Capital Bank AG vom 07.01.2025
                                         // @formatter:on
-                                        .section("year") //
-                                        .match("^Alter Saldo per [\\d]{2}\\.[\\d]{2}\\.(?<year>[\\d]{4}).*$") //
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year"))));
+                                        .section("statementDate") //
+                                        .match("^.* AG vom (?<statementDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                        .assign((ctx, v) -> ctx.put("statementDate", v.get("statementDate"))));
 
 
         this.addDocumentTyp(type);
@@ -421,13 +424,13 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "isin", "name", "shares", "currency") //
-                                                        .documentContext("year") //
+                                                        .documentContext("statementDate") //
                                                         .match("^(?<date>[\\d]{1,2}\\.[\\d]{1,2}) Ertrag[\\s]{1,}Depot[\\s]{1,}[\\d]+\\/[\\d]+\\-[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+(\\-)?$") //
                                                         .match("^(?i)ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*)[\\s]{1,}(?<shares>[\\.,\\d]+) STK$") //
                                                         .match("^(?i).* ZINSERTRAG[\\s]{1,}(\\-)?[\\.,\\d]+ (?<currency>[A-Z]{3})$") //
                                                         .assign((t, v) -> {
                                                             v.put("name", replaceMultipleBlanks(v.get("name")));
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setShares(asShares(v.get("shares")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
@@ -440,13 +443,13 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "isin", "name", "shares", "currency") //
-                                                        .documentContext("year") //
+                                                        .documentContext("statementDate") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) Ertrag[\\s]{1,}Depot[\\s]{1,}[\\d]+\\/[\\d]+\\-[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+(\\-)?$") //
                                                         .match("^(?i)ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*)[\\s]{1,}(?<shares>[\\.,\\d]+) STK$") //
                                                         .match("^(?i).* Zinsen\\/Dividenden[\\s]{1,}(\\-)?[\\.,\\d]+ (?<currency>[A-Z]{3})$") //
                                                         .assign((t, v) -> {
                                                             v.put("name", replaceMultipleBlanks(v.get("name")));
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setShares(asShares(v.get("shares")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
@@ -458,13 +461,13 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "isin", "name", "shares", "currency") //
-                                                        .documentContext("year") //
+                                                        .documentContext("statementDate") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) Ertrag[\\s]{1,}[\\.,\\d]+ %[\\s]{1,}Depot[\\s]{1,}[\\d]+\\/[\\d]+\\-[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+(\\-)?$") //
                                                         .match("^(?i)ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*)[\\s]{1,}(?<shares>[\\.,\\d]+) [A-Z]{3}$") //
                                                         .match("^(?i).* Zinsen\\/Dividenden[\\s]{1,}(\\-)?[\\.,\\d]+ (?<currency>[A-Z]{3})$") //
                                                         .assign((t, v) -> {
                                                             v.put("name", replaceMultipleBlanks(v.get("name")));
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
 
                                                             // @formatter:off
                                                             // Percentage quotation, workaround for bonds
@@ -543,11 +546,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         .assign((ctx, v) -> ctx.put("currency", asCurrencyCode(v.get("currency"))))
 
                                         // @formatter:off
-                                        // Alter Saldo per 08.01.2024 45.452,58
+                                        // Schelhammer Capital Bank AG vom 07.01.2025
                                         // @formatter:on
-                                        .section("year") //
-                                        .match("^Alter Saldo per [\\d]{2}\\.[\\d]{2}\\.(?<year>[\\d]{4}).*$") //
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year"))));
+                                        .section("statementDate") //
+                                        .match("^.* AG vom (?<statementDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                        .assign((ctx, v) -> ctx.put("statementDate", v.get("statementDate"))));
 
         this.addDocumentTyp(type);
 
@@ -568,13 +571,14 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // Kurs                      0,000000  KEST                     -3,45 EUR
                                         // @formatter:on
                                         section -> section //
-                                                        .attributes("date", "year", "isin", "name", "shares", "currency") //
-                                                        .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (Steuern aussch.ttungsgl. Ertr.ge|Steuerdividende)[\\s]{1,}Depot[\\s]{1,}[\\d]+\\/(?<year>[\\d]{4})[\\d]+\\-[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+(\\-)?$")
+                                                        .attributes("date", "isin", "name", "shares", "currency") //
+                                                        .documentContext("statementDate") //
+                                                        .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (Steuern aussch.ttungsgl. Ertr.ge|Steuerdividende)[\\s]{1,}Depot[\\s]{1,}[\\d]+\\/[\\d]{4}[\\d]+\\-[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+(\\-)?$")
                                                         .match("^(?i)ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*)[\\s]{1,}(?<shares>[\\.,\\d]+) STK$")
                                                         .match("^(?i).*KEST[\\s]{1,}\\-[\\.,\\d]+ (?<currency>[A-Z]{3})$")
                                                         .assign((t, v) -> {
                                                             v.put("name", replaceMultipleBlanks(v.get("name")));
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setShares(asShares(v.get("shares")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
@@ -585,13 +589,14 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // Kurs                      0,000000  Kapitalertragsteuer     -31,05 USD
                                         // @formatter:on
                                         section -> section //
-                                                        .attributes("date", "year", "isin", "name", "shares", "currency") //
-                                                        .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (Steuern aussch.ttungsgl. Ertr.ge|Steuerdividende)[\\s]{1,}Depot[\\s]{1,}[\\d]+\\/(?<year>[\\d]{4})[\\d]+\\-[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+(\\-)?$")
+                                                        .attributes("date", "isin", "name", "shares", "currency") //
+                                                        .documentContext("statementDate") //
+                                                        .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (Steuern aussch.ttungsgl. Ertr.ge|Steuerdividende)[\\s]{1,}Depot[\\s]{1,}[\\d]+\\/[\\d]{4}[\\d]+\\-[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+(\\-)?$")
                                                         .match("^(?i)ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*)[\\s]{1,}(?<shares>[\\.,\\d]+) STK$")
                                                         .match("^(?i).*Kapitalertragsteuer[\\s]{1,}\\-[\\.,\\d]+ (?<currency>[A-Z]{3})$")
                                                         .assign((t, v) -> {
                                                             v.put("name", replaceMultipleBlanks(v.get("name")));
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setShares(asShares(v.get("shares")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
@@ -645,11 +650,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         .assign((ctx, v) -> ctx.put("currency", asCurrencyCode(v.get("currency"))))
 
                                         // @formatter:off
-                                        // Alter Saldo per 08.01.2024 45.452,58
+                                        // Schelhammer Capital Bank AG vom 07.01.2025
                                         // @formatter:on
-                                        .section("year") //
-                                        .match("^Alter Saldo per [\\d]{2}\\.[\\d]{2}\\.(?<year>[\\d]{4}).*$") //
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year"))));
+                                        .section("statementDate") //
+                                        .match("^.* AG vom (?<statementDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                        .assign((ctx, v) -> ctx.put("statementDate", v.get("statementDate"))));
 
         this.addDocumentTyp(type);
 
@@ -673,13 +678,13 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                         // Kapitalertragsteuer     461,29 EUR
                         // @formatter:on
                         .section("date", "note", "isin", "name", "currency") //
-                        .documentContext("year") //
+                        .documentContext("statementDate") //
                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (?<note>KESt\\-Verlustausgleich)[\\s]{1,}Depot[\\s]{1,}[\\d]+\\/[\\d]+\\-[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+(\\-)?$") //
                         .match("^(?i)ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*)$") //
                         .match("^(?i).*(KEST|Kapitalertragsteuer)[\\s]{1,}[\\.,\\d]+ (?<currency>[A-Z]{3})$") //
                         .assign((t, v) -> {
                             v.put("name", replaceMultipleBlanks(v.get("name")));
-                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                            t.setDateTime(asBookingDate(v));
                             t.setShares(0L);
 
                             t.setSecurity(getOrCreateSecurity(v));
@@ -705,11 +710,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
         final var type = new DocumentType("KONTOAUSZUG", //
                         documentContext -> documentContext //
                                         // @formatter:off
-                                        // Alter Saldo per 20.09.2021 8,27-
+                                        // Schelhammer Capital Bank AG vom 07.01.2025
                                         // @formatter:on
-                                        .section("year") //
-                                        .match("^Alter Saldo per [\\d]{1,2}\\.[\\d]{1,2}\\.(?<year>[\\d]{4}) .*$") //
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year")))
+                                        .section("statementDate") //
+                                        .match("^.* AG vom (?<statementDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                        .assign((ctx, v) -> ctx.put("statementDate", v.get("statementDate")))
 
                                         // @formatter:off
                                         // Neuer Saldo zu Ihren Gunsten
@@ -740,12 +745,12 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "note", "amount") //
-                                                        .documentContext("year", "currency") //
+                                                        .documentContext("statementDate", "currency") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) Abschluss [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+\\-$") //
                                                         .find("(?i)(?<note>Sollzinsen)") //
                                                         .match("^(?i)AB [\\d]{4}\\-[\\d]{1,2}\\-[\\d]{1,2}[\\s]{1,}[\\.,\\d]+%[\\s]{1,}(?<amount>[\\.,\\d]+)\\-$") //
                                                         .assign((t, v) -> {
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setNote(v.get("note"));
@@ -756,11 +761,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "note", "amount") //
-                                                        .documentContext("year", "currency") //
+                                                        .documentContext("statementDate", "currency") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) Abschluss [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+\\-$") //
                                                         .match("^(?i)(?<note>Sollzinsen)[\\s]{1,}(?<amount>[\\.,\\d]+)\\-$") //
                                                         .assign((t, v) -> {
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setNote(v.get("note"));
@@ -779,11 +784,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
         final var type = new DocumentType("KONTOAUSZUG", //
                         documentContext -> documentContext //
                                         // @formatter:off
-                                        // Alter Saldo per 20.09.2021 8,27-
+                                        // Schelhammer Capital Bank AG vom 07.01.2025
                                         // @formatter:on
-                                        .section("year") //
-                                        .match("^Alter Saldo per [\\d]{1,2}\\.[\\d]{1,2}\\.(?<year>[\\d]{4}) .*$")
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year")))
+                                        .section("statementDate") //
+                                        .match("^.* AG vom (?<statementDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                        .assign((ctx, v) -> ctx.put("statementDate", v.get("statementDate")))
 
                                         // @formatter:off
                                         // Neuer Saldo zu Ihren Gunsten
@@ -813,11 +818,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "note", "amount") //
-                                                        .documentContext("year", "currency") //
+                                                        .documentContext("statementDate", "currency") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) Abschluss [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+\\-$") //
                                                         .match("^(?i)(?<note>Kontof.hrungsgeb.hr)[\\s]{1,}(?<amount>[\\.,\\d]+)\\-$") //
                                                         .assign((t, v) -> {
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setNote(v.get("note"));
@@ -828,11 +833,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "note", "amount") //
-                                                        .documentContext("year", "currency") //
+                                                        .documentContext("statementDate", "currency") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) Abschluss [\\d]{1,2}\\.[\\d]{1,2} [\\.,\\d]+\\-$") //
                                                         .match("^(?i)(?<note>Spesen)[\\s]{1,}(?<amount>[\\.,\\d]+)\\-$") //
                                                         .assign((t, v) -> {
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setNote(v.get("note"));
@@ -841,11 +846,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // 07.01 Depotgebührenabrechnung per 31.12.2020  20210106  12345678 31.12 63,68-
                                         // @formatter:on
                                         section -> section //
-                                                        .attributes("date", "note", "year", "amount") //
-                                                        .documentContext("currency") //
-                                                        .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (?<note>Depotgeb.hrenabrechnung per [\\d]{1,2}\\.[\\d]{1,2}.[\\d]{4})[\\s]{1,}(?<year>[\\d]{4})[\\d]+[\\s]{1,}[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} (?<amount>[\\.,\\d]+)\\-$") //
+                                                        .attributes("date", "note", "amount") //
+                                                        .documentContext("statementDate", "currency") //
+                                                        .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (?<note>Depotgeb.hrenabrechnung per [\\d]{1,2}\\.[\\d]{1,2}.[\\d]{4})[\\s]{1,}[\\d]{4}[\\d]+[\\s]{1,}[\\d]+ [\\d]{1,2}\\.[\\d]{1,2} (?<amount>[\\.,\\d]+)\\-$") //
                                                         .assign((t, v) -> {
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setNote(v.get("note"));
@@ -863,11 +868,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
         final var type = new DocumentType("KONTOAUSZUG", //
                         documentContext -> documentContext //
                                         // @formatter:off
-                                        // Alter Saldo per 20.09.2021 8,27-
+                                        // Schelhammer Capital Bank AG vom 07.01.2025
                                         // @formatter:on
-                                        .section("year") //
-                                        .match("^Alter Saldo per [\\d]{1,2}\\.[\\d]{1,2}\\.(?<year>[\\d]{4}) .*$")
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year")))
+                                        .section("statementDate") //
+                                        .match("^.* AG vom (?<statementDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                        .assign((ctx, v) -> ctx.put("statementDate", v.get("statementDate")))
 
                                         // @formatter:off
                                         // Neuer Saldo zu Ihren Gunsten
@@ -897,11 +902,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "note", "amount") //
-                                                        .documentContext("year", "currency") //
+                                                        .documentContext("statementDate", "currency") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (?<note>(?!(UMBUCHUNG|Sollzins ab|Information gem.ß)).*) [\\d]{1,2}\\.[\\d]{1,2} (?<amount>[\\.,\\d]+)$") //
                                                         .match("^(?i)(IBAN: .*|Transfer)$") //
                                                         .assign((t, v) -> {
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setNote(v.get("note"));
@@ -911,10 +916,10 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "note", "amount") //
-                                                        .documentContext("year", "currency") //
+                                                        .documentContext("statementDate", "currency") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (?<note>Werbebonus) [\\d]{1,2}\\.[\\d]{1,2} (?<amount>[\\.,\\d]+)$") //
                                                         .assign((t, v) -> {
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setNote(v.get("note"));
@@ -925,7 +930,7 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "note", "amount") //
-                                                        .documentContext("year", "currency") //
+                                                        .documentContext("statementDate", "currency") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) (?<note>(?!(UMBUCHUNG|Sollzins ab|Information gem.ß)).*) [\\d]{1,2}\\.[\\d]{1,2} (?<amount>[\\.,\\d]+)\\-$") //
                                                         .match("^(?i)(IBAN: .*|Transfer)$") //
                                                         .assign((t, v) -> {
@@ -934,7 +939,7 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                                             // @formatter:on
                                                             t.setType(AccountTransaction.Type.REMOVAL);
 
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setNote(v.get("note"));
@@ -946,7 +951,7 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "amount", "note") //
-                                                        .documentContext("year", "currency") //
+                                                        .documentContext("statementDate", "currency") //
                                                         .match("^(?i)(?<date>[\\d]{1,2}\\.[\\d]{1,2}) IBAN: .* [\\d]{1,2}\\.[\\d]{1,2} (?<amount>[\\.,\\d]+)\\-$") //
                                                         .match("^(?<note>.*)$") //
                                                         .assign((t, v) -> {
@@ -955,7 +960,7 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                                                             // @formatter:on
                                                             t.setType(AccountTransaction.Type.REMOVAL);
 
-                                                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                                                            t.setDateTime(asBookingDate(v));
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setNote(v.get("note"));
@@ -973,11 +978,11 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
         final var type = new DocumentType("KONTOAUSZUG", //
                         documentContext -> documentContext //
                                         // @formatter:off
-                                        // Alter Saldo per 20.09.2021 8,27-
+                                        // Schelhammer Capital Bank AG vom 07.01.2025
                                         // @formatter:on
-                                        .section("year") //
-                                        .match("^Alter Saldo per [\\d]{1,2}\\.[\\d]{1,2}\\.(?<year>[\\d]{4}) .*$")
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year")))
+                                        .section("statementDate") //
+                                        .match("^.* AG vom (?<statementDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                                        .assign((ctx, v) -> ctx.put("statementDate", v.get("statementDate")))
 
                                         // @formatter:off
                                         // Neuer Saldo zu Ihren Gunsten
@@ -1005,18 +1010,33 @@ public class DADATBankenhausPDFExtractor extends AbstractPDFExtractor
                         // 15.11 UMBUCHUNG   INTERNET AM 2021-11-15 15.11 2.500,00-
                         // @formatter:on
                         .section("date", "amount", "type").optional() //
-                        .documentContext("year", "currency") //
+                        .documentContext("statementDate", "currency") //
                         .match("^(?<date>[\\d]{1,2}\\.[\\d]{1,2}) UMBUCHUNG.* [\\d]{1,2}\\.[\\d]{1,2} (?<amount>[\\.,\\d]+)(?<type>(\\-)?)$") //
                         .assign((t, v) -> {
                             // Is type --> "-" the money leaves this account
                             v.getTransactionContext().putBoolean("isOutbound", "-".equals(v.get("type")));
 
-                            t.setDate(asDate(v.get("date") + "." + v.get("year")));
+                            t.setDate(asBookingDate(v));
                             t.setCurrencyCode(v.get("currency"));
                             t.setAmount(asAmount(v.get("amount")));
                         })
 
                         .wrap((t, ctx) -> new AccountTransferItem(t, ctx.getBoolean("isOutbound")));
+    }
+
+    /**
+     * The booking lines of an account statement contain only day and month. The
+     * year comes from the date of the statement. A month after the month of the
+     * statement belongs to the previous year, because a statement can start in
+     * the old year.
+     */
+    private LocalDateTime asBookingDate(ParsedData v)
+    {
+        var statementDate = asDate(v.get("statementDate"));
+        var month = Integer.parseInt(v.get("date").split("\\.")[1]);
+        var year = month > statementDate.getMonthValue() ? statementDate.getYear() - 1 : statementDate.getYear();
+
+        return asDate(v.get("date") + "." + year);
     }
 
     private <T extends Transaction<?>> void addTaxesSectionsTransaction(T transaction, DocumentType type)
