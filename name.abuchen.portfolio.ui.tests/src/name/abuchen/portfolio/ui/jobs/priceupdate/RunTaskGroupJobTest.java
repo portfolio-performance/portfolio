@@ -2,6 +2,7 @@ package name.abuchen.portfolio.ui.jobs.priceupdate;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -10,9 +11,13 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.NullProgressMonitor;
+import org.eclipse.core.runtime.jobs.Job;
+import org.eclipse.core.runtime.jobs.JobGroup;
 import org.junit.Test;
 
 import name.abuchen.portfolio.model.Client;
@@ -232,6 +237,62 @@ public class RunTaskGroupJobTest
 
         assertThat(status.getSeverity(), is(IStatus.CANCEL));
         assertThat(second.calls, is(0));
+    }
+
+    @Test
+    public void testParentCancellationStopsWaitingChild() throws InterruptedException
+    {
+        assertParentCancellationStopsWaitingChild(false);
+    }
+
+    @Test
+    public void testParentInterruptStopsWaitingChild() throws InterruptedException
+    {
+        assertParentCancellationStopsWaitingChild(true);
+    }
+
+    private void assertParentCancellationStopsWaitingChild(boolean interrupt) throws InterruptedException
+    {
+        var monitor = new NullProgressMonitor();
+        var waiting = new CountDownLatch(1);
+        var first = failing(1);
+        var second = task();
+        var child = new RunTaskGroupJob("parent-cancellation", List.of(first, second), request())
+        {
+            @Override
+            void pause(Duration duration) throws InterruptedException
+            {
+                waiting.countDown();
+                super.pause(duration);
+            }
+        };
+        var group = new JobGroup("parent-cancellation", 1, 1);
+        child.setJobGroup(group);
+        child.schedule();
+
+        try
+        {
+            assertTrue(waiting.await(5, TimeUnit.SECONDS));
+            if (interrupt)
+                Thread.currentThread().interrupt();
+            else
+                monitor.setCanceled(true);
+
+            var status = UpdatePricesJob.joinTaskGroup(group, monitor);
+
+            assertThat(Thread.interrupted(), is(interrupt));
+            assertThat(status.getSeverity(), is(IStatus.CANCEL));
+            assertThat(child.getState(), is(Job.NONE));
+            assertThat(child.getResult().getSeverity(), is(IStatus.CANCEL));
+            assertThat(first.calls, is(1));
+            assertThat(second.calls, is(0));
+        }
+        finally
+        {
+            Thread.interrupted();
+            group.cancel();
+            group.join(0, null);
+        }
     }
 
     @Test
