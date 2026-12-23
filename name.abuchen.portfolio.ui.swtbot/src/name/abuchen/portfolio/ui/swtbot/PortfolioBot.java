@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -22,6 +23,8 @@ import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Listener;
+import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Table;
@@ -31,11 +34,13 @@ import org.eclipse.swtbot.swt.finder.SWTBot;
 import org.eclipse.swtbot.swt.finder.finders.UIThreadRunnable;
 import org.eclipse.swtbot.swt.finder.results.ListResult;
 import org.eclipse.swtbot.swt.finder.results.Result;
+import org.eclipse.swtbot.swt.finder.results.VoidResult;
 import org.eclipse.swtbot.swt.finder.utils.SWTUtils;
 import org.eclipse.swtbot.swt.finder.waits.Conditions;
 import org.eclipse.swtbot.swt.finder.waits.DefaultCondition;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotCTabItem;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotMenu;
+import org.eclipse.swtbot.swt.finder.widgets.SWTBotRootMenu;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotTable;
 import org.hamcrest.Matcher;
@@ -154,6 +159,36 @@ public class PortfolioBot extends ExternalResource
                         .filter(i -> (i.getStyle() & (SWT.CASCADE | SWT.SEPARATOR)) == 0 && i.isEnabled())
                         .map(i -> SWTUtils.getText(i).replace("&", "")).toList();
         return UIThreadRunnable.syncExec(query);
+    }
+
+    /**
+     * Returns the menu of a button that creates its menu on every click. The
+     * menu does not open, because an open menu blocks the UI thread on macOS.
+     */
+    public SWTBotRootMenu toolbarMenu(String tooltip)
+    {
+        var button = window().toolbarButtonWithTooltip(tooltip);
+        var menu = new AtomicReference<Menu>();
+
+        // SWT sends this event for a new widget before it opens pending menus
+        Listener catchMenu = event -> {
+            if (event.widget instanceof Menu created && menu.compareAndSet(null, created))
+                created.setVisible(false);
+        };
+
+        VoidResult start = () -> Display.getDefault().addFilter(SWT.Skin, catchMenu);
+        VoidResult stop = () -> Display.getDefault().removeFilter(SWT.Skin, catchMenu);
+        UIThreadRunnable.syncExec(start);
+        try
+        {
+            button.click();
+            waitUntil(() -> menu.get() != null, "no menu created: " + tooltip);
+        }
+        finally
+        {
+            UIThreadRunnable.syncExec(stop);
+        }
+        return new SWTBotRootMenu(menu.get());
     }
 
     /** Waits until the active view has the title; the sidebar shows some of the titles, too. */
