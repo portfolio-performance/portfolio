@@ -136,7 +136,7 @@ public class ExtractedEntry
             }
             catch (UnsupportedOperationException e)
             {
-                // e.g. updates of security attributes: checked as extracted
+                // e.g. account transfers: checked as extracted
             }
         }
 

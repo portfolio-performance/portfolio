@@ -73,6 +73,11 @@ import name.abuchen.portfolio.money.Money;
         return securityCache.wasCreated(security);
     }
 
+    protected boolean isAmbiguous(Security security)
+    {
+        return securityCache.getAmbiguity(security).isPresent();
+    }
+
     @Override
     public List<Item> extract(int skipLines, List<String[]> rawValues, Map<String, Column> field2column,
                     List<Exception> errors)

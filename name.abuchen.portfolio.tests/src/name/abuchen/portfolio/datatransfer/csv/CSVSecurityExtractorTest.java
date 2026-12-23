@@ -465,6 +465,55 @@ public class CSVSecurityExtractorTest
         assertThat(updates.get(0).isFailure(), is(false));
     }
 
+    private void assertThatUpdatesAreExtractedForAmbiguousSecurity(Client client, String[]... rows)
+    {
+        var extractor = new CSVSecurityExtractor(client);
+        var errors = new ArrayList<Exception>();
+
+        var results = extractor.extract(0, Arrays.asList(rows), buildField2Column(extractor), errors);
+
+        assertThat(errors, empty());
+        assertThat(results.size(), is(2));
+
+        var securityItem = results.stream().filter(SecurityItem.class::isInstance).map(SecurityItem.class::cast)
+                        .findFirst().orElseThrow();
+        assertThat(securityItem.getAmbiguity().candidates(), is(client.getSecurities()));
+
+        var update = results.stream().filter(SecurityUpdateItem.class::isInstance).map(SecurityUpdateItem.class::cast)
+                        .findFirst().orElseThrow();
+        assertThat(update.getSecurity(), is(securityItem.getSecurity()));
+        assertThat(update.isFailure(), is(false));
+        assertThat(update.getUpdates(), is(List.of(new SecurityUpdate.NoteUpdate("Notiz"))));
+    }
+
+    @Test
+    public void testNoteIsKeptIfOnlyTheTickerSymbolMatches()
+    {
+        var security = new Security("SAP SE", CurrencyUnit.EUR);
+        security.setTickerSymbol("SAP.DE");
+        var client = new Client();
+        client.addSecurity(security);
+
+        assertThatUpdatesAreExtractedForAmbiguousSecurity(client,
+                        new String[] { "DE0007164600", "", "SAP.DE", "SAP", "EUR", "Notiz" });
+    }
+
+    @Test
+    public void testNoteIsKeptIfSeveralSecuritiesMatch()
+    {
+        var client = new Client();
+        for (var currency : List.of("EUR", "USD"))
+        {
+            var security = new Security("SAP SE " + currency, currency);
+            security.setIsin("DE0007164600");
+            client.addSecurity(security);
+        }
+
+        // the second row finds the placeholder of the first one
+        var row = new String[] { "DE0007164600", "", "", "SAP", "EUR", "Notiz" };
+        assertThatUpdatesAreExtractedForAmbiguousSecurity(client, row, row);
+    }
+
     @Test
     public void testBlankCellOnExistingSecurityPreservesValue() throws ParseException
     {

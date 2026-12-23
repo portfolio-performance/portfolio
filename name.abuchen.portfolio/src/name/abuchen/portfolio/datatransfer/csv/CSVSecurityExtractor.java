@@ -119,7 +119,7 @@ import name.abuchen.portfolio.online.impl.YahooFinanceQuoteFeed;
         // 2. for existing securities, collect changes into a deferred update item.
         //    use wasSecurityCreated (not the creation callback) so the 2nd row of a
         //    freshly created security is also treated as "new", not "existing"
-        if (!wasSecurityCreated(security))
+        if (!wasSecurityCreated(security) || isAmbiguous(security))
             collectUpdate(items, security, parsed, rawValues, field2column);
 
         getSecurityPrice(FieldCode.DATE, rawValues, field2column)
@@ -145,15 +145,18 @@ import name.abuchen.portfolio.online.impl.YahooFinanceQuoteFeed;
         // suppressed values separately from the applied updates.
         List<SecurityUpdate> rowUpdates = new ArrayList<>();
 
+        // the user has yet to choose the security, so there is no stored value
+        var hasNoBaseline = isAmbiguous(security);
+
         for (SecurityUpdate.AttributeUpdate u : attributeUpdates)
         {
             Object current = security.getAttributes().get(u.type());
-            if (!Objects.equals(current, u.value()))
+            if (hasNoBaseline || !Objects.equals(current, u.value()))
                 rowUpdates.add(u);
         }
 
         var note = getText(FieldCode.NOTE, rawValues, field2column);
-        if (note != null && !Objects.equals(note, security.getNote()))
+        if (note != null && (hasNoBaseline || !Objects.equals(note, security.getNote())))
             rowUpdates.add(new SecurityUpdate.NoteUpdate(note));
 
         if (rowUpdates.isEmpty())
