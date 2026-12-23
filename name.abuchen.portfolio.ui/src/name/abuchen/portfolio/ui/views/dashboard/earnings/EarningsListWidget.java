@@ -548,7 +548,7 @@ public class EarningsListWidget extends WidgetDelegate<Model>
     @Override
     public void update(Model model)
     {
-        this.labelTitle.setText(getWidget().getLabel());
+        this.labelTitle.setText(TextUtil.tooltip(getWidget().getLabel()));
         this.labelYear.setText(String.valueOf(model.getYear()));
         this.labelSum.setText(Values.Money.format(model.sum, getClient().getBaseCurrency()));
         ExpansionSetting expansion = get(ExpansionSettingConfig.class).getValue();
