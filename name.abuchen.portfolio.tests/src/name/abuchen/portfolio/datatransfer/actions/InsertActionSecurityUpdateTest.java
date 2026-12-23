@@ -77,11 +77,19 @@ public class InsertActionSecurityUpdateTest
         assertThat(security.getNote(), is("keep me")); // untouched
     }
 
-    @Test(expected = UnsupportedOperationException.class)
-    public void testSetSecurityThrows()
+    @Test
+    public void testUpdatesAreAppliedToTheChosenSecurity()
     {
-        var item = new SecurityUpdateItem(new Security("A", CurrencyUnit.EUR), new ArrayList<>());
-        item.setSecurity(new Security("B", CurrencyUnit.EUR));
+        var extracted = new Security("A", CurrencyUnit.EUR);
+        var chosen = new Security("B", CurrencyUnit.EUR);
+        List<SecurityUpdate> updates = List.of(new NoteUpdate("note"));
+
+        var item = new SecurityUpdateItem(extracted, updates);
+        item.setSecurity(chosen);
+        item.apply(new InsertAction(new Client()), null);
+
+        assertThat(chosen.getNote(), is("note"));
+        assertThat(extracted.getNote(), is(nullValue()));
     }
 
     @Test
