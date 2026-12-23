@@ -164,7 +164,9 @@ public class DropDown extends ContributionItem
     @Override
     public void fill(ToolBar parent, int index)
     {
-        if (widget != null || parent == null)
+        // ToolBarManager disposes the widget of a removed item without
+        // disposing the item, so a re-added item must fill again
+        if ((widget != null && !widget.isDisposed()) || parent == null)
             return;
 
         ToolItem ti = new ToolItem(parent, style, index);

@@ -2455,6 +2455,40 @@ public class ComdirectPDFExtractorTest
     }
 
     @Test
+    public void testVerkaufMitSteuerbehandlung26()
+    {
+        var extractor = new ComdirectPDFExtractor(new Client());
+
+        var errors = new ArrayList<Exception>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "VerkaufMitSteuerbehandlung26.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("XS0222524372"), hasWkn("A0E6FU"), hasTicker(null), //
+                        hasName("Südzucker Intl Finance B.V. EO-FLR Bonds 2005(15/Und.)"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check buy sell transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2024-01-15T09:07"), hasShares(210.00), //
+                        hasSource("VerkaufMitSteuerbehandlung26.txt"), //
+                        hasNote("Ord.-Nr.: 371118348421-378 | R.-Nr.: 911883023167Rr21 | Stückzins 19 Tage 77,86 EUR"), //
+                        hasAmount("EUR", 20542.98), hasGrossValue("EUR", 20617.96), //
+                        hasTaxes("EUR", 12.64 + 0.69), hasFees("EUR", 2.90 + 56.25 + 2.50))));
+    }
+
+    @Test
     public void testWertpapierSteuerbehandlungOhneVerkauf01()
     {
         var extractor = new ComdirectPDFExtractor(new Client());
@@ -9056,6 +9090,33 @@ public class ComdirectPDFExtractorTest
         // assert transactions
         assertThat(results, hasItem(deposit(hasDate("2017-02-23"), hasAmount("EUR", 200.00), //
                         hasSource("Finanzreport15.txt"), hasNote("Sparplan"))));
+    }
+
+    @Test
+    public void testFinanzreport16()
+    {
+        var extractor = new ComdirectPDFExtractor(new Client());
+
+        var errors = new ArrayList<Exception>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Finanzreport16.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(2L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // assert transactions
+        assertThat(results, hasItem(removal(hasDate("2026-11-03"), hasAmount("EUR", 500.00), //
+                        hasSource("Finanzreport16.txt"), hasNote("Lastschrift"))));
+
+        assertThat(results, hasItem(deposit(hasDate("2026-11-04"), hasAmount("EUR", 26.59), //
+                        hasSource("Finanzreport16.txt"), hasNote("Übertrag"))));
     }
 
     @Test

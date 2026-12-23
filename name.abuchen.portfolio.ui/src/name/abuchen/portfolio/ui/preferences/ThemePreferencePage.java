@@ -136,7 +136,7 @@ public final class ThemePreferencePage extends PreferencePage
             public String getText(Object element)
             {
                 int size = (Integer) element;
-                String label = size == -1 ? Messages.LabelDefaultFontSize : String.valueOf(size) + "px"; //$NON-NLS-1$
+                String label = size == -1 ? Messages.LabelDefaultFontSize : String.valueOf(size) + "pt"; //$NON-NLS-1$
 
                 if (size == systemFontSize)
                     label += " (" + Messages.LabelDefaultFontSize + ")"; //$NON-NLS-1$ //$NON-NLS-2$
@@ -272,7 +272,7 @@ public final class ThemePreferencePage extends PreferencePage
         {
             String customCSS = Files.readString(getPathToCustomCSS());
 
-            Pattern p = Pattern.compile("font-size: (\\d+)px;"); //$NON-NLS-1$
+            Pattern p = Pattern.compile("font-size: (\\d+)p[xt];"); //$NON-NLS-1$
             Matcher m = p.matcher(customCSS);
 
             if (!m.find())
@@ -311,10 +311,10 @@ public final class ThemePreferencePage extends PreferencePage
                 else if (Platform.OS_LINUX.equals(Platform.getOS()))
                     delta = new int[] { 1, 10, -1 }; // linux
 
-                css = String.format("* { font-size: %dpx;}%n" //$NON-NLS-1$
-                                + ".heading1 { font-size: %dpx; }%n" //$NON-NLS-1$
-                                + ".kpi { font-size: %dpx; }%n" //$NON-NLS-1$
-                                + ".datapoint { font-size: %dpx; }", //$NON-NLS-1$
+                css = String.format("* { font-size: %dpt;}%n" //$NON-NLS-1$
+                                + ".heading1 { font-size: %dpt; }%n" //$NON-NLS-1$
+                                + ".kpi { font-size: %dpt; }%n" //$NON-NLS-1$
+                                + ".datapoint { font-size: %dpt; }", //$NON-NLS-1$
                                 fontSize, fontSize + delta[0], fontSize + delta[1], fontSize + delta[2]);
             }
 

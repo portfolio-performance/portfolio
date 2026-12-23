@@ -1,0 +1,41 @@
+PDFBox Version: 3.0.8
+Portfolio Performance Version: 0.91.0
+System: linux | x86_64 | 25.0.5.1+2-1-26.04.1-Ubuntu | Ubuntu
+-----------------------------------------
+Postfach 11 08 48 · 10838 Berlin  
+Depotnummer
+ 9211893129
+ Kundennummer 5390754633
+ JePvbFmK toLAZUE
+Auftragsnummer 257592/39.00
+Herrn Datum 12.11.2026
+acSnlOlF ImxTFVR Ihr Berater BeratungsCenter
+pWCDiMJTpJrH. 90 VORQwjTcQHnpuF
+38270 zXJJYR Telefon 030/869-86969
+Rechnungsnummer W00551-0000266901/26
+Umsatzsteuer-ID DE345337710 
+ 
+Wertpapier Abrechnung Kauf 
+Nominale Wertpapierbezeichnung ISIN (WKN)
+Stück 150 VANECK MSTR.DM DIVIDEND.UC.ETF NL0011683594 (A2JAHJ)
+AANDELEN OOP TOONDER O.N. 
+Handels-/Ausführungsplatz Tradegate (Best Execution)
+Börsensegment XGAT
+Market-Order
+Limit billigst
+Schlusstag/-Zeit 12.11.2026 12:37:39 Auftraggeber ZRibRLPI YjEwNjd
+Ausführungskurs 57,25 EUR Auftragserteilung/ -ort Online-Banking
+Girosammeldepot Sammelurkunde/-eintragung
+Kurswert 8.587,50- EUR
+Provision 0,95- EUR
+Ausmachender Betrag 8.588,45- EUR
+ 
+Den Gegenwert buchen wir mit Valuta 16.11.2026 zu Lasten des Kontos 1342006736
+(IBAN DE02 1005 0000 9869 0679 43), BLZ 10050000 (BIC BELADEBEXXX).
+Die Wertpapiere schreiben wir Ihrem Depotkonto gut.
+Sofern keine Umsatzsteuer ausgewiesen ist, handelt es sich um eine umsatzsteuerbefreite Finanzdienstleistung. 
+ 
+Für das Geschäft wurde keine Anlageberatung erbracht.
+Dieses Dokument wurde maschinell erstellt und wird nicht unterschrieben.
+9058.95840114.5633580sZ15  
+
