@@ -37,6 +37,7 @@ import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.online.QuoteFeedData;
 import name.abuchen.portfolio.online.QuoteFeedException;
 import name.abuchen.portfolio.online.RateLimitExceededException;
+import name.abuchen.portfolio.util.RetryAfter;
 import name.abuchen.portfolio.util.TradeCalendarManager;
 import name.abuchen.portfolio.util.WebAccess;
 import name.abuchen.portfolio.util.WebAccess.WebAccessException;
@@ -185,7 +186,7 @@ public final class PortfolioPerformanceFeed implements QuoteFeed
             switch (e.getHttpErrorCode())
             {
                 case HttpStatus.SC_TOO_MANY_REQUESTS:
-                    throw new RateLimitExceededException(Duration.ofMinutes(1),
+                    throw new RateLimitExceededException(RetryAfter.from(e).orElse(Duration.ofMinutes(1)),
                                     MessageFormat.format(Messages.MsgRateLimitExceeded, getName()));
                 case HttpStatus.SC_NOT_FOUND, HttpStatus.SC_FORBIDDEN:
                     throw new FeedConfigurationException();
@@ -364,7 +365,7 @@ public final class PortfolioPerformanceFeed implements QuoteFeed
             switch (e.getHttpErrorCode())
             {
                 case HttpStatus.SC_TOO_MANY_REQUESTS:
-                    throw new RateLimitExceededException(Duration.ofMinutes(1),
+                    throw new RateLimitExceededException(RetryAfter.from(e).orElse(Duration.ofMinutes(1)),
                                     MessageFormat.format(Messages.MsgRateLimitExceeded, getName()));
                 case HttpStatus.SC_NOT_FOUND, HttpStatus.SC_FORBIDDEN:
                     throw new FeedConfigurationException();

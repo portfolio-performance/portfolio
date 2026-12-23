@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
@@ -26,6 +27,7 @@ import name.abuchen.portfolio.model.SecurityProperty;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.online.QuoteFeedException;
 import name.abuchen.portfolio.online.RateLimitExceededException;
+import name.abuchen.portfolio.util.Pair;
 import name.abuchen.portfolio.util.WebAccess;
 import name.abuchen.portfolio.util.WebAccess.WebAccessException;
 
@@ -188,6 +190,27 @@ public class CoinGeckoQuoteFeedTest
 
         assertThrows(RateLimitExceededException.class, () -> feed.getHistoricalQuotes(security, false));
         assertThat(feed.urls.size(), is(2));
+    }
+
+    @Test
+    public void testRateLimitUsesTimeRequestedByServer()
+    {
+        var feed = new ReplayFeed(new WebAccessException("HTTP 429", 429, List.of(new Pair<>("retry-after", "60")),
+                        null));
+
+        var exception = assertThrows(RateLimitExceededException.class,
+                        () -> feed.getHistoricalQuotes(security, false));
+        assertThat(exception.getRetryAfter(), is(Duration.ofSeconds(61)));
+    }
+
+    @Test
+    public void testRateLimitWithoutHeaderUsesDefault()
+    {
+        var feed = new ReplayFeed(error(429, null));
+
+        var exception = assertThrows(RateLimitExceededException.class,
+                        () -> feed.getHistoricalQuotes(security, false));
+        assertThat(exception.getRetryAfter(), is(Duration.ofSeconds(30)));
     }
 
     @Test

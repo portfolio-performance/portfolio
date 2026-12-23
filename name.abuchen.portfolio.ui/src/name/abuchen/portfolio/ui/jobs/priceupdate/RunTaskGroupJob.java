@@ -1,8 +1,11 @@
 package name.abuchen.portfolio.ui.jobs.priceupdate;
 
 import java.text.MessageFormat;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
@@ -14,9 +17,24 @@ import name.abuchen.portfolio.online.FeedConfigurationException;
 import name.abuchen.portfolio.online.RateLimitExceededException;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
+import name.abuchen.portfolio.util.RetryAfter;
 
-/* package */ final class RunTaskGroupJob extends Job
+/* package */ class RunTaskGroupJob extends Job
 {
+    /**
+     * Number of consecutive retries before failing permanently.
+     */
+    /* package */ static final int MAX_RETRIES = 3;
+
+    /**
+     * Give up if the server asks to wait for more than two minutes, for example
+     * because a daily quota is used up. Includes the margin that is added to
+     * the time requested by the server.
+     */
+    private static final Duration MAX_RETRY_AFTER = Duration.ofMinutes(2).plus(RetryAfter.MARGIN);
+
+    private final CountDownLatch canceled = new CountDownLatch(1);
+
     private final List<Task> tasks;
     private final PriceUpdateRequest request;
 
@@ -30,20 +48,32 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
     }
 
     @Override
+    protected void canceling()
+    {
+        canceled.countDown();
+    }
+
+    /**
+     * Waits for the given duration. Returns early if the job is canceled.
+     */
+    /* package */ void pause(Duration duration) throws InterruptedException
+    {
+        canceled.await(duration.toMillis(), TimeUnit.MILLISECONDS); // NOSONAR
+    }
+
+    @Override
     protected IStatus run(IProgressMonitor monitor)
     {
         // create a mutable copy
         var candidates = new ArrayList<Task>(tasks);
 
-        // number of attempts before failing permanently
-
-        // this is not 100% correct because the list of tasks could contain
-        // different feeds. However, for now only CoinGecko has a different
-        // number of attempts and CoinGecko is grouped into one list
-        int maxAttempts = tasks.getFirst().getFeed().getMaxRateLimitAttempts();
+        int retriesLeft = MAX_RETRIES;
 
         while (!candidates.isEmpty())
         {
+            if (monitor.isCanceled())
+                return Status.CANCEL_STATUS;
+
             var task = candidates.removeFirst();
 
             task.status.setStatus(UpdateStatus.LOADING, null);
@@ -51,6 +81,8 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
             try
             {
                 var status = task.update();
+
+                retriesLeft = MAX_RETRIES;
 
                 task.status.setStatus(status, null);
 
@@ -70,6 +102,9 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
             }
             catch (FeedConfigurationException e)
             {
+                // the server did respond, hence the limit is not exceeded
+                retriesLeft = MAX_RETRIES;
+
                 task.security.getEphemeralData().setHasPermanentError();
                 task.status.setStatus(UpdateStatus.ERROR, e.getMessage());
 
@@ -78,23 +113,26 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
             }
             catch (RateLimitExceededException e)
             {
-                maxAttempts--;
+                var retryAfter = e.getRetryAfter();
 
-                if (maxAttempts >= 0 && e.getRetryAfter().isPositive())
+                if (retriesLeft > 0 && retryAfter.isPositive() && retryAfter.compareTo(MAX_RETRY_AFTER) <= 0)
                 {
+                    retriesLeft--;
+
                     // add candidate back to the list to retry later
                     candidates.addFirst(task);
 
                     task.status.setStatus(UpdateStatus.WAITING, MessageFormat.format(
-                                    Messages.MsgRateLimitExceededAndRetrying, task.security.getName(), maxAttempts));
+                                    Messages.MsgRateLimitExceededAndRetrying, task.security.getName(), retriesLeft));
 
                     try
                     {
-                        Thread.sleep(e.getRetryAfter().toMillis());
+                        pause(retryAfter);
                     }
                     catch (InterruptedException ie)
                     {
                         Thread.currentThread().interrupt();
+                        return Status.CANCEL_STATUS;
                     }
                 }
                 else
@@ -111,6 +149,8 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
             }
             catch (Exception e)
             {
+                retriesLeft = MAX_RETRIES;
+
                 task.status.setStatus(UpdateStatus.ERROR, e.getMessage());
                 PortfolioPlugin.log(e);
             }

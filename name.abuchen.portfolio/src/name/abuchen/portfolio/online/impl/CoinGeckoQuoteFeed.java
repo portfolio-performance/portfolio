@@ -34,6 +34,7 @@ import name.abuchen.portfolio.online.QuoteFeedData;
 import name.abuchen.portfolio.online.QuoteFeedException;
 import name.abuchen.portfolio.online.RateLimitExceededException;
 import name.abuchen.portfolio.online.SecuritySearchProvider.ResultItem;
+import name.abuchen.portfolio.util.RetryAfter;
 import name.abuchen.portfolio.util.WebAccess;
 import name.abuchen.portfolio.util.WebAccess.WebAccessException;
 
@@ -181,12 +182,6 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     public String getGroupingCriterion(Security security)
     {
         return getHost();
-    }
-
-    @Override
-    public int getMaxRateLimitAttempts()
-    {
-        return 30;
     }
 
     @Override
@@ -364,7 +359,7 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
         catch (WebAccessException e)
         {
             if (e.getHttpErrorCode() == HttpStatus.SC_TOO_MANY_REQUESTS)
-                throw new RateLimitExceededException(Duration.ofSeconds(30),
+                throw new RateLimitExceededException(RetryAfter.from(e).orElse(Duration.ofSeconds(30)),
                                 MessageFormat.format(Messages.MsgRateLimitExceeded, getName()));
 
             data.addError(e);
