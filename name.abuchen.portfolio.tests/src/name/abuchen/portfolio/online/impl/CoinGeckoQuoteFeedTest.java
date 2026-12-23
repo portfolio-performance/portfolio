@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
 
@@ -77,6 +78,14 @@ public class CoinGeckoQuoteFeedTest
             if (response instanceof IOException e)
                 throw e;
             return (String) response;
+        }
+
+        @Override
+        String requestCoinList()
+        {
+            return """
+                            [{"id":"ethereum","symbol":"eth","name":"Ethereum"}]
+                            """;
         }
     }
 
@@ -223,6 +232,79 @@ public class CoinGeckoQuoteFeedTest
         var exception = assertThrows(RateLimitExceededException.class,
                         () -> feed.getHistoricalQuotes(security, false));
         assertThat(exception.getRetryAfter(), is(Duration.ofSeconds(30)));
+    }
+
+    private static Security coin(String coinId)
+    {
+        var coin = new Security(coinId, "EUR");
+        coin.setTickerSymbol("ETH");
+        coin.setPropertyValue(SecurityProperty.Type.FEED, CoinGeckoQuoteFeed.COINGECKO_COIN_ID, coinId);
+        return coin;
+    }
+
+    @Test
+    public void testWithoutKeyOnlyFiveRequestsAreSentAtOnce() throws QuoteFeedException
+    {
+        var feed = new ReplayFeed(PRICES, PRICES, PRICES, PRICES, PRICES);
+
+        for (int i = 0; i < 5; i++)
+            feed.getHistoricalQuotes(coin("coin" + i), false);
+
+        var exception = assertThrows(RateLimitExceededException.class,
+                        () -> feed.getHistoricalQuotes(coin("coin5"), false));
+
+        assertThat(feed.urls.size(), is(5));
+        assertTrue(exception.getRetryAfter().compareTo(Duration.ofSeconds(30)) > 0);
+        assertTrue(exception.getRetryAfter().compareTo(Duration.ofSeconds(61)) <= 0);
+    }
+
+    @Test
+    public void testWithoutKeyCoinListCountsTowardsLimit() throws QuoteFeedException
+    {
+        var feed = new ReplayFeed(PRICES, PRICES, PRICES, PRICES);
+
+        var withoutId = new Security("Ethereum", "EUR");
+        withoutId.setTickerSymbol("ETH");
+        feed.getHistoricalQuotes(withoutId, false);
+        assertThat(feed.urls.get(0), containsString("/coins/ethereum/"));
+
+        for (int i = 0; i < 3; i++)
+            feed.getHistoricalQuotes(coin("coin" + i), false);
+
+        assertThrows(RateLimitExceededException.class, () -> feed.getHistoricalQuotes(coin("coin3"), false));
+        assertThat(feed.urls.size(), is(4));
+    }
+
+    private static void assertRequestsSentAtOnce(ReplayFeed feed, int permits) throws QuoteFeedException
+    {
+        for (int i = 0; i < permits; i++)
+            feed.getHistoricalQuotes(coin("coin" + i), false);
+
+        assertThat(feed.urls.size(), is(permits));
+
+        assertThrows(RateLimitExceededException.class,
+                        () -> feed.getHistoricalQuotes(coin("coin" + permits), false));
+        assertThat(feed.urls.size(), is(permits));
+    }
+
+    @Test
+    public void testWithDemoKeyNinetyRequestsAreSentAtOnce() throws QuoteFeedException
+    {
+        var feed = new ReplayFeed(Collections.nCopies(90, PRICES).toArray());
+        feed.setDemoApiKey("key");
+
+        assertRequestsSentAtOnce(feed, 90);
+    }
+
+    @Test
+    public void testWithPlan250RequestsAreSentAtOnce() throws QuoteFeedException
+    {
+        var feed = paidFeed(Collections.nCopies(250, PRICES).toArray());
+
+        // the paid plan takes precedence
+        feed.setDemoApiKey("demo");
+
+        assertRequestsSentAtOnce(feed, 250);
     }
 
     @Test

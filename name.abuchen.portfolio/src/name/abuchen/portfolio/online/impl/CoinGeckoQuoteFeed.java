@@ -21,8 +21,6 @@ import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.JSONValue;
 
-import com.google.common.util.concurrent.RateLimiter;
-
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.PortfolioLog;
 import name.abuchen.portfolio.model.LatestSecurityPrice;
@@ -37,6 +35,7 @@ import name.abuchen.portfolio.online.SecuritySearchProvider.ResultItem;
 import name.abuchen.portfolio.util.RetryAfter;
 import name.abuchen.portfolio.util.WebAccess;
 import name.abuchen.portfolio.util.WebAccess.WebAccessException;
+import name.abuchen.portfolio.util.WindowRateLimiter;
 
 /**
  * Load prices from CoinGecko.
@@ -91,19 +90,17 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     public static final String ID = "COINGECKO"; //$NON-NLS-1$
     public static final String COINGECKO_COIN_ID = "COINGECKOCOINID"; //$NON-NLS-1$
 
-    // Even though the CoinGecko documentation states that the free version
-    // allows 5 to 10 requests per minute depending on the global use of the
-    // API. We still see errors on 9.5 calls per minute, but we retry anyway
-    private static final double RATE_LIMIT_FREE = 9.5 / 60;
+    // Without an API key, CoinGecko permits about 5 calls per minute and IP
+    // address, see https://docs.coingecko.com/docs/keyless-public-api
+    private static final int RATE_LIMIT_KEYLESS = 5;
 
-    // The CoinGecko web site reads: To get a stable rate limit of 30 calls per
-    // minute, please register a demo account.
-    private static final double RATE_LIMIT_DEMO = 30.0 / 60;
+    // stay below the limit of 100 calls per minute for demo accounts
+    private static final int RATE_LIMIT_DEMO = 90;
 
-    // According to the web page, the rate limit for paid subscriptions starts
-    // with 500 calls per minute. From the experience with the rate limit of the
-    // free version, we define a conservative limit
-    private static final double RATE_LIMIT_PLAN = 250.0 / 60;
+    // stay below the limit of 300 calls per minute for the Basic plan
+    private static final int RATE_LIMIT_PLAN = 250;
+
+    private static final Duration RATE_LIMIT_WINDOW = Duration.ofMinutes(1).plus(RetryAfter.MARGIN);
 
     private static final int MAX_DAYS_WITHOUT_PLAN = 365;
 
@@ -115,7 +112,7 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     private String apiKey;
     private String demoApiKey;
 
-    private RateLimiter rateLimiter = RateLimiter.create(RATE_LIMIT_FREE);
+    private WindowRateLimiter rateLimiter = new WindowRateLimiter(RATE_LIMIT_KEYLESS, RATE_LIMIT_WINDOW);
 
     private final PageCache<ResponseData> cache = new PageCache<>(Duration.ofMinutes(1));
 
@@ -136,25 +133,25 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     public void setApiKey(String apiKey)
     {
         this.apiKey = apiKey;
-
-        if (hasPlan())
-            rateLimiter = RateLimiter.create(RATE_LIMIT_PLAN);
-        else if (hasDemoAccount())
-            rateLimiter = RateLimiter.create(RATE_LIMIT_DEMO);
-        else
-            rateLimiter = RateLimiter.create(RATE_LIMIT_FREE);
+        updateRateLimiter();
     }
 
     public void setDemoApiKey(String demoApiKey)
     {
         this.demoApiKey = demoApiKey;
+        updateRateLimiter();
+    }
+
+    private void updateRateLimiter()
+    {
+        int permits = RATE_LIMIT_KEYLESS;
 
         if (hasPlan())
-            rateLimiter = RateLimiter.create(RATE_LIMIT_PLAN);
+            permits = RATE_LIMIT_PLAN;
         else if (hasDemoAccount())
-            rateLimiter = RateLimiter.create(RATE_LIMIT_DEMO);
-        else
-            rateLimiter = RateLimiter.create(RATE_LIMIT_FREE);
+            permits = RATE_LIMIT_DEMO;
+
+        rateLimiter = new WindowRateLimiter(permits, RATE_LIMIT_WINDOW);
     }
 
     /**
@@ -375,8 +372,9 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     private ResponseData fetchMarketChart(String coinGeckoId, String currencyCode, long days)
                     throws QuoteFeedException, IOException, URISyntaxException
     {
-        if (!rateLimiter.tryAcquire(Duration.ofSeconds(30)))
-            throw new RateLimitExceededException(Duration.ofSeconds(10),
+        var retryAfter = rateLimiter.tryAcquire();
+        if (retryAfter.isPositive())
+            throw new RateLimitExceededException(retryAfter,
                             MessageFormat.format(Messages.MsgRateLimitExceeded, getName()));
 
         String endpoint = "/api/v3/coins/" + coinGeckoId + "/market_chart"; //$NON-NLS-1$ //$NON-NLS-2$
@@ -452,6 +450,9 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     {
         if (coins == null)
         {
+            // counts towards the limit, but must not fail the instrument search
+            rateLimiter.record();
+
             var extracted = extractCoins(requestCoinList());
 
             // do not cache a rejected response - for example the error object
