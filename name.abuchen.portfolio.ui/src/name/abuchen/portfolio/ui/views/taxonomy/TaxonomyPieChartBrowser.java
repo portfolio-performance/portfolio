@@ -14,6 +14,7 @@ import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
+import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.EmbeddedBrowser;
 import name.abuchen.portfolio.ui.util.EmbeddedBrowser.ItemSelectedFunction;
 import name.abuchen.portfolio.ui.views.IPieChart;
@@ -89,7 +90,7 @@ public class TaxonomyPieChartBrowser implements IPieChart
             {
                 buffer.append("{\"uuid\":\"\",\"name\":\"\",\"caption\":\"\",");
                 buffer.append("\"value\":").append(node.getActual().getAmount());
-                buffer.append(",\"color\":\"#FFFFFF\"");
+                buffer.append(",\"color\":\"none\"");
             }
             else
             {
@@ -102,8 +103,11 @@ public class TaxonomyPieChartBrowser implements IPieChart
                                 .append(totalPercentage)
                                 .append(")\",");
                 buffer.append("\"value\":").append(node.getActual().getAmount());
+                var rgb = Colors.ensureVisible(
+                                ColorConversion.hex2RGB(node.isAssignment() ? nodeColor : node.getColor()));
                 buffer.append(",\"color\":\"")
-                                .append(node.isAssignment() ? ColorConversion.brighter(nodeColor) : node.getColor())
+                                .append(ColorConversion
+                                                .toHex(node.isAssignment() ? ColorConversion.brighter(rgb) : rgb))
                                 .append("\"");
             }
 

@@ -26,7 +26,7 @@ public class IndicatorWidget<N> extends AbstractIndicatorWidget<N>
     {
         private Widget widget;
         private DashboardData dashboardData;
-        private Values<N> formatter;
+        private Function<N, String> formatter;
         private BiFunction<DataSeries, Interval, N> provider;
         private BiFunction<DataSeries, Interval, String> tooltip;
         private boolean supportsBenchmarks = true;
@@ -41,6 +41,11 @@ public class IndicatorWidget<N> extends AbstractIndicatorWidget<N>
         }
 
         Builder<N> with(Values<N> formatter)
+        {
+            return withFormatter(formatter::format);
+        }
+
+        Builder<N> withFormatter(Function<N, String> formatter)
         {
             this.formatter = formatter;
             return this;
@@ -99,7 +104,7 @@ public class IndicatorWidget<N> extends AbstractIndicatorWidget<N>
         }
     }
 
-    private Values<N> formatter;
+    private Function<N, String> formatter;
     private BiFunction<DataSeries, Interval, N> provider;
     private BiFunction<DataSeries, Interval, String> tooltip;
 
@@ -119,7 +124,13 @@ public class IndicatorWidget<N> extends AbstractIndicatorWidget<N>
         return new IndicatorWidget.Builder<>(widget, dashboardData);
     }
 
-    void setFormatter(Values<N> formatter)
+    static String formatRatio(double ratio)
+    {
+        // a ratio is not defined if its divisor is zero
+        return Double.isFinite(ratio) ? Values.PercentPlain.format(ratio) : "-"; //$NON-NLS-1$
+    }
+
+    void setFormatter(Function<N, String> formatter)
     {
         this.formatter = formatter;
     }
@@ -169,12 +180,12 @@ public class IndicatorWidget<N> extends AbstractIndicatorWidget<N>
         }
         else if (value instanceof Number number)
         {
-            indicator.setText(formatter.format(value));
+            indicator.setText(formatter.apply(value));
             isNegative = number.doubleValue() < 0;
         }
         else
         {
-            indicator.setText(formatter.format(value));
+            indicator.setText(formatter.apply(value));
         }
 
         if (isValueColored)
