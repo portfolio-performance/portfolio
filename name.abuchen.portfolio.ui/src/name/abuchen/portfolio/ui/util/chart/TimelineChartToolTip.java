@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -22,10 +23,13 @@ import org.eclipse.jface.resource.JFaceResources;
 import org.eclipse.jface.resource.LocalResourceManager;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.Font;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.layout.RowData;
 import org.eclipse.swt.layout.RowLayout;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swtchart.Chart;
@@ -36,6 +40,7 @@ import org.eclipse.swtchart.ISeries;
 
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.util.swt.ColoredLabel;
 import name.abuchen.portfolio.util.Pair;
 
@@ -56,6 +61,7 @@ public class TimelineChartToolTip extends AbstractChartToolTip
     private Label dateValueLabel;
     private final List<Row> rows = new ArrayList<>();
     private final List<Label> extraInfoLabels = new ArrayList<>();
+    private String highlightedSeriesId;
 
     private record Row(String seriesId, Color color, Label value, Format format)
     {
@@ -68,6 +74,8 @@ public class TimelineChartToolTip extends AbstractChartToolTip
      * flickering.
      */
     private String showToolTipOnlyForDatesInThisDataSeries = null;
+
+    private static final int FRAME_WIDTH = 2;
 
     private Set<String> excludeFromTooltip = new HashSet<>();
 
@@ -232,6 +240,10 @@ public class TimelineChartToolTip extends AbstractChartToolTip
         if (isAltPressed())
             Collections.sort(values, (l, r) -> r.getValue().compareTo(l.getValue()));
 
+        Control[] highlightedRow = null;
+        String highlighted = getHighlightedSeriesId();
+        highlightedSeriesId = highlighted;
+
         for (Pair<ISeries<?>, Double> value : values)
         {
             ISeries<?> series = value.getKey();
@@ -254,6 +266,37 @@ public class TimelineChartToolTip extends AbstractChartToolTip
             GridDataFactory.fillDefaults().align(SWT.END, SWT.FILL).applyTo(right);
 
             rows.add(new Row(series.getId(), color, right, valueFormat));
+
+            if (series.getId().equals(highlighted))
+            {
+                highlightedRow = new Control[] { cl, right };
+
+                // set the font so that the size is measured with it; the CSS class too,
+                // because the theme engine styles the labels later and resets the font
+                Font bold = resourceManager.create(FontDescriptor.createFrom(cl.getFont()).setStyle(SWT.BOLD));
+                for (Control control : new Control[] { cl, right })
+                {
+                    control.setFont(bold);
+                    control.setData(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.BOLD);
+                }
+            }
+        }
+
+        if (highlightedRow != null)
+        {
+            // painted by the parent, to close the gap between the two cells
+            Control[] row = highlightedRow;
+            data.addPaintListener(e -> {
+                Rectangle frame = row[0].getBounds().union(row[1].getBounds());
+                frame.x -= FRAME_WIDTH / 2;
+                frame.y -= FRAME_WIDTH / 2;
+                frame.width += FRAME_WIDTH;
+                frame.height += FRAME_WIDTH;
+
+                e.gc.setForeground(data.getForeground());
+                e.gc.setLineWidth(FRAME_WIDTH);
+                e.gc.drawRectangle(frame);
+            });
         }
 
         updateExtraInfo(container, getFocusedObject());
@@ -287,7 +330,7 @@ public class TimelineChartToolTip extends AbstractChartToolTip
         if (isAltPressed())
             Collections.sort(values, (l, r) -> r.getValue().compareTo(l.getValue()));
 
-        if (values.size() != rows.size())
+        if (values.size() != rows.size() || !Objects.equals(getHighlightedSeriesId(), highlightedSeriesId))
             return false;
 
         for (int ii = 0; ii < values.size(); ii++)
@@ -340,8 +383,19 @@ public class TimelineChartToolTip extends AbstractChartToolTip
 
     private Color colorOf(ISeries<?> series)
     {
-        return series instanceof ILineSeries<?> lineSeries ? lineSeries.getLineColor()
-                        : ((IBarSeries<?>) series).getBarColor();
+        if (series instanceof ILineSeries<?> lineSeries)
+        {
+            // highlighted and dimmed lines have other colors than their data series
+            return getChart() instanceof TimelineChart timelineChart ? timelineChart.getOriginalLineColor(lineSeries)
+                            : lineSeries.getLineColor();
+        }
+
+        return ((IBarSeries<?>) series).getBarColor();
+    }
+
+    private String getHighlightedSeriesId()
+    {
+        return getChart() instanceof TimelineChart timelineChart ? timelineChart.getHighlightedSeriesId() : null;
     }
 
     private List<Pair<ISeries<?>, Double>> computeValues(ISeries<?>[] allSeries)

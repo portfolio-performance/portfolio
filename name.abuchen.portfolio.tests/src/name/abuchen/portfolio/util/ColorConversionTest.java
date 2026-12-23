@@ -118,4 +118,51 @@ public class ColorConversionTest
         float[] brightness2 = rgb2.getHSB();
         assertTrue(brightness2[2] > brightness1[2]);
     }
+
+    @Test
+    public void testLuminance()
+    {
+        assertEquals(0f, ColorConversion.luminance(new RGB(0, 0, 0)), 1e-6f);
+        assertEquals(1f, ColorConversion.luminance(new RGB(255, 255, 255)), 1e-6f);
+        assertEquals(0.2126f, ColorConversion.luminance(new RGB(255, 0, 0)), 1e-6f);
+        assertEquals(0.7152f, ColorConversion.luminance(new RGB(0, 255, 0)), 1e-6f);
+        assertEquals(0.0722f, ColorConversion.luminance(new RGB(0, 0, 255)), 1e-6f);
+        assertEquals(0.2159f, ColorConversion.luminance(new RGB(128, 128, 128)), 1e-4f);
+    }
+
+    @Test
+    public void testLinearUsesTheLinearSegmentForDarkChannels()
+    {
+        assertEquals(10 / 255f / 12.92f, ColorConversion.linear(10), 1e-6f);
+    }
+
+    @Test
+    public void testBrightnessForIsTheLowestThatReachesTheLuminance()
+    {
+        float brightness = ColorConversion.brightnessFor(30f, 0.5f, 0.3f);
+
+        assertTrue(ColorConversion.luminance(new RGB(30f, 0.5f, brightness)) >= 0.3f);
+        assertTrue(ColorConversion.luminance(new RGB(30f, 0.5f, brightness - 0.01f)) < 0.3f);
+    }
+
+    @Test
+    public void testBrightnessForIsFullIfTheLuminanceCannotBeReached()
+    {
+        assertEquals(1f, ColorConversion.brightnessFor(240f, 1f, 0.5f), 0f);
+    }
+
+    @Test
+    public void testSaturationForKeepsTheSaturationIfTheLuminanceCanBeReached()
+    {
+        assertEquals(0.5f, ColorConversion.saturationFor(30f, 0.5f, 0.3f), 0f);
+    }
+
+    @Test
+    public void testSaturationForIsTheHighestThatReachesTheLuminance()
+    {
+        float saturation = ColorConversion.saturationFor(240f, 1f, 0.5f);
+
+        assertTrue(ColorConversion.luminance(new RGB(240f, saturation, 1f)) >= 0.5f);
+        assertTrue(ColorConversion.luminance(new RGB(240f, saturation + 0.01f, 1f)) < 0.5f);
+    }
 }

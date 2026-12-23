@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import org.eclipse.jface.action.Action;
@@ -48,6 +49,7 @@ import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.SimpleAction;
+import name.abuchen.portfolio.ui.util.chart.TimelineChart;
 import name.abuchen.portfolio.ui.util.swt.GCUtil;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries.UseCase;
 import name.abuchen.portfolio.util.TextUtil;
@@ -62,6 +64,16 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
     private final LocalResourceManager resources;
 
     private final List<ISelectionChangedListener> listeners = new ArrayList<>();
+    private Consumer<DataSeries> hoverListener = series -> {
+    };
+
+    /** holds the pinned series; <code>null</code> until connected */
+    private TimelineChart chart;
+
+    private String pointedAt;
+
+    /** the first click of a double-click (show or hide the series) must not change the pin */
+    private String pinBeforeClick;
 
     public DataSeriesChartLegend(Composite parent, DataSeriesConfigurator configurator)
     {
@@ -73,30 +85,127 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
         setLayout(new RowPlusChevronLayout(this));
 
         for (DataSeries series : configurator.getSelectedDataSeries())
-        {
-            PaintItem item = new PaintItem(this, series);
-            item.addMouseListener(MouseListener.mouseUpAdapter(e -> listeners.forEach(l -> l
-                            .selectionChanged(new SelectionChangedEvent(this, new StructuredSelection(series))))));
-        }
+            createItem(series);
 
         this.configurator.addListener(this::onUpdate);
     }
 
+    /**
+     * Highlights and pins series both ways between the legend and the chart.
+     * Also turns on {@link TimelineChart#enableHoverHighlight()}.
+     */
+    public void connect(TimelineChart chart)
+    {
+        this.chart = chart;
+        chart.enableHoverHighlight();
+        setHoverListener(series -> chart.setHoveredSeries(series != null ? series.getUUID() : null));
+        chart.setHoverListener(this::setPointedAt);
+        chart.setPinListener(id -> redrawChangedFrames());
+    }
+
+    /** Called with the data series under the pointer, or <code>null</code> when the pointer leaves it. */
+    private void setHoverListener(Consumer<DataSeries> listener)
+    {
+        this.hoverListener = listener;
+    }
+
+    /**
+     * Frames the item of the series with the given UUID while the pointer is on the
+     * item or on its line in the chart; <code>null</code> if there is none.
+     */
+    private void setPointedAt(String uuid)
+    {
+        this.pointedAt = uuid;
+        redrawChangedFrames();
+    }
+
+    /** Called with the series of the item under the pointer, or <code>null</code>. */
+    private void pointAt(DataSeries series)
+    {
+        hoverListener.accept(series);
+
+        // only what the chart can highlight
+        setPointedAt(chart != null && series != null && hasLine(series) ? series.getUUID() : null);
+    }
+
+    private void redrawChangedFrames()
+    {
+        for (Control child : getChildren())
+            if (child instanceof PaintItem item && item.framed != isFramed(item.series))
+                item.redraw();
+    }
+
     private void onUpdate()
     {
+        // disposed items do not report that the pointer left them
+        pointAt(null);
+
         for (Control child : getChildren())
             if (child instanceof PaintItem)
                 child.dispose();
 
+        // unpin a series that has no line in the chart anymore
+        String pinned = chart != null ? chart.getPinnedSeries() : null;
+        if (pinned != null && configurator.getSelectedDataSeries().stream()
+                        .noneMatch(s -> s.getUUID().equals(pinned) && hasLine(s)))
+            chart.setPinnedSeries(null);
+
         for (DataSeries series : configurator.getSelectedDataSeries())
-        {
-            PaintItem item = new PaintItem(this, series);
-            item.addMouseListener(MouseListener.mouseUpAdapter(e -> listeners.forEach(l -> l
-                            .selectionChanged(new SelectionChangedEvent(this, new StructuredSelection(series))))));
-        }
+            createItem(series);
 
         layout();
         getParent().layout();
+
+        // a new item gets MouseEnter only with the next mouse event, even if the pointer is on it already
+        if (getDisplay().getCursorControl() instanceof PaintItem item && item.getParent() == this)
+            pointAt(item.series);
+    }
+
+    private void createItem(DataSeries series)
+    {
+        PaintItem item = new PaintItem(this, series);
+        item.addMouseListener(MouseListener.mouseUpAdapter(e -> {
+            // only the left button: the right one opens the context menu
+            if (e.button == 1 && e.count == 1)
+            {
+                pinBeforeClick = chart != null ? chart.getPinnedSeries() : null;
+                togglePin(series);
+            }
+
+            listeners.forEach(
+                            l -> l.selectionChanged(new SelectionChangedEvent(this, new StructuredSelection(series))));
+        }));
+    }
+
+    private void restorePinBeforeClick()
+    {
+        if (chart != null)
+            chart.setPinnedSeries(pinBeforeClick);
+    }
+
+    private void togglePin(DataSeries series)
+    {
+        if (chart == null || !hasLine(series))
+            return;
+
+        chart.setPinnedSeries(isPinned(series) ? null : series.getUUID());
+        redrawChangedFrames();
+    }
+
+    private boolean isFramed(DataSeries series)
+    {
+        return isPinned(series) || series.getUUID().equals(pointedAt);
+    }
+
+    private boolean isPinned(DataSeries series)
+    {
+        return chart != null && series.getUUID().equals(chart.getPinnedSeries());
+    }
+
+    /** the chart highlights lines only, not bars or hidden series */
+    private static boolean hasLine(DataSeries series)
+    {
+        return series.isVisible() && series.isLineChart();
     }
 
     @Override
@@ -130,6 +239,9 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
 
         private final DataSeries series;
 
+        /** as last painted: the legend redraws only the items whose frame changes */
+        private boolean framed;
+
         private PaintItem(Composite parent, DataSeries series)
         {
             super(parent, SWT.NONE);
@@ -139,6 +251,8 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
             addListener(SWT.Paint, this);
             addListener(SWT.Resize, this);
             addListener(SWT.MouseDoubleClick, this);
+            addListener(SWT.MouseEnter, this);
+            addListener(SWT.MouseExit, this);
 
             MenuManager menuManager = new MenuManager();
             menuManager.setRemoveAllWhenShown(true);
@@ -167,7 +281,16 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
                 case SWT.Resize:
                     redraw();
                     break;
+                case SWT.MouseEnter:
+                    ((DataSeriesChartLegend) getParent()).pointAt(series);
+                    break;
+                case SWT.MouseExit:
+                    ((DataSeriesChartLegend) getParent()).pointAt(null);
+                    break;
                 case SWT.MouseDoubleClick:
+                    // only a click with the left button changed the pin
+                    if (event.button == 1)
+                        ((DataSeriesChartLegend) getParent()).restorePinBeforeClick();
                     series.setVisible(!series.isVisible());
                     ((DataSeriesChartLegend) getParent()).configurator.fireUpdate();
                     break;
@@ -216,6 +339,10 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
 
             if (!series.isVisible())
                 e.gc.drawLine(size.y + 2, size.y / 2 + 1, size.x - PADDING, size.y / 2 + 1);
+
+            framed = ((DataSeriesChartLegend) getParent()).isFramed(series);
+            if (framed)
+                e.gc.drawRectangle(0, 0, size.x - 1, size.y - 1);
 
             e.gc.setForeground(oldForeground);
             e.gc.setBackground(oldBackground);

@@ -5,8 +5,11 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.eclipse.jface.action.IMenuManager;
@@ -15,7 +18,9 @@ import org.eclipse.swt.events.PaintEvent;
 import org.eclipse.swt.events.PaintListener;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swtchart.Chart;
 import org.eclipse.swtchart.IAxis;
 import org.eclipse.swtchart.IAxis.Position;
@@ -23,10 +28,12 @@ import org.eclipse.swtchart.IBarSeries;
 import org.eclipse.swtchart.ICustomPaintListener;
 import org.eclipse.swtchart.ILineSeries;
 import org.eclipse.swtchart.ILineSeries.PlotSymbolType;
+import org.eclipse.swtchart.ISeries;
 import org.eclipse.swtchart.ISeries.SeriesType;
 import org.eclipse.swtchart.LineStyle;
 import org.eclipse.swtchart.Range;
 import org.eclipse.swtchart.internal.PlotArea;
+import org.eclipse.swtchart.internal.series.Series;
 
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.util.Colors;
@@ -76,6 +83,28 @@ public class TimelineChart extends Chart // NOSONAR
     private List<NonTradingDayMarker> nonTradingDayMarkers = new ArrayList<>();
     private Map<Object, IAxis> addedAxis = new HashMap<>();
 
+    private static final int HIGHLIGHT_EXTRA_WIDTH = 2;
+
+    /** in pixels */
+    private static final int HOVER_DISTANCE = 6;
+
+    private String hoveredSeriesId;
+    private Consumer<String> hoverListener = id -> {
+    };
+    private Consumer<String> pinListener = id -> {
+    };
+
+    /** <code>null</code> unless the press can still become a click */
+    private MousePress clickStart;
+    private String pinnedSeriesId;
+
+    private ILineSeries<?> highlightedLine;
+    private int highlightedOriginalWidth;
+    private Color highlightedOriginalColor;
+
+    /** by identity: a rebuilt series with the same id has its original color */
+    private final Map<ILineSeries<?>, Color> dimmedOriginalColors = new IdentityHashMap<>();
+
     private ChartToolsManager chartTools;
     private TimelineChartToolTip toolTip;
     private ChartContextMenu contextMenu;
@@ -122,6 +151,22 @@ public class TimelineChart extends Chart // NOSONAR
             }
         });
 
+        // added first to paint before the marker lines and other plot listeners
+        getPlotArea().addCustomPaintListener(new ICustomPaintListener()
+        {
+            @Override
+            public void paintControl(PaintEvent e)
+            {
+                paintHighlightedLineOnTop(e);
+            }
+
+            @Override
+            public boolean drawBehindSeries()
+            {
+                return false;
+            }
+        });
+
         getPlotArea().getControl().addPaintListener(this::paintMarkerLines);
 
         toolTip = new TimelineChartToolTip(this);
@@ -145,6 +190,264 @@ public class TimelineChart extends Chart // NOSONAR
     public void setLineWidthConfigurable(boolean configurable)
     {
         contextMenu.setLineWidthConfigurable(configurable);
+    }
+
+    /**
+     * Highlights the series with the given id instead of the pinned one;
+     * <code>null</code> ends the hover. Bars are ignored.
+     */
+    public void setHoveredSeries(String id)
+    {
+        this.hoveredSeriesId = id;
+        applyHighlight();
+    }
+
+    /**
+     * Sets the series that stays highlighted while no other one is hovered, or
+     * <code>null</code>. Does nothing visible while the chart has no such line
+     * series.
+     */
+    public void setPinnedSeries(String id)
+    {
+        this.pinnedSeriesId = id;
+        applyHighlight();
+    }
+
+    /** The id of the pinned series, or <code>null</code>. */
+    public String getPinnedSeries()
+    {
+        return pinnedSeriesId;
+    }
+
+    /**
+     * Off by default, because it dims all other lines: only for charts that show
+     * many similar series.
+     */
+    public void enableHoverHighlight()
+    {
+        getPlotArea().getControl().addListener(SWT.MouseMove, this::onHoverMouseMove);
+        getPlotArea().getControl().addListener(SWT.MouseExit, e -> pointerOn(null, e));
+        getPlotArea().getControl().addListener(SWT.MouseDown, this::onHoverMouseDown);
+        getPlotArea().getControl().addListener(SWT.MouseUp, this::onHoverMouseUp);
+    }
+
+    /** Called with the id of the line the user pinned, or <code>null</code> when the pin was removed. */
+    public void setPinListener(Consumer<String> listener)
+    {
+        this.pinListener = listener;
+    }
+
+    private void onHoverMouseDown(Event e)
+    {
+        // plain left button only: with Ctrl the user zooms into an area
+        boolean plainLeft = e.button == 1 && e.stateMask == 0 && !chartTools.isToolActive();
+
+        // a double-click would pin and unpin again
+        clickStart = plainLeft && e.count == 1 ? new MousePress(e.x, e.y, e.time) : null;
+    }
+
+    private void onHoverMouseUp(Event e)
+    {
+        MousePress start = clickStart;
+        clickStart = null;
+
+        // moving, zooming, or holding the button to read the tool tip is not a click
+        if (e.button != 1 || start == null || !start.isClickWhenReleasedAt(e.x, e.y, e.time))
+            return;
+
+        String id = seriesAt(e.x, e.y);
+
+        // moves with the button down update the hover only while the tool tip is open
+        hoverChanged(id);
+
+        // a second click on the pinned line, or a click next to any line, removes the pin
+        String pinned = id != null && !id.equals(pinnedSeriesId) ? id : null;
+
+        setPinnedSeries(pinned);
+        pinListener.accept(pinned);
+    }
+
+    /**
+     * Called with the id of the line series under the pointer, or
+     * <code>null</code>: lets the legend show which series it is.
+     */
+    public void setHoverListener(Consumer<String> listener)
+    {
+        this.hoverListener = listener;
+    }
+
+    private void hoverChanged(String id)
+    {
+        if (Objects.equals(id, hoveredSeriesId))
+            return;
+
+        setHoveredSeries(id);
+        hoverListener.accept(id);
+    }
+
+    private void onHoverMouseMove(Event e)
+    {
+        // dragging to zoom or with a chart tool; a drag with the tool tip open follows the lines
+        boolean dragging = (e.stateMask & SWT.BUTTON_MASK) != 0;
+        if (dragging && (chartTools.isToolActive() || !toolTip.isShown()))
+            return;
+
+        pointerOn(seriesAt(e.x, e.y), e);
+    }
+
+    private void pointerOn(String id, Event e)
+    {
+        if (Objects.equals(id, hoveredSeriesId))
+            return;
+
+        hoverChanged(id);
+
+        // an open tool tip still marks the previous highlight
+        if (toolTip.isShown())
+            toolTip.refresh(e);
+    }
+
+    /** the id of the line series closest to the point, or null if none is closer than HOVER_DISTANCE */
+    private String seriesAt(int x, int y)
+    {
+        IAxis xAxis = getAxisSet().getXAxis(0);
+        double from = xAxis.getDataCoordinate(x - HOVER_DISTANCE);
+        double to = xAxis.getDataCoordinate(x + HOVER_DISTANCE);
+
+        ISeries<?> closest = null;
+        double closestDistance = HOVER_DISTANCE;
+
+        for (ISeries<?> series : getSeriesSet().getSeries())
+        {
+            // not series.getXSeries(): it copies all data on every call
+            if (!(series instanceof ILineSeries<?>) || !(series.getDataModel() instanceof TimelineSeriesModel model))
+                continue;
+
+            IAxis yAxis = getAxisSet().getYAxis(series.getYAxisId());
+
+            double distance = LineHitTest.distance(model.getXValues(), model.getYValues(), from, to,
+                            xAxis::getPixelCoordinate, yAxis::getPixelCoordinate, x, y);
+
+            // on a tie the line drawn on top wins: the highlighted one, otherwise the later one
+            boolean wins = distance < closestDistance || (distance == closestDistance
+                            && (closest == null || closest != highlightedLine));
+            if (wins)
+            {
+                closest = series;
+                closestDistance = distance;
+            }
+        }
+
+        return closest != null ? closest.getId() : null;
+    }
+
+    public String getHighlightedSeriesId()
+    {
+        return highlightedLine != null ? highlightedLine.getId() : null;
+    }
+
+    /** The color of the data series, not the highlighted or dimmed one. */
+    public Color getOriginalLineColor(ILineSeries<?> series)
+    {
+        if (series == highlightedLine)
+            return highlightedOriginalColor;
+
+        return dimmedOriginalColors.getOrDefault(series, series.getLineColor());
+    }
+
+    /** Call after the series were deleted and added again: the new lines are drawn without highlighting. */
+    public void refreshHighlight()
+    {
+        // applying alone skips an unchanged highlighted line and would leave new lines undimmed
+        removeHighlight();
+        applyHighlight();
+    }
+
+    private ILineSeries<?> lineSeries(String id)
+    {
+        return id != null && getSeriesSet().getSeries(id) instanceof ILineSeries<?> line ? line : null;
+    }
+
+    private void applyHighlight()
+    {
+        ILineSeries<?> line = lineSeries(hoveredSeriesId);
+        if (line == null)
+            line = lineSeries(pinnedSeriesId);
+
+        // same line: skip the redraw (a rebuilt series is another object)
+        if (line == highlightedLine)
+            return;
+
+        removeHighlight();
+
+        if (line != null)
+        {
+            RGB background = getPlotArea().getBackground().getRGB();
+
+            highlightedOriginalWidth = line.getLineWidth();
+            line.setLineWidth(highlightedOriginalWidth + HIGHLIGHT_EXTRA_WIDTH);
+
+            highlightedOriginalColor = line.getLineColor();
+            line.setLineColor(new Color(HighlightColor.boost(highlightedOriginalColor.getRGB(), background)));
+
+            for (ISeries<?> other : getSeriesSet().getSeries())
+            {
+                if (other != line && other instanceof ILineSeries<?> otherLine)
+                {
+                    Color original = otherLine.getLineColor();
+                    otherLine.setLineColor(new Color(HighlightColor.dim(original.getRGB(), background)));
+                    dimmedOriginalColors.put(otherLine, original);
+                }
+            }
+
+            highlightedLine = line;
+        }
+
+        redraw();
+    }
+
+    private void removeHighlight()
+    {
+        // rebuilt series are other objects: they have the colors and width of their data series already
+        if (isInChart(highlightedLine))
+        {
+            highlightedLine.setLineWidth(highlightedOriginalWidth);
+            highlightedLine.setLineColor(highlightedOriginalColor);
+        }
+
+        dimmedOriginalColors.forEach((series, original) -> {
+            if (isInChart(series))
+                series.setLineColor(original);
+        });
+
+        dimmedOriginalColors.clear();
+        highlightedLine = null;
+    }
+
+    private boolean isInChart(ISeries<?> series)
+    {
+        return series != null && getSeriesSet().getSeries(series.getId()) == series;
+    }
+
+    // not bringToFront: the order of the series set also orders the tool tip rows and the CSV export
+    @SuppressWarnings("restriction")
+    private void paintHighlightedLineOnTop(PaintEvent e)
+    {
+        if (!isInChart(highlightedLine) || !(highlightedLine instanceof Series<?> series))
+            return;
+
+        // the translucent area is drawn already, a second one would darken it and cover the other lines
+        boolean areaEnabled = highlightedLine.isAreaEnabled();
+        highlightedLine.enableArea(false);
+        try
+        {
+            Point size = getPlotArea().getSize();
+            series.draw(e.gc, size.x, size.y);
+        }
+        finally
+        {
+            highlightedLine.enableArea(areaEnabled);
+        }
     }
 
     public void addMarkerLine(LocalDate date, Color color, String label)
@@ -370,7 +673,16 @@ public class TimelineChart extends Chart // NOSONAR
     @Override
     public void save(String filename, int format)
     {
-        ChartUtil.save(this, filename, format);
+        // the image shows the series in their own colors
+        removeHighlight();
+        try
+        {
+            ChartUtil.save(this, filename, format);
+        }
+        finally
+        {
+            applyHighlight();
+        }
     }
 
     @Override
