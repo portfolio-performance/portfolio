@@ -632,16 +632,11 @@ public final class CSVImporter
                 if (entry.length != 2)
                     continue;
 
-                try
+                // skip types that exist only for the other kind of transactions
+                for (M key : enumType.getEnumConstants())
                 {
-                    M key = Enum.valueOf(enumType, entry[0]);
-                    String value = entry[1];
-
-                    format.map().put(key, value);
-                }
-                catch (IllegalArgumentException | NullPointerException ignore)
-                {
-                    PortfolioLog.error(ignore);
+                    if (key.name().equals(entry[0]))
+                        format.map().put(key, entry[1]);
                 }
             }
             return answer;
