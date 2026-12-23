@@ -66,6 +66,22 @@ public class UpdatePricesJobTest
     }
 
     @Test
+    public void testUnfinishedTasksAreMarkedAsSkipped()
+    {
+        var securities = List.of(security("A", CoinGeckoQuoteFeed.ID), security("B", CoinGeckoQuoteFeed.ID));
+        var tasks = prepare(securities, true, true);
+        tasks.get(0).status.setStatus(UpdateStatus.MODIFIED, null);
+        tasks.get(1).status.setStatus(UpdateStatus.ERROR, "error");
+        tasks.get(2).status.setStatus(UpdateStatus.LOADING, null);
+        tasks.get(3).status.setStatus(UpdateStatus.WAITING, "retrying");
+
+        UpdatePricesJob.markUnfinishedAsSkipped(tasks);
+
+        assertThat(tasks.stream().map(t -> t.status.getStatus()).toList(), is(List.of(UpdateStatus.MODIFIED,
+                        UpdateStatus.ERROR, UpdateStatus.SKIPPED, UpdateStatus.SKIPPED)));
+    }
+
+    @Test
     public void testSkippedSecurities()
     {
         var manual = security("Manual", QuoteFeed.MANUAL);

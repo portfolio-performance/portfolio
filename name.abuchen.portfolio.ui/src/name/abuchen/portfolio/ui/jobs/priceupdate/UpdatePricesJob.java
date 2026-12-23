@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.jobs.JobGroup;
@@ -190,21 +191,68 @@ public class UpdatePricesJob extends AbstractClientJob
 
         try
         {
-            jobGroup.join(0, monitor);
-        }
-        catch (InterruptedException ignore) // NOSONAR
-        {
-            // ignore
+            return joinTaskGroup(jobGroup, monitor);
         }
         finally
         {
             periodicUpdate.cancel(false);
+            markUnfinishedAsSkipped(tasks);
             if (request.getAndResetDirty())
                 request.getClient().markDirty();
             fireSnapshot(request);
         }
+    }
 
-        return Status.OK_STATUS;
+    /* package */ static IStatus joinTaskGroup(JobGroup jobGroup, IProgressMonitor monitor)
+    {
+        boolean interrupted = false;
+        try
+        {
+            jobGroup.join(0, monitor);
+            return Status.OK_STATUS;
+        }
+        catch (OperationCanceledException ignore)
+        {
+            // Canceling the join's monitor does not cancel the group's jobs.
+        }
+        catch (InterruptedException ignore) // NOSONAR
+        {
+            interrupted = true;
+        }
+
+        jobGroup.cancel();
+
+        // Final snapshots and dirty notifications must include all child updates.
+        while (true)
+        {
+            try
+            {
+                jobGroup.join(0, null);
+                break;
+            }
+            catch (InterruptedException ignore) // NOSONAR
+            {
+                interrupted = true;
+            }
+        }
+
+        if (interrupted)
+            Thread.currentThread().interrupt();
+
+        return Status.CANCEL_STATUS;
+    }
+
+    /**
+     * If the update is canceled, tasks remain that never reach a final status.
+     * Without one, the progress is shown as if the update was still running.
+     */
+    /* package */ static void markUnfinishedAsSkipped(List<Task> tasks)
+    {
+        for (var task : tasks)
+        {
+            if (!task.status.getStatus().isTerminal)
+                task.status.setStatus(UpdateStatus.SKIPPED, null);
+        }
     }
 
     private static long currentMillis()
