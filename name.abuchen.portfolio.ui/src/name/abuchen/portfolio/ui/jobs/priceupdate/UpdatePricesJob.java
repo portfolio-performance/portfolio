@@ -133,11 +133,7 @@ public class UpdatePricesJob extends AbstractClientJob
         Collections.sort(securities, Comparator.comparing(s -> s.getEphemeralData().getFeedLastUpdate().orElse(null),
                         Comparator.nullsFirst(Comparator.naturalOrder())));
 
-        var tasks = new ArrayList<Task>();
-        if (request.isIncludeHistorical())
-            tasks.addAll(prepareHistoricalTasks(request, securities));
-        if (request.isIncludeLatest())
-            tasks.addAll(prepareLatestTasks(request, securities));
+        var tasks = prepareTasks(request, securities);
 
         // after preparing the tasks, fire an update because we may have
         // identified additional skipped instruments because manual updates or
@@ -216,74 +212,69 @@ public class UpdatePricesJob extends AbstractClientJob
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
     }
 
-    private List<Task> prepareHistoricalTasks(PriceUpdateRequest request, List<Security> securities)
+    /* package */ static List<Task> prepareTasks(PriceUpdateRequest request, List<Security> securities)
     {
         var tasks = new ArrayList<Task>();
 
+        // update the latest price directly after the historical prices: many
+        // feeds answer both from the same response, but cache it only briefly
         for (var security : securities)
         {
-            var status = request.getStatus(security).getHistoricStatus();
-
-            // skip if we previously detected a permanent error, e.g., a 404
-            if (security.getEphemeralData().hasPermanentError())
-            {
-                status.setStatus(UpdateStatus.SKIPPED,
-                                MessageFormat.format(Messages.MsgInstrumentWithConfigurationIssue, security.getName()));
-                continue;
-            }
-
-            var feed = Factory.getQuoteFeedProvider(security.getFeed());
-
-            if (feed == null || QuoteFeed.MANUAL.equals(feed.getId()))
-            {
-                status.setStatus(UpdateStatus.SKIPPED, null);
-            }
-            else
-            {
-                var groupingCriterion = feed.getGroupingCriterion(security);
-                tasks.add(new HistoricalTask(groupingCriterion, feed, status, security));
-            }
+            if (request.isIncludeHistorical())
+                prepareHistoricalTask(request, security).ifPresent(tasks::add);
+            if (request.isIncludeLatest())
+                prepareLatestTask(request, security).ifPresent(tasks::add);
         }
 
         return tasks;
     }
 
-    private List<Task> prepareLatestTasks(PriceUpdateRequest request, List<Security> securities)
+    private static Optional<Task> prepareHistoricalTask(PriceUpdateRequest request, Security security)
     {
-        var tasks = new ArrayList<Task>();
+        var status = request.getStatus(security).getHistoricStatus();
+        var feed = Factory.getQuoteFeedProvider(security.getFeed());
 
-        for (var security : securities)
+        if (markIfSkipped(security, feed, status))
+            return Optional.empty();
+
+        return Optional.of(new HistoricalTask(feed.getGroupingCriterion(security), feed, status, security));
+    }
+
+    private static Optional<Task> prepareLatestTask(PriceUpdateRequest request, Security security)
+    {
+        var status = request.getStatus(security).getLatestStatus();
+
+        // if configured, use feed for latest quotes
+        // otherwise use the default feed used by historical quotes as well
+        String feedId = security.getLatestFeed();
+        if (feedId == null)
+            feedId = security.getFeed();
+
+        var feed = Factory.getQuoteFeedProvider(feedId);
+
+        if (markIfSkipped(security, feed, status))
+            return Optional.empty();
+
+        return Optional.of(new LatestTask(feed.getLatestGroupingCriterion(security), feed, status, security));
+    }
+
+    private static boolean markIfSkipped(Security security, QuoteFeed feed, FeedUpdateStatus status)
+    {
+        // skip if we previously detected a permanent error, e.g., a 404
+        if (security.getEphemeralData().hasPermanentError())
         {
-            var status = request.getStatus(security).getLatestStatus();
-
-            // skip if we previously detected a permanent error, e.g., a 404
-            if (security.getEphemeralData().hasPermanentError())
-            {
-                status.setStatus(UpdateStatus.SKIPPED,
-                                MessageFormat.format(Messages.MsgInstrumentWithConfigurationIssue, security.getName()));
-                continue;
-            }
-
-            // if configured, use feed for latest quotes
-            // otherwise use the default feed used by historical quotes as well
-            String feedId = security.getLatestFeed();
-            if (feedId == null)
-                feedId = security.getFeed();
-
-            var feed = Factory.getQuoteFeedProvider(feedId);
-
-            if (feed == null || QuoteFeed.MANUAL.equals(feed.getId()))
-            {
-                status.setStatus(UpdateStatus.SKIPPED, null);
-            }
-            else
-            {
-                var groupingCriterion = feed.getLatestGroupingCriterion(security);
-                tasks.add(new LatestTask(groupingCriterion, feed, status, security));
-            }
+            status.setStatus(UpdateStatus.SKIPPED,
+                            MessageFormat.format(Messages.MsgInstrumentWithConfigurationIssue, security.getName()));
+            return true;
         }
 
-        return tasks;
+        if (feed == null || QuoteFeed.MANUAL.equals(feed.getId()))
+        {
+            status.setStatus(UpdateStatus.SKIPPED, null);
+            return true;
+        }
+
+        return false;
     }
 
     private void fireSnapshot(PriceUpdateRequest request)

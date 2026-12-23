@@ -156,6 +156,18 @@ public class CoinGeckoQuoteFeedTest
     }
 
     @Test
+    public void testLatestAfterHistoricalUsesSameResponse() throws QuoteFeedException
+    {
+        var feed = paidFeed(PRICES);
+
+        security.addAllPrices(feed.getHistoricalQuotes(security, false).getPrices());
+        var latest = feed.getLatestQuote(security);
+
+        assertThat(feed.urls.size(), is(1));
+        assertThat(latest.orElseThrow().getValue(), is(Values.Quote.factorize(88500.25)));
+    }
+
+    @Test
     public void testInvalidKeyIsNotRetried() throws QuoteFeedException
     {
         var error = error(401, API_KEY_MISSING);
