@@ -1,10 +1,13 @@
 package name.abuchen.portfolio.datatransfer.csv;
 
+import java.io.IOException;
 import java.text.MessageFormat;
 import java.text.ParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntUnaryOperator;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.csv.CSVImporter.AmountField;
@@ -47,10 +50,25 @@ import name.abuchen.portfolio.model.SecurityPrice;
     public List<Item> extract(int skipLines, List<String[]> rawValues, Map<String, Column> field2column,
                     List<Exception> errors)
     {
+        return extract(index -> 1 + skipLines + index, rawValues, field2column, errors); // +1 because of end user
+    }
+
+    @Override
+    public List<Item> extract(List<Integer> lineNumbers, List<String[]> rawValues, Map<String, Column> field2column,
+                    List<Exception> errors)
+    {
+        return extract(index -> index < lineNumbers.size() ? lineNumbers.get(index) : index + 1, rawValues,
+                        field2column, errors);
+    }
+
+    private List<Item> extract(IntUnaryOperator lineOf, List<String[]> rawValues, Map<String, Column> field2column,
+                    List<Exception> errors)
+    {
         var dummy = new Security(null, null);
 
-        for (String[] line : rawValues)
+        for (int index = 0; index < rawValues.size(); index++)
         {
+            var line = rawValues.get(index);
             try
             {
                 var price = extract(line, field2column);
@@ -59,7 +77,8 @@ import name.abuchen.portfolio.model.SecurityPrice;
             }
             catch (ParseException e)
             {
-                errors.add(e);
+                errors.add(new IOException(MessageFormat.format(Messages.CSVLineXwithMsgY, lineOf.applyAsInt(index),
+                                e.getMessage(), Arrays.toString(line)), e));
             }
         }
 
