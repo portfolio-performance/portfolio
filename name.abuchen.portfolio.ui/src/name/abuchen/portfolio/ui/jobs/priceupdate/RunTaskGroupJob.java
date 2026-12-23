@@ -123,7 +123,7 @@ import name.abuchen.portfolio.util.RetryAfter;
                     candidates.addFirst(task);
 
                     task.status.setStatus(UpdateStatus.WAITING, MessageFormat.format(
-                                    Messages.MsgRateLimitExceededAndRetrying, task.security.getName(), retriesLeft));
+                                    Messages.MsgRateLimitExceededAndRetrying, task.feed.getName(), retriesLeft));
 
                     try
                     {
@@ -138,10 +138,10 @@ import name.abuchen.portfolio.util.RetryAfter;
                 else
                 {
                     task.status.setStatus(UpdateStatus.ERROR,
-                                    MessageFormat.format(Messages.MsgRateLimitExceeded, task.security.getName()));
+                                    MessageFormat.format(Messages.MsgRateLimitExceeded, task.feed.getName()));
                     for (var c : candidates)
                         c.status.setStatus(UpdateStatus.ERROR,
-                                        MessageFormat.format(Messages.MsgRateLimitExceeded, c.security.getName()));
+                                        MessageFormat.format(Messages.MsgRateLimitExceeded, c.feed.getName()));
 
                     // stop processing further tasks
                     return Status.OK_STATUS;

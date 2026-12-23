@@ -4,6 +4,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertTrue;
 
+import java.text.MessageFormat;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.online.QuoteFeedData;
 import name.abuchen.portfolio.online.QuoteFeedException;
 import name.abuchen.portfolio.online.RateLimitExceededException;
+import name.abuchen.portfolio.ui.Messages;
 
 @SuppressWarnings("nls")
 public class RunTaskGroupJobTest
@@ -181,6 +183,31 @@ public class RunTaskGroupJobTest
         assertThat(first.status.getStatus(), is(UpdateStatus.ERROR));
         assertThat(second.calls, is(0));
         assertThat(second.status.getStatus(), is(UpdateStatus.ERROR));
+    }
+
+    @Test
+    public void testMessagesNameTheFeed()
+    {
+        var first = failing(MAX_RETRIES + 1);
+        var second = task();
+        var messages = new ArrayList<String>();
+        var job = new TestJob(first, second)
+        {
+            @Override
+            void pause(Duration duration)
+            {
+                messages.add(first.status.getMessage());
+            }
+        };
+
+        job.run(new NullProgressMonitor());
+
+        assertThat(messages.get(0), is(MessageFormat.format(Messages.MsgRateLimitExceededAndRetrying, "Test Feed",
+                        MAX_RETRIES - 1)));
+
+        var exceeded = MessageFormat.format(Messages.MsgRateLimitExceeded, "Test Feed");
+        assertThat(first.status.getMessage(), is(exceeded));
+        assertThat(second.status.getMessage(), is(exceeded));
     }
 
     @Test
