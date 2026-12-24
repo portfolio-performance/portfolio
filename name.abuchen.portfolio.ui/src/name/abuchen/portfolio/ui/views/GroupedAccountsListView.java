@@ -47,8 +47,6 @@ import org.eclipse.swt.widgets.TreeItem;
 
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Classification;
-import name.abuchen.portfolio.model.ConfigurationSet;
-import name.abuchen.portfolio.model.ConfigurationSet.Configuration;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
@@ -98,7 +96,6 @@ public class GroupedAccountsListView extends AbstractFinanceView implements Modi
     private CurrencyConverter converter;
 
     private TreeViewer groupedAccounts;
-    private ConfigurationSet filterConfig;
     private String expansionStateDefinition;
     private ShowHideColumnHelper groupedAccountColumns;
     private LinkedList<ClientFilterMenu.Item> items = new LinkedList<>();
@@ -116,7 +113,6 @@ public class GroupedAccountsListView extends AbstractFinanceView implements Modi
         converter = new CurrencyConverterImpl(factory, getClient().getBaseCurrency());
 
         clientFilterMenu = new ClientFilterMenu(getClient(), getPreferenceStore());
-        filterConfig = clientFilterMenu.getfilterConfig();
         items = clientFilterMenu.getModifiableCustomItems();
         expansionStateDefinition = getPreferenceStore().getString(EXPANSION_STATE);
     }
@@ -150,12 +146,7 @@ public class GroupedAccountsListView extends AbstractFinanceView implements Modi
 
     private void storeChangedFilter()
     {
-        // store changed filters. keep in mind: filters could be deleted or
-        // filter data changed. So first delete all stored filters and store
-        // current ones
-        filterConfig.clear();
-        items.forEach(cf -> filterConfig.add(new Configuration(cf.getId(), cf.getLabel(), cf.getUUIDs())));
-        getClient().touch();
+        clientFilterMenu.storeCustomItems();
     }
 
     private void expandNodes()

@@ -87,6 +87,11 @@ public class DataSeriesCache
         return filteredClient;
     }
 
+    public ClientFilter getClientFilter()
+    {
+        return clientFilter;
+    }
+
     public PerformanceIndex lookup(DataSeries series, Interval reportingPeriod)
     {
         // Every data series is cached separately except the for the client. The
@@ -191,13 +196,13 @@ public class DataSeriesCache
                 case CLIENT_FILTER:
                     ClientFilterMenu.Item item = (ClientFilterMenu.Item) series.getInstance();
                     return PerformanceIndex.forClient(
-                                    ClientFilterMenu.applyFilter(item.getFilter(), filteredClient), converter,
+                                    ClientFilterMenu.applyFilter(item.getFilter(), clientFilter, client), converter,
                                     reportingPeriod, warnings);
 
                 case CLIENT_FILTER_PRETAX:
                     ClientFilterMenu.Item pretax = (ClientFilterMenu.Item) series.getInstance();
                     return PerformanceIndex.forClient(new WithoutTaxesFilter()
-                                    .filter(ClientFilterMenu.applyFilter(pretax.getFilter(), filteredClient)),
+                                    .filter(ClientFilterMenu.applyFilter(pretax.getFilter(), clientFilter, client)),
                                     converter, reportingPeriod, warnings);
 
                 case DERIVED_DATA_SERIES:

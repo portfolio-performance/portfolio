@@ -87,7 +87,9 @@ public class DashboardData
 
     public Client getFilteredClient(ClientFilter filter)
     {
-        return ClientFilterMenu.applyFilter(filter, getFilteredClient());
+        if (filter == null || filter == ClientFilter.NO_FILTER)
+            return getFilteredClient();
+        return ClientFilterMenu.applyFilter(filter, dataSeriesCache.getClientFilter(), client);
     }
 
     public String getClientFilterId()

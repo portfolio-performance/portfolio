@@ -6,11 +6,13 @@ import static org.hamcrest.Matchers.is;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Test;
 
 import name.abuchen.portfolio.junit.AccountBuilder;
 import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
@@ -89,5 +91,23 @@ public class DataSeriesCacheTest
         DataSeries series = new DataSeries(DataSeries.Type.CLIENT_FILTER, item, "b", null);
 
         assertThat(lastTotal(cache.lookup(series, INTERVAL)), is(0L));
+    }
+
+    @Test
+    public void testWeightedSavedClientFilterIsNotAppliedTwice()
+    {
+        Client client = new Client();
+
+        Account accountA = new AccountBuilder().deposit_("2024-01-01", Values.Amount.factorize(100)).addTo(client);
+        PortfolioClientFilter filter = new PortfolioClientFilter(Collections.emptyList(), List.of(accountA),
+                        Map.of(accountA, Classification.ONE_HUNDRED_PERCENT / 2));
+
+        DataSeriesCache cache = new DataSeriesCache(client, new ExchangeRateProviderFactory(client));
+        cache.setClientFilter(filter);
+
+        ClientFilterMenu.Item item = new ClientFilterMenu.Item("a", "a", accountA.getUUID() + ":50", filter);
+        DataSeries series = new DataSeries(DataSeries.Type.CLIENT_FILTER, item, "a", null);
+
+        assertThat(lastTotal(cache.lookup(series, INTERVAL)), is(Values.Amount.factorize(50)));
     }
 }

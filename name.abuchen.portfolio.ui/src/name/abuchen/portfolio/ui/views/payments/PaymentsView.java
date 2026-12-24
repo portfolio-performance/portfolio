@@ -1,5 +1,7 @@
 package name.abuchen.portfolio.ui.views.payments;
 
+import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -11,6 +13,7 @@ import org.eclipse.e4.core.di.annotations.Optional;
 import org.eclipse.jface.action.Action;
 import org.eclipse.jface.action.ActionContributionItem;
 import org.eclipse.jface.action.IContributionItem;
+import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.action.ToolBarManager;
@@ -32,6 +35,7 @@ import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.util.ClientFilterMenu;
 import name.abuchen.portfolio.ui.util.DropDown;
+import name.abuchen.portfolio.ui.util.LabelOnly;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.views.panes.HistoricalPricesPane;
 import name.abuchen.portfolio.ui.views.panes.InformationPanePage;
@@ -55,6 +59,7 @@ public class PaymentsView extends AbstractFinanceView
 
     private PaymentsViewInput viewInput;
     private ClientFilterMenu clientFilterMenu;
+    private DropDown clientFilterDropDown;
     private PaymentsViewModel model;
 
     private CTabFolder folder;
@@ -122,6 +127,35 @@ public class PaymentsView extends AbstractFinanceView
         updateFilteredClient();
     }
 
+    private ClientFilterMenu.Item getDashboardFilterItem()
+    {
+        if (clientFilterMenu == null || viewInput == null)
+            return null;
+        return viewInput.getDashboardFilterId().filter(id -> !id.isEmpty())
+                        .flatMap(id -> clientFilterMenu.getAllItems().filter(item -> item.getId().equals(id)).findAny())
+                        .orElse(null);
+    }
+
+    private boolean hasActiveFilter()
+    {
+        return (clientFilterMenu != null && clientFilterMenu.hasActiveFilter()) || getDashboardFilterItem() != null;
+    }
+
+    private void updateFilterDisplay()
+    {
+        if (clientFilterDropDown != null)
+            clientFilterDropDown.setImage(hasActiveFilter() ? Images.GROUPEDACCOUNTS_ON : Images.GROUPEDACCOUNTS);
+        updateTitle(getDefaultTitle());
+    }
+
+    private void clearDashboardFilter()
+    {
+        viewInput.setDashboardFilterId(""); //$NON-NLS-1$
+        updateFilteredClient();
+        updateFilterDisplay();
+        model.recalculate();
+    }
+
     /**
      * Applies the widget filter on top of the dashboard filter, if both are
      * active. The dashboard filter remains the outer boundary, so the drill-down
@@ -133,10 +167,7 @@ public class PaymentsView extends AbstractFinanceView
     private void updateFilteredClient()
     {
         ClientFilterMenu.Item widgetItem = clientFilterMenu.getSelectedItem();
-
-        ClientFilterMenu.Item dashboardItem = viewInput.getDashboardFilterId().filter(id -> !id.isEmpty())
-                        .flatMap(id -> clientFilterMenu.getAllItems().filter(item -> item.getId().equals(id)).findAny())
-                        .orElse(null);
+        ClientFilterMenu.Item dashboardItem = getDashboardFilterItem();
 
         if (dashboardItem == null)
         {
@@ -144,8 +175,8 @@ public class PaymentsView extends AbstractFinanceView
         }
         else
         {
-            Client dashboardFilteredClient = dashboardItem.getFilter().filter(client);
-            setFilteredClient(ClientFilterMenu.applyFilter(widgetItem.getFilter(), dashboardFilteredClient));
+            setFilteredClient(
+                            ClientFilterMenu.applyFilter(widgetItem.getFilter(), dashboardItem.getFilter(), client));
         }
     }
 
@@ -156,13 +187,27 @@ public class PaymentsView extends AbstractFinanceView
         loadSavedFilterIdAndSetFilteredClientToModel();
 
         model.recalculate();
+
+        if (folder != null && !folder.isDisposed())
+            updateFilterDisplay();
     }
 
     @Override
     protected String getDefaultTitle()
     {
-        return (clientFilterMenu == null || !clientFilterMenu.hasActiveFilter()) ? model.getMode().getLabel()
-                        : model.getMode().getLabel() + " : " + clientFilterMenu.getSelectedItem().getLabel(); //$NON-NLS-1$
+        if (clientFilterMenu == null)
+            return model.getMode().getLabel();
+
+        List<String> filters = new ArrayList<>();
+        if (clientFilterMenu.hasActiveFilter())
+            filters.add(clientFilterMenu.getSelectedItem().getLabel());
+
+        ClientFilterMenu.Item dashboardItem = getDashboardFilterItem();
+        if (dashboardItem != null)
+            filters.add(MessageFormat.format(Messages.LabelClientFilterDashboard, dashboardItem.getLabel()));
+
+        return filters.isEmpty() ? model.getMode().getLabel()
+                        : model.getMode().getLabel() + " : " + String.join(" + ", filters); //$NON-NLS-1$ //$NON-NLS-2$
     }
 
     @Override
@@ -199,14 +244,12 @@ public class PaymentsView extends AbstractFinanceView
     {
         toolBar.add(new StartYearSelectionDropDown(model));
 
-        DropDown dropDown = new DropDown(Messages.MenuChooseClientFilter,
-                        clientFilterMenu.hasActiveFilter() ? Images.GROUPEDACCOUNTS_ON : Images.GROUPEDACCOUNTS,
-                        SWT.NONE, clientFilterMenu::menuAboutToShow);
-        clientFilterMenu.addListener(f -> dropDown.setImage(
-                        clientFilterMenu.hasActiveFilter() ? Images.GROUPEDACCOUNTS_ON : Images.GROUPEDACCOUNTS));
-        clientFilterMenu.addListener(filter -> updateTitle(getDefaultTitle()));
+        clientFilterDropDown = new DropDown(Messages.MenuChooseClientFilter,
+                        hasActiveFilter() ? Images.GROUPEDACCOUNTS_ON : Images.GROUPEDACCOUNTS, SWT.NONE,
+                        this::menuAboutToShowFilter);
+        clientFilterMenu.addListener(f -> updateFilterDisplay());
 
-        toolBar.add(dropDown);
+        toolBar.add(clientFilterDropDown);
 
         toolBar.add(new DropDown(Messages.MenuExportData, Images.EXPORT, SWT.NONE, manager -> {
             final int itemCount = folder.getItemCount();
@@ -259,6 +302,20 @@ public class PaymentsView extends AbstractFinanceView
                 tab.addConfigActions(manager);
             }
         }));
+    }
+
+    private void menuAboutToShowFilter(IMenuManager manager)
+    {
+        ClientFilterMenu.Item dashboardItem = getDashboardFilterItem();
+        if (dashboardItem != null)
+        {
+            manager.add(new LabelOnly(
+                            MessageFormat.format(Messages.LabelClientFilterDashboard, dashboardItem.getLabel())));
+            manager.add(new SimpleAction(Messages.LabelClientFilterClearDashboard, a -> clearDashboardFilter()));
+            manager.add(new Separator());
+        }
+
+        clientFilterMenu.menuAboutToShow(manager);
     }
 
     @Override
