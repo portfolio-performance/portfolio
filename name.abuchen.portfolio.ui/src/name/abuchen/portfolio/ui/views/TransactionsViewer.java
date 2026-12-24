@@ -30,8 +30,10 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Menu;
 
 import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
@@ -100,8 +102,11 @@ public final class TransactionsViewer implements ModificationListener
             if (marked.contains(element))
                 return Colors.BLACK;
 
-            Transaction tx = ((TransactionPair<?>) element).getTransaction();
+            return colorFor(((TransactionPair<?>) element).getTransaction());
+        }
 
+        protected Color colorFor(Transaction tx)
+        {
             if (tx instanceof PortfolioTransaction t)
                 return t.getType().isLiquidation() ? ValueColorScheme.current().negativeForeground()
                                 : ValueColorScheme.current().positiveForeground();
@@ -425,7 +430,18 @@ public final class TransactionsViewer implements ModificationListener
                         t -> t.getCrossEntry() != null ? t.getCrossEntry().getCrossOwner(t).toString() : null,
                         t -> t.getTransaction().getCrossEntry() != null
                                         ? t.getTransaction().getCrossEntry().getCrossOwner(t.getTransaction())
-                                        : null));
+                                        : null) // NOSONAR
+        {
+            @Override
+            protected Color colorFor(Transaction tx)
+            {
+                // the offset account of a transfer sees the opposite direction
+                var crossEntry = tx.getCrossEntry();
+                var isTransfer = crossEntry instanceof AccountTransferEntry
+                                || crossEntry instanceof PortfolioTransferEntry;
+                return super.colorFor(isTransfer ? crossEntry.getCrossTransaction(tx) : tx);
+            }
+        });
         new TransactionOwnerListEditingSupport(owner.getClient(),
                         TransactionOwnerListEditingSupport.EditMode.CROSSOWNER).addListener(this).attachTo(column);
         ColumnViewerSorter.createIgnoreCase(e -> {
