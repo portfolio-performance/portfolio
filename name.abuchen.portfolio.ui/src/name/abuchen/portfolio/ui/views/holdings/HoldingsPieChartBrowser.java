@@ -85,9 +85,7 @@ public class HoldingsPieChartBrowser implements IPieChart
                                                     p.getValuation().getAmount(), //
                                                     ColorConversion.toHex(colors.next()), //
                                                     name, percentage, Values.Share.format(p.getPosition().getShares()), //
-                                                    Values.Money.format(p.getValuation()
-                                                                    .multiply((long) Values.Share.divider())
-                                                                    .divide(p.getPosition().getShares())), //
+                                                    Values.Money.format(p.getValuationPerShare()), //
                                                     Values.Money.format(p.getValuation()), percentage));
                                 });
 

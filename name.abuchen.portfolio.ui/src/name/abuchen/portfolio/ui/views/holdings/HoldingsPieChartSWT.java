@@ -150,9 +150,7 @@ public class HoldingsPieChartSWT implements IPieChart
                             data.percentageString = Values.Percent2.format(p.getShare());
                             data.shares = Values.Share.format(p.getPosition().getShares());
                             data.value = Values.Money.format(p.getValuation());
-                            data.valueSingle = Values.Money
-                                            .format(p.getValuation().multiply((long) Values.Share.divider())
-                                                            .divide(p.getPosition().getShares()));
+                            data.valueSingle = Values.Money.format(p.getValuationPerShare());
                             id2nodeData.put(nodeId, data);
                         });
 
