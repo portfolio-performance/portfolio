@@ -165,22 +165,46 @@ public class SchoellerbankPDFExtractor extends AbstractPDFExtractor
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                         })
 
-                        // @formatter:off
-                        // Kurswert: -94.553,05 CHF
-                        // Devisenkurs: 1,270881 (19.12.2025) -120.165,64 USD
-                        // @formatter:on
-                        .section("fxGross", "baseCurrency", "exchangeRate", "gross", "termCurrency").optional() //
-                        .match("^Kurswert: (\\-)?(?<fxGross>[\\.,\\d-]+)[\\s]+(?<baseCurrency>[A-Z]{3})[\\s]*$") //
-                        .match("^Devisenkurs: (?<exchangeRate>[\\.,\\d]+) \\([\\d]{1,2}\\.[\\d]{1,2}\\.[\\d]{4}\\) (\\-)?(?<gross>[\\.,\\d-]+)[\\s]+(?<termCurrency>[A-Z]{3})[\\s]*$") //
-                        .assign((t, v) -> {
-                            var rate = asExchangeRate(v);
-                            type.getCurrentContext().putType(rate);
+                        // If the document prints the converted amount, it must be used:
+                        // the exchange rate next to the tax values is then not the one
+                        // of the settlement.
+                        .optionalOneOf( //
+                                        // @formatter:off
+                                        // Kurswert: -94.553,05 CHF
+                                        // Devisenkurs: 1,270881 (19.12.2025) -120.165,64 USD
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("fxGross", "baseCurrency", "exchangeRate", "gross", "termCurrency") //
+                                                        .match("^Kurswert: (\\-)?(?<fxGross>[\\.,\\d-]+)[\\s]+(?<baseCurrency>[A-Z]{3})[\\s]*$") //
+                                                        .match("^Devisenkurs: (?<exchangeRate>[\\.,\\d]+) \\([\\d]{1,2}\\.[\\d]{1,2}\\.[\\d]{4}\\) (\\-)?(?<gross>[\\.,\\d-]+)[\\s]+(?<termCurrency>[A-Z]{3})[\\s]*$") //
+                                                        .assign((t, v) -> {
+                                                            var rate = asExchangeRate(v);
+                                                            type.getCurrentContext().putType(rate);
 
-                            var gross = Money.of(rate.getTermCurrency(), asAmount(v.get("gross")));
-                            var fxGross = Money.of(rate.getBaseCurrency(), asAmount(v.get("fxGross")));
+                                                            var gross = Money.of(rate.getTermCurrency(), asAmount(v.get("gross")));
+                                                            var fxGross = Money.of(rate.getBaseCurrency(), asAmount(v.get("fxGross")));
 
-                            checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
-                        })
+                                                            checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
+                                                        }),
+                                        // @formatter:off
+                                        // Kurswert: 293.616,-- USD
+                                        // Devisenkurs: 1,1623 (26.11.2025)
+                                        // steuerlicher Veräußerungswert: 252.616,36 EUR
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("gross", "termCurrency", "exchangeRate", "fxGross", "baseCurrency") //
+                                                        .match("^Kurswert: (?<gross>[\\.,\\d-]+)[\\s]+(?<termCurrency>[A-Z]{3})[\\s]*$") //
+                                                        .match("^Devisenkurs: (?<exchangeRate>[\\.,\\d]+) \\([\\d]{1,2}\\.[\\d]{1,2}\\.[\\d]{4}\\)[\\s]*$") //
+                                                        .match("^steuerlicher Veräußerungswert: (?<fxGross>[\\.,\\d-]+)[\\s]+(?<baseCurrency>[A-Z]{3})[\\s]*$") //
+                                                        .assign((t, v) -> {
+                                                            var rate = asExchangeRate(v);
+                                                            type.getCurrentContext().putType(rate);
+
+                                                            var gross = Money.of(rate.getTermCurrency(), asAmount(v.get("gross")));
+                                                            var fxGross = Money.of(rate.getBaseCurrency(), asAmount(v.get("fxGross")));
+
+                                                            checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
+                                                        }))
 
                         // @formatter:off
                         // Auftrags-Nr.: 23477527-18.12.2025

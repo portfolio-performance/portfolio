@@ -160,6 +160,46 @@ public class SchoellerbankPDFExtractorTest
     }
 
     @Test
+    public void testWertpapierVerkauf01WithSecurityInEUR()
+    {
+        var security = new Security("Alphabet Inc. Reg. Shs Cap.Stk Cl. A DL-,001", "EUR");
+        security.setIsin("US02079K3059");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new SchoellerbankPDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Verkauf01.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "USD");
+
+        // check buy sell transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2025-11-25T15:30:01"), hasShares(900.00), //
+                        hasSource("Verkauf01.txt"), //
+                        hasNote("Auftrags-Nr.: 23999720-25.11.2025"), //
+                        hasAmount("USD", 229196.30), hasGrossValue("USD", 293616.00), //
+                        hasForexGrossValue("EUR", 252616.36), //
+                        hasTaxes("USD", 63118.48), hasFees("USD", (120.95 + 1174.46 + 5.81)), //
+                        check(tx -> {
+                            var c = new CheckCurrenciesAction();
+                            var s = c.process((PortfolioTransaction) tx, new Portfolio());
+                            assertThat(s, is(Status.OK_STATUS));
+                        }))));
+    }
+
+    @Test
     public void testWertpapierTilgung01()
     {
         var extractor = new SchoellerbankPDFExtractor(new Client());
