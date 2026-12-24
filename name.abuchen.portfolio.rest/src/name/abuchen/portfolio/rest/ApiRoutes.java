@@ -20,6 +20,7 @@ import name.abuchen.portfolio.rest.internal.OpenApiHandler;
 import name.abuchen.portfolio.rest.internal.PairingHandler;
 import name.abuchen.portfolio.rest.internal.PerformanceHandler;
 import name.abuchen.portfolio.rest.internal.PortfoliosHandler;
+import name.abuchen.portfolio.rest.internal.PricesHandler;
 import name.abuchen.portfolio.rest.internal.Request;
 import name.abuchen.portfolio.rest.internal.Response;
 import name.abuchen.portfolio.rest.internal.Router;
@@ -84,6 +85,11 @@ public final class ApiRoutes
                         (client, req) -> Response.json(200, SecuritiesHandler.attributeTypes(client))));
         router.add("GET", "/v1/files/{file}/instruments/{uuid}", read(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
                         (client, req) -> Response.json(200, SecuritiesHandler.get(client, req.pathParam("uuid"))))); //$NON-NLS-1$
+        router.add("GET", "/v1/files/{file}/instruments/{uuid}/prices", read(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
+                        (client, req) -> Response.json(200, PricesHandler.list(client, req.pathParam("uuid"), //$NON-NLS-1$
+                                        req.queryParam("startDate"), req.queryParam("endDate"), //$NON-NLS-1$ //$NON-NLS-2$
+                                        req.queryParam("limit")))), //$NON-NLS-1$
+                        "startDate", "endDate", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
         router.add("PATCH", "/v1/files/{file}/instruments/{uuid}", write(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
                         (file, req) -> {
                             var result = SecuritiesHandler.patch(file.getClient(), req.pathParam("uuid"), //$NON-NLS-1$

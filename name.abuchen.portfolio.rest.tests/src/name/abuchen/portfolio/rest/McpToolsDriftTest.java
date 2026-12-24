@@ -71,10 +71,10 @@ public class McpToolsDriftTest
 
     /** also asserts the document is reachable as a bundle entry, not just in the IDE */
     @Test
-    public void testTheSixteenToolsAreServed()
+    public void testTheSeventeenToolsAreServed()
     {
-        assertThat(McpTools.all(), hasSize(16));
-        assertThat(McpTools.listPayload().size(), is(16));
+        assertThat(McpTools.all(), hasSize(17));
+        assertThat(McpTools.listPayload().size(), is(17));
     }
 
     @Test
@@ -169,7 +169,7 @@ public class McpToolsDriftTest
 
     /** no default file and no active file, on all but the first call */
     @Test
-    public void testFileIsRequiredOnFifteenOfSixteen()
+    public void testFileIsRequiredOnSixteenOfSeventeen()
     {
         var without = new TreeSet<String>();
         for (McpTool tool : McpTools.all())

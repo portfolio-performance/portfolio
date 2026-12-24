@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.not;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,6 +24,8 @@ import com.google.gson.JsonParser;
 import name.abuchen.portfolio.junit.SecurityBuilder;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.rest.ApiRoutes;
 import name.abuchen.portfolio.rest.ClientStore;
 import name.abuchen.portfolio.rest.FileAccessRegistry;
@@ -194,6 +197,24 @@ public class McpToolCallTest
     public void testAnOrdinaryResultIsNotTruncated()
     {
         assertThat(text(call("pp_list_instruments", "{\"file\":\"sample\"}")), not(containsString("TRUNCATED")));
+    }
+
+    @Test
+    public void testListInstrumentPricesForwardsQueryArguments()
+    {
+        security.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 1), Values.Quote.factorize(10)));
+        security.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 2), Values.Quote.factorize(20)));
+        security.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 3), Values.Quote.factorize(30)));
+
+        var result = call("pp_list_instrument_prices", "{\"file\":\"sample\",\"uuid\":\"" + security.getUUID()
+                        + "\",\"startDate\":\"2026-01-01\",\"limit\":2}");
+
+        assertThat(isError(result), is(false));
+        var payload = JsonParser.parseString(text(result)).getAsJsonObject();
+        assertThat(payload.get("totalCount").getAsInt(), is(3));
+        assertThat(payload.getAsJsonArray("items").size(), is(2));
+        assertThat(payload.getAsJsonArray("items").get(0).getAsJsonObject().get("date").getAsString(),
+                        is("2026-01-02"));
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────

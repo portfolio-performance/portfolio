@@ -242,6 +242,9 @@ public final class McpEnvelope
                             + "mean.";
             case "pp_list_holdings" -> "This portfolio has more positions than fit in one answer. Ask the user which "
                             + "part of it they mean, and use pp_get_instrument for individual positions.";
+            case "pp_list_instrument_prices" -> "This instrument has more historical prices than fit in one answer. "
+                            + "Narrow the range with `startDate` / `endDate`, or pass `limit` for the most recent "
+                            + "entries.";
             default -> "This response is larger than one answer can carry. Ask a narrower question rather than "
                             + "retrying the same one.";
         };

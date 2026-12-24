@@ -17,8 +17,10 @@ import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AttributeFieldType;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
+import name.abuchen.portfolio.model.LatestSecurityPrice;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.rest.FileAccessRegistry.FileAccess;
@@ -619,6 +621,52 @@ public final class EntityJson
             json.addProperty("note", portfolio.getNote()); //$NON-NLS-1$
         if (portfolio.getReferenceAccount() != null)
             json.addProperty("referenceCashAccount", portfolio.getReferenceAccount().getUUID()); //$NON-NLS-1$
+        return json;
+    }
+
+    /**
+     * Historical closing prices for one instrument in its own currency, plus
+     * the latest intraday quote when present on the model.
+     */
+    public static JsonObject prices(Security security, Collection<SecurityPrice> prices, int totalCount)
+    {
+        var json = new JsonObject();
+        json.addProperty("uuid", security.getUUID()); //$NON-NLS-1$
+        json.addProperty("name", security.getName()); //$NON-NLS-1$
+        json.addProperty("currencyCode", security.getCurrencyCode()); //$NON-NLS-1$
+        json.addProperty("totalCount", totalCount); //$NON-NLS-1$
+
+        var latest = latestPrice(security.getLatest());
+        if (latest != null)
+            json.add("latest", latest); //$NON-NLS-1$
+
+        var items = new JsonArray();
+        for (var price : prices)
+        {
+            var entry = new JsonObject();
+            entry.addProperty("date", price.getDate().toString()); //$NON-NLS-1$
+            entry.add("value", decimal(price.getValue(), Values.Quote.precision())); //$NON-NLS-1$
+            items.add(entry);
+        }
+        json.add("items", items); //$NON-NLS-1$
+        return json;
+    }
+
+    private static JsonObject latestPrice(LatestSecurityPrice latest)
+    {
+        if (latest == null || latest.getDate() == null)
+            return null;
+
+        var json = new JsonObject();
+        json.addProperty("date", latest.getDate().toString()); //$NON-NLS-1$
+        if (latest.getValue() != LatestSecurityPrice.NOT_AVAILABLE)
+            json.add("value", decimal(latest.getValue(), Values.Quote.precision())); //$NON-NLS-1$
+        if (latest.getHigh() != LatestSecurityPrice.NOT_AVAILABLE)
+            json.add("high", decimal(latest.getHigh(), Values.Quote.precision())); //$NON-NLS-1$
+        if (latest.getLow() != LatestSecurityPrice.NOT_AVAILABLE)
+            json.add("low", decimal(latest.getLow(), Values.Quote.precision())); //$NON-NLS-1$
+        if (latest.getVolume() != LatestSecurityPrice.NOT_AVAILABLE)
+            json.addProperty("volume", latest.getVolume()); //$NON-NLS-1$
         return json;
     }
 }
