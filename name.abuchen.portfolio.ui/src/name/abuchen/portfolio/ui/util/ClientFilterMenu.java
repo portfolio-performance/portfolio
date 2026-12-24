@@ -6,11 +6,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
@@ -107,9 +109,14 @@ public final class ClientFilterMenu implements IMenuListener
         }
     }
 
+    private record ReloadResult(boolean selectedChanged, Set<String> changedFilterIds)
+    {
+    }
+
     private final Client client;
     private final IPreferenceStore preferences;
     private final List<Consumer<ClientFilter>> listeners = new ArrayList<>();
+    private final List<Consumer<Set<String>>> definitionListeners = new ArrayList<>();
 
     private List<Item> defaultItems = new ArrayList<>();
     private LinkedList<Item> customItems = new LinkedList<>();
@@ -186,10 +193,8 @@ public final class ClientFilterMenu implements IMenuListener
     /**
      * Replaces the cached custom items with the persisted definitions while
      * keeping the shared list instance and the current selection intact.
-     *
-     * @return whether the selected custom filter was changed or removed
      */
-    private boolean reloadCustomItems()
+    private ReloadResult reloadCustomItems()
     {
         Item previous = selectedItem;
         boolean wasCustomSelected = customItems.contains(previous);
@@ -197,34 +202,41 @@ public final class ClientFilterMenu implements IMenuListener
         Map<String, Item> existing = new HashMap<>();
         customItems.forEach(item -> existing.put(item.getId(), item));
 
+        Set<String> changedFilterIds = new HashSet<>();
         List<Item> loaded = new ArrayList<>();
         filterConfig.getConfigurations().forEach(conf -> {
             buildItem(conf.getUUID(), conf.getName(), conf.getData(), client).ifPresent(item -> {
-                Item old = existing.get(item.getId());
+                Item old = existing.remove(item.getId());
                 if (old != null && Objects.equals(old.getLabel(), item.getLabel())
                                 && Objects.equals(old.getUUIDs(), item.getUUIDs()))
+                {
                     loaded.add(old);
+                }
                 else
+                {
+                    changedFilterIds.add(item.getId());
                     loaded.add(item);
+                }
             });
         });
+        changedFilterIds.addAll(existing.keySet());
 
         customItems.clear();
         customItems.addAll(loaded);
 
         if (!wasCustomSelected)
-            return false;
+            return new ReloadResult(false, changedFilterIds);
 
         String previousId = previous.getId();
         Item refreshed = customItems.stream().filter(item -> item.getId().equals(previousId)).findAny().orElse(null);
         if (refreshed == null)
         {
             selectedItem = defaultItems.get(0);
-            return true;
+            return new ReloadResult(true, changedFilterIds);
         }
 
         selectedItem = refreshed;
-        return previous != refreshed;
+        return new ReloadResult(previous != refreshed, changedFilterIds);
     }
 
     private void persistCustomItems()
@@ -253,8 +265,11 @@ public final class ClientFilterMenu implements IMenuListener
             if (menu == this)
                 continue;
 
-            if (menu.reloadCustomItems())
+            ReloadResult result = menu.reloadCustomItems();
+            if (result.selectedChanged())
                 menu.listeners.forEach(listener -> listener.accept(menu.selectedItem.filter));
+            if (!result.changedFilterIds().isEmpty())
+                menu.definitionListeners.forEach(listener -> listener.accept(result.changedFilterIds()));
         }
     }
 
@@ -551,6 +566,16 @@ public final class ClientFilterMenu implements IMenuListener
     public void addListener(Consumer<ClientFilter> listener)
     {
         listeners.add(listener);
+    }
+
+    /**
+     * Registers a listener that is notified with the changed filter IDs when a
+     * custom filter definition changes, even if this menu's own selection is
+     * unaffected.
+     */
+    public void addDefinitionsChangedListener(Consumer<Set<String>> listener)
+    {
+        definitionListeners.add(listener);
     }
 
     public Stream<Item> getAllItems()

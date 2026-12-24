@@ -461,6 +461,8 @@ public class GroupedAccountsListView extends AbstractFinanceView implements Modi
                 }
 
                 groupedAccounts.refresh();
+                storeChangedFilter();
+                markDirty();
 
                 return true;
             }

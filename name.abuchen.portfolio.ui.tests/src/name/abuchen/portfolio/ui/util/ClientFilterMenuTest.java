@@ -2,11 +2,16 @@ package name.abuchen.portfolio.ui.util;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.Test;
@@ -64,5 +69,31 @@ public class ClientFilterMenuTest
 
         assertThat(second.getSelectedItem().getUUIDs(), is(accountB.getUUID()));
         assertNotNull(notified.get());
+    }
+
+    @Test
+    public void testDefinitionChangesAreReportedWithoutSelectionChange()
+    {
+        Client client = new Client();
+        Account accountA = new AccountBuilder().deposit_("2024-01-01", Values.Amount.factorize(100)).addTo(client);
+        Account accountB = new AccountBuilder().deposit_("2024-01-01", Values.Amount.factorize(100)).addTo(client);
+
+        ClientFilterMenu first = new ClientFilterMenu(client, null);
+        ClientFilterMenu second = new ClientFilterMenu(client, null);
+
+        var filter = new PortfolioClientFilter(Collections.emptyList(), List.of(accountA));
+        first.getModifiableCustomItems().add(new ClientFilterMenu.Item("f1", "filter", accountA.getUUID(), filter));
+        first.storeCustomItems();
+
+        Set<String> changedIds = new HashSet<>();
+        AtomicBoolean selectionNotified = new AtomicBoolean(false);
+        second.addDefinitionsChangedListener(changedIds::addAll);
+        second.addListener(f -> selectionNotified.set(true));
+
+        first.getModifiableCustomItems().get(0).setUUIDs(accountB.getUUID());
+        first.storeCustomItems();
+
+        assertTrue(changedIds.contains("f1"));
+        assertFalse(selectionNotified.get());
     }
 }

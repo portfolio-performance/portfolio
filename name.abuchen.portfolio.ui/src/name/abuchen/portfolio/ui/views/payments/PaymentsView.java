@@ -4,6 +4,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
@@ -87,6 +88,7 @@ public class PaymentsView extends AbstractFinanceView
             updateFilteredClient();
             model.recalculate();
         });
+        clientFilterMenu.addDefinitionsChangedListener(this::dashboardFilterDefinitionChanged);
 
         // set initial Filter
         loadSavedFilterIdAndSetFilteredClientToModel();
@@ -153,6 +155,23 @@ public class PaymentsView extends AbstractFinanceView
         viewInput.setDashboardFilterId(""); //$NON-NLS-1$
         updateFilteredClient();
         updateFilterDisplay();
+        model.recalculate();
+    }
+
+    private void dashboardFilterDefinitionChanged(Set<String> changedFilterIds)
+    {
+        String dashboardFilterId = viewInput.getDashboardFilterId().orElse(""); //$NON-NLS-1$
+        if (dashboardFilterId.isEmpty() || !changedFilterIds.contains(dashboardFilterId))
+            return;
+
+        // if the widget selected the same filter, its regular listener already
+        // refreshed the view
+        if (clientFilterMenu.getSelectedItem().getId().equals(dashboardFilterId))
+            return;
+
+        updateFilteredClient();
+        if (folder != null && !folder.isDisposed())
+            updateFilterDisplay();
         model.recalculate();
     }
 
