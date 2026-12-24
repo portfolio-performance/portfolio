@@ -81,10 +81,7 @@ public class EditorActivationState
 
     public void deferUntilNotEditing(Runnable runnable)
     {
-        if (!isFeatureEnabled)
-            runnable.run();
-
-        if (!isEditorActive)
+        if (!isFeatureEnabled || !isEditorActive)
         {
             runnable.run();
         }
