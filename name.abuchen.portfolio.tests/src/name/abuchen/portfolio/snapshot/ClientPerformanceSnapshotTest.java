@@ -391,6 +391,87 @@ public class ClientPerformanceSnapshotTest
     }
 
     /**
+     * The bank exchanges the dollars at a rate different from the daily rate.
+     * The capital gains use the rate of the bank, hence the difference is a
+     * currency gain of the account.
+     */
+    @Test
+    public void testCurrencyGainsWithTradesAtExchangeRateOfTransaction()
+    {
+        Client client = new Client();
+
+        Security security = new SecurityBuilder(CurrencyUnit.EUR) //
+                        .addPrice("2015-01-06", Values.Quote.factorize(110)) //
+                        .addTo(client);
+
+        Account account = new AccountBuilder("USD") //
+                        .deposit_("2015-01-02", 2000_00) //
+                        .addTo(client);
+
+        Portfolio portfolio = new PortfolioBuilder(account).addTo(client);
+
+        addTrade(portfolio, account, security, PortfolioTransaction.Type.BUY, "2015-01-06", 10, 1111_00, 1100_00,
+                        1000_00);
+        addTrade(portfolio, account, security, PortfolioTransaction.Type.SELL, "2015-01-09", 4, 473_00, 484_00,
+                        440_00);
+
+        ClientPerformanceSnapshot snapshot = new ClientPerformanceSnapshot(client, new TestCurrencyConverter(),
+                        LocalDate.parse("2015-01-01"), LocalDate.parse("2015-01-16"));
+
+        assertThat(snapshot.getValue(CategoryType.CAPITAL_GAINS), is(Money.of(CurrencyUnit.EUR, 60_00)));
+        assertThat(snapshot.getValue(CategoryType.REALIZED_CAPITAL_GAINS), is(Money.of(CurrencyUnit.EUR, 40_00)));
+
+        // fees of 11 USD each: 11 / 1.1914 + 11 / 1.1813
+        assertThat(snapshot.getValue(CategoryType.FEES), is(Money.of(CurrencyUnit.EUR, 9_23 + 9_31)));
+
+        // balance of 1362 USD (/ 1.1588), less the deposit of 2000 USD (/
+        // 1.2043), plus the purchase and less the sale including fees
+        assertThat(snapshot.getValue(CategoryType.CURRENCY_GAINS), is(Money.of(CurrencyUnit.EUR,
+                        1175_35 - 1660_72 + (1000_00 + 9_23) - (440_00 - 9_31))));
+
+        assertThat(snapshot.getAbsoluteDelta(),
+                        is(snapshot.getValue(CategoryType.FINAL_VALUE)
+                                        .subtract(snapshot.getValue(CategoryType.TRANSFERS))
+                                        .subtract(snapshot.getValue(CategoryType.INITIAL_VALUE))));
+    }
+
+    private void addTrade(Portfolio portfolio, Account account, Security security, PortfolioTransaction.Type type,
+                    String date, int shares, long amount, long grossValue, long forexGrossValue)
+    {
+        BuySellEntry entry = new BuySellEntry(portfolio, account);
+        entry.setType(type);
+        entry.setDate(LocalDate.parse(date).atStartOfDay());
+        entry.setSecurity(security);
+        entry.setShares(Values.Share.factorize(shares));
+        entry.setMonetaryAmount(Money.of("USD", amount));
+        entry.getPortfolioTransaction().addUnit(new Unit(Unit.Type.GROSS_VALUE, Money.of("USD", grossValue),
+                        Money.of(CurrencyUnit.EUR, forexGrossValue), new BigDecimal("1.1")));
+        entry.getPortfolioTransaction()
+                        .addUnit(new Unit(Unit.Type.FEE, Money.of("USD", Math.abs(amount - grossValue))));
+        entry.insert();
+    }
+
+    @Test
+    public void testCurrencyGainsWithPurchaseWithoutSecuritiesAccount()
+    {
+        Client client = new Client();
+
+        Account account = new AccountBuilder("USD") //
+                        .deposit_("2015-01-02", 2000_00) //
+                        .addTo(client);
+
+        account.addTransaction(new AccountTransaction(LocalDateTime.parse("2015-01-06T00:00"), "USD", 1000_00, null,
+                        AccountTransaction.Type.BUY));
+
+        ClientPerformanceSnapshot snapshot = new ClientPerformanceSnapshot(client, new TestCurrencyConverter(),
+                        LocalDate.parse("2015-01-01"), LocalDate.parse("2015-01-16"));
+
+        // 1000 / 1.1588 - 2000 / 1.2043 + 1000 / 1.1914
+        assertThat(snapshot.getValue(CategoryType.CURRENCY_GAINS),
+                        is(Money.of(CurrencyUnit.EUR, 862_96 - 1660_72 + 839_35)));
+    }
+
+    /**
      * A transfer between two accounts of the client is not a cash flow into
      * or out of the client. If the transfer exchanges currencies at a rate
      * different from the daily rate, the difference is a currency gain and
