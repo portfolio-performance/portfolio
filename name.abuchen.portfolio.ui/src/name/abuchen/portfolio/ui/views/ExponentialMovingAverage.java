@@ -86,8 +86,10 @@ public class ExponentialMovingAverage
         List<LocalDate> datesEMA = new ArrayList<>();
         List<Double> valuesEMA = new ArrayList<>();
 
-        // see the running EMA with the first value
-        double ema = prices.get(index).getValue() / Values.Quote.divider();
+        // seed the running EMA with the first price, and not with the first price
+        // of the interval, because the value of a day must not depend on the
+        // displayed period
+        double ema = prices.get(0).getValue() / Values.Quote.divider();
 
         for (int i = 0; i < prices.size(); i++) // NOSONAR
         {
