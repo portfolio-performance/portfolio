@@ -45,7 +45,8 @@ public final class PerformanceHandler
         if (!errors.isEmpty())
             throw ApiException.badRequest(errors);
 
-        var converter = new CurrencyConverterImpl(factory, currency);
+        var conversions = new ConversionRecorder(factory);
+        var converter = conversions.wrap(new CurrencyConverterImpl(factory, currency));
         var interval = Interval.of(openingDate, closingDate);
 
         var performance = new ClientPerformanceSnapshot(client, converter, interval, costMethod.useFifo());
@@ -66,8 +67,10 @@ public final class PerformanceHandler
         var ttwror = measurable ? index.getFinalAccumulatedPercentage() : Double.NaN;
         var irr = measurable ? performance.getPerformanceIRR() : Double.NaN;
 
-        return EntityJson.performance(openingDate, closingDate, today, currency, costMethod, ttwror, irr,
+        var report = EntityJson.performance(openingDate, closingDate, today, currency, costMethod, ttwror, irr,
                         performance);
+        FxWarnings.attach(report, conversions);
+        return report;
     }
 
     /** whether any day of the index valued the file above zero, or moved money in or out of it */
