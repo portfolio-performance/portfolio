@@ -53,7 +53,7 @@
           },
           "attributes": {
             "type": "object",
-            "description": "Only the instruments carrying one value for one custom attribute, keyed by attribute id as pp_list_attribute_types gives it, as in {\"4f2a…\": \"3\"}. The comparison runs against what this API reports for the instrument, in that same form - a number as a number, a boolean as true or false, a date as yyyy-MM-dd, text exactly and case-sensitively. The empty string asks for the instruments holding no value for that attribute. An id the file does not declare, or one whose value this API never hands out (an image), is refused.",
+            "description": "Only the instruments carrying one value for one custom attribute, keyed by attribute id as pp_list_attribute_types gives it, as in {\"4f2a…\": \"3\"}. The comparison runs against what this API reports for the instrument, in that same form - a number as a number, a boolean as true or false, a date as yyyy-MM-dd, a limit price as <=62.5, text exactly and case-sensitively. The empty string asks for the instruments holding no value for that attribute. An id the file does not declare, or one whose value this API never hands out (an image), is refused.",
             "additionalProperties": {
               "type": [
                 "string",
@@ -331,7 +331,7 @@
                 }
               ]
             },
-            "description": "Custom attributes to change, keyed by the opaque attribute `id` from pp_list_attribute_types — never by the name shown in the application. A value sets that attribute, null clears it, and any id you leave out is untouched. Every value has to match the attribute's declared type; an unknown id, a compound type this connector cannot write, or a mistyped value fails the whole call rather than being quietly skipped."
+            "description": "Custom attributes to change, keyed by the opaque attribute `id` from pp_list_attribute_types — never by the name shown in the application. A value sets that attribute, null clears it, and any id you leave out is untouched. Every value has to match the attribute's declared type; an unknown id, a compound type this connector cannot write, or a mistyped value fails the whole call rather than being quietly skipped.\n\nAn attribute of type `limit-price` takes the string `\"<=62.5\"`: one of `<`, `<=`, `>`, `>=` and a price with a dot as decimal separator, in the instrument's own currency; it reads back in exactly that form."
           }
         },
         "required": [
@@ -442,7 +442,7 @@
       "operationId": "listInstrumentAttributeTypes",
       "method": "GET",
       "pathTemplate": "/v1/files/{file}/instruments/attribute-types",
-      "description": "List the custom attribute definitions that apply to instruments in a file: each one's opaque `id`, the name the user sees, and its value type. Attributes are defined per file, and everywhere else they are addressed by that `id` — a display name is never accepted — so read this before setting one with pp_update_instrument, and to put a name to an attribute id read off an instrument.\n\nThe types matter when writing. `percent` values are fractions, so `0.007` is 0.7%, while `number` values are unscaled, so `5` in an attribute the application reads as a percentage means 5%. Compound types — a limit price, a bookmark, an image — are listed with `supported: false` and can be neither read nor written.",
+      "description": "List the custom attribute definitions that apply to instruments in a file: each one's opaque `id`, the name the user sees, and its value type. Attributes are defined per file, and everywhere else they are addressed by that `id` — a display name is never accepted — so read this before setting one with pp_update_instrument, and to put a name to an attribute id read off an instrument.\n\nThe types matter when writing. `percent` values are fractions, so `0.007` is 0.7%, while `number` values are unscaled, so `5` in an attribute the application reads as a percentage means 5%. Of the compound types, a `limit-price` reads and writes as a compact string — one of `<`, `<=`, `>`, `>=` and a dot-decimal price, like `\"<=62.5\"` — while a bookmark and an image are listed with `supported: false` and can be neither read nor written.",
       "inputSchema": {
         "type": "object",
         "properties": {
