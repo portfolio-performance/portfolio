@@ -76,6 +76,18 @@ exists. Same switch, same port, same tokens; there is nothing extra to install.
 - **No session.** No `Mcp-Session-Id` is issued, responses are plain `application/json`, and `GET`
   and `DELETE` answer `405` — an SSE stream would hold one of the few requests the server serves at
   once for as long as it stays open, which is the reason ADR 0002 already rejected long-polling.
+  A client that stops reading a stream holds its request for up to 10 minutes — the JDK's response
+  time limit — not for the 30 seconds after which a plain answer is given up.
+  `notifications/cancelled` stops the streamed call it names: a call still waiting for the UI
+  thread or for a slot never runs — a write the client no longer wants is not applied — and the
+  per-instrument calculations stop before the next instrument; the engines below cannot be
+  interrupted, so a single long calculation inside them still runs to its end. Only a streamed call
+  can be cancelled: one answered as JSON runs to its end, its answer being all the client gets. Two
+  calls running in one session cannot share an id. A client that hangs up on a stream counts as
+  having cancelled. `DELETE /mcp` ends the session. `initialize` must not be part of a batch. A
+  request without a session id is served as before and only cannot be cancelled; one with an id the
+  server does not know — the application was restarted — is answered `404`, the protocol's signal
+  to initialize again.
 - **Authorisation is per JSON-RPC method.** `initialize`, `tools/list` and `ping` answer without a
   token; `tools/call` requires one and, lacking it, returns HTTP 200 with `isError: true`. A `401`
   is invisible in a chat client's UI, so the refusal has to reach the chat. `/.well-known/*` answers

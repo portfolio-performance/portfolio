@@ -76,6 +76,10 @@ becomes a later thin adapter over the same service layer. The individual decisio
   Receiving a request and sending its response are each bounded by a 30 s watchdog against clients
   that stall; the request head, which the JDK reads before any of this code runs, by its own
   `sun.net.httpserver.maxReqTime` of 60 s, set before the first server of the process starts. At most three requests per calculation slot plus six are served at
+  that stall. A stream cannot be cut that way: once its headers are out, closing it writes the last
+  chunk, which blocks like any other write to a client that stopped reading. A stalled stream holds
+  its thread and its request permit until the JDK's `sun.net.httpserver.maxRspTime` of 600 s closes
+  the connection; the watchdog only keeps it from stopping the other deadlines.
   once (12 by default), and one over the bound is refused (503 `server-busy`) without its body being
   kept, so no local process can make the application buffer an arbitrary number of request bodies;
   at most 16 such refusals run at once, and a connection beyond them is closed unanswered.
