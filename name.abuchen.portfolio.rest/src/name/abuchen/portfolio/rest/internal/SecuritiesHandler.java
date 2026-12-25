@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -30,7 +31,7 @@ public final class SecuritiesHandler
     @FunctionalInterface
     private interface Setter
     {
-        void set(Security security, JsonElement value);
+        void set(Security security, String value);
     }
 
     @FunctionalInterface
@@ -39,7 +40,12 @@ public final class SecuritiesHandler
         String get(Security security);
     }
 
-    private record WritableField(Validator validator, Setter setter, Getter getter)
+    /**
+     * {@code value} turns the validated JSON value into what the field stores,
+     * so that it can be compared with the stored value before it is set
+     */
+    private record WritableField(Validator validator, Function<JsonElement, String> value, Setter setter,
+                    Getter getter)
     {}
 
     private record AttributeAssignment(AttributeType type, boolean clear, Object value)
@@ -59,19 +65,19 @@ public final class SecuritiesHandler
      * published field name is hard to take back.
      */
     private static final Map<String, WritableField> WRITABLE_FIELDS = Map.of( //
-                    "name", new WritableField(SecuritiesHandler::requireText, //$NON-NLS-1$
-                                    (security, value) -> security.setName(value.getAsString()), Security::getName), //
-                    "isin", new WritableField(SecuritiesHandler::allowIsinOrNull, //$NON-NLS-1$
-                                    (security, value) -> security.setIsin(isinOrNull(value)), Security::getIsin), //
-                    "wkn", new WritableField(SecuritiesHandler::allowTextOrNull, //$NON-NLS-1$
-                                    (security, value) -> security.setWkn(stringOrNull(value)), Security::getWkn), //
+                    "name", new WritableField(SecuritiesHandler::requireText, JsonElement::getAsString, //$NON-NLS-1$
+                                    Security::setName, Security::getName), //
+                    "isin", new WritableField(SecuritiesHandler::allowIsinOrNull, SecuritiesHandler::isinOrNull, //$NON-NLS-1$
+                                    Security::setIsin, Security::getIsin), //
+                    "wkn", new WritableField(SecuritiesHandler::allowTextOrNull, SecuritiesHandler::stringOrNull, //$NON-NLS-1$
+                                    Security::setWkn, Security::getWkn), //
                     "tickerSymbol", new WritableField(SecuritiesHandler::allowTextOrNull, //$NON-NLS-1$
-                                    (security, value) -> security.setTickerSymbol(stringOrNull(value)),
+                                    SecuritiesHandler::stringOrNull, Security::setTickerSymbol,
                                     Security::getTickerSymbol), //
-                    "note", new WritableField(SecuritiesHandler::allowTextOrNull, //$NON-NLS-1$
-                                    (security, value) -> security.setNote(stringOrNull(value)), Security::getNote), //
+                    "note", new WritableField(SecuritiesHandler::allowTextOrNull, SecuritiesHandler::stringOrNull, //$NON-NLS-1$
+                                    Security::setNote, Security::getNote), //
                     "currencyCode", new WritableField(SecuritiesHandler::allowCurrencyOrNull, // //$NON-NLS-1$
-                                    (security, value) -> security.setCurrencyCode(stringOrNull(value)),
+                                    SecuritiesHandler::stringOrNull, Security::setCurrencyCode,
                                     Security::getCurrencyCode));
 
     private SecuritiesHandler()
@@ -168,11 +174,15 @@ public final class SecuritiesHandler
 
             var field = WRITABLE_FIELDS.get(entry.getKey());
             var before = field.getter().get(security);
-            field.setter().set(security, entry.getValue());
-            var after = field.getter().get(security);
+            var after = field.value().apply(entry.getValue());
 
+            // set only what differs: the setters also stamp the instrument as
+            // updated, which a value restated as stored must not do
             if (!Objects.equals(before, after))
+            {
+                field.setter().set(security, after);
                 changes.add(new InstrumentChangeLog.Change(entry.getKey(), before, after));
+            }
         }
 
         for (var assignment : assignments)
@@ -197,7 +207,10 @@ public final class SecuritiesHandler
             }
         }
 
-        client.markDirty();
+        // a patch that only restates stored values changes nothing, so the user
+        // is not asked to save a file the API did not change
+        if (!changes.isEmpty())
+            client.markDirty();
         return new PatchResult(EntityJson.toJson(client, security), security.getName(), changes);
     }
 
