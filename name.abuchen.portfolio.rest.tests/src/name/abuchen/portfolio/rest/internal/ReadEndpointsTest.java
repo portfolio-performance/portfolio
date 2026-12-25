@@ -2,6 +2,12 @@ package name.abuchen.portfolio.rest.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -14,6 +20,7 @@ import name.abuchen.portfolio.junit.AccountBuilder;
 import name.abuchen.portfolio.junit.PortfolioBuilder;
 import name.abuchen.portfolio.junit.SecurityBuilder;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Security;
 
 @SuppressWarnings("nls")
 public class ReadEndpointsTest
@@ -83,6 +90,104 @@ public class ReadEndpointsTest
         }
     }
 
+    /**
+     * The instruments page by uuid: the pages walked with nextCursor are
+     * disjoint and hold every instrument once, each item carries its cursor,
+     * and no page is given when none was asked for.
+     */
+    @Test
+    public void testThePagesOfTheInstrumentsHoldEveryInstrumentOnce()
+    {
+        var client = new Client();
+        for (var name : List.of("ACME 1", "Other", "ACME 2", "ACME 3", "Fifth"))
+            new SecurityBuilder().addTo(client).setName(name);
+
+        var seen = new ArrayList<String>();
+        String cursor = "";
+        while (cursor != null)
+        {
+            var response = SecuritiesHandler.list(client, null, cursor, "2").getAsJsonObject();
+            var items = response.get("items").getAsJsonArray();
+            assertThat(items.size() <= 2, is(true));
+            items.forEach(item -> {
+                assertThat(item.getAsJsonObject().has("cursor"), is(true));
+                seen.add(item.getAsJsonObject().get("uuid").getAsString());
+            });
+            assertThat(response.getAsJsonObject("page").get("total").getAsInt(), is(5));
+            var next = response.getAsJsonObject("page").get("nextCursor");
+            cursor = next.isJsonNull() ? null : next.getAsString();
+        }
+
+        var expected = client.getSecurities().stream().map(Security::getUUID).sorted().toList();
+        assertThat(seen, is(expected));
+
+        assertThat(SecuritiesHandler.list(client, null).getAsJsonObject().has("page"), is(false));
+        assertThat(SecuritiesHandler.list(client, null).getAsJsonObject().get("items").getAsJsonArray().get(0)
+                        .getAsJsonObject().has("cursor"), is(false));
+    }
+
+    /**
+     * An instrument removed between two pages shifts nothing: the next page
+     * continues after the last item seen, where an offset would skip one.
+     */
+    @Test
+    public void testAnInstrumentRemovedBetweenPagesSkipsNothing()
+    {
+        var client = new Client();
+        for (var name : List.of("A", "B", "C", "D"))
+            new SecurityBuilder().addTo(client).setName(name);
+        var ordered = client.getSecurities().stream().sorted(Comparator.comparing(Security::getUUID)).toList();
+
+        var first = SecuritiesHandler.list(client, null, "", "2").getAsJsonObject();
+        var cursor = first.getAsJsonObject("page").get("nextCursor").getAsString();
+
+        client.removeSecurity(ordered.get(0));
+
+        var second = SecuritiesHandler.list(client, null, cursor, "2").getAsJsonObject();
+        var uuids = new ArrayList<String>();
+        second.get("items").getAsJsonArray()
+                        .forEach(item -> uuids.add(item.getAsJsonObject().get("uuid").getAsString()));
+        assertThat(uuids, is(List.of(ordered.get(2).getUUID(), ordered.get(3).getUUID())));
+        assertThat(second.getAsJsonObject("page").get("nextCursor").isJsonNull(), is(true));
+    }
+
+    /** a query is paged among what it found */
+    @Test
+    public void testAQueryIsPagedAmongWhatItFound()
+    {
+        var client = new Client();
+        for (var name : List.of("ACME 1", "Other", "ACME 2", "ACME 3"))
+            new SecurityBuilder().addTo(client).setName(name);
+
+        var found = SecuritiesHandler.list(client, "acme", null, "2").getAsJsonObject();
+        assertThat(found.get("items").getAsJsonArray().size(), is(2));
+        assertThat(found.getAsJsonObject("page").get("total").getAsInt(), is(3));
+
+        var rest = SecuritiesHandler.list(client, "acme",
+                        found.getAsJsonObject("page").get("nextCursor").getAsString(), "2").getAsJsonObject();
+        assertThat(rest.get("items").getAsJsonArray().size(), is(1));
+        assertThat(rest.getAsJsonObject("page").get("nextCursor").isJsonNull(), is(true));
+    }
+
+    @Test
+    public void testAMalformedCursorIsRefusedWithTheOtherProblems()
+    {
+        var client = new Client();
+        new SecurityBuilder().addTo(client).setName("A");
+
+        try
+        {
+            SecuritiesHandler.list(client, " ", "-1", null);
+            Assert.fail("expected ApiException");
+        }
+        catch (ApiException e)
+        {
+            // every problem in one answer
+            assertThat(e.getErrors().size(), is(2));
+            assertThat(e.getErrors().get(1).field(), is("cursor"));
+        }
+    }
+
     /** a uuid is case-insensitive on input: one upper-cased on its way still finds its instrument */
     @Test
     public void testAnInstrumentIsFoundByItsUuidInCapitals()
@@ -128,6 +233,74 @@ public class ReadEndpointsTest
         account.setCurrencyCode("EUR");
         account.setNote("");
         assertThat(EntityJson.toJson(account).has("note"), is(false));
+    }
+
+    /**
+     * Reported in review: a cursor is good only for the list it came from - the
+     * same file and the same query (ignoring case, as the query does). One of
+     * another file or query is refused, not answered with a page of a
+     * different list.
+     */
+    @Test
+    public void testACursorOfAnotherFileOrQueryIsRefused()
+    {
+        var client = new Client();
+        for (var name : List.of("ACME 1", "ACME 2", "ACME 3"))
+            new SecurityBuilder().addTo(client).setName(name);
+
+        var cursor = SecuritiesHandler.list(client, "file-a", "acme", "", "1").getAsJsonObject()
+                        .getAsJsonObject("page").get("nextCursor").getAsString();
+
+        // the same list: also with the query in another case
+        assertThat(SecuritiesHandler.list(client, "file-a", "ACME", cursor, "1").getAsJsonObject().get("items")
+                        .getAsJsonArray().size(), is(1));
+
+        for (var other : List.of(new String[] { "file-b", "acme" }, new String[] { "file-a", "acme 1" },
+                        new String[] { "file-a", null }))
+        {
+            try
+            {
+                SecuritiesHandler.list(client, other[0], other[1], cursor, "1");
+                Assert.fail("expected ApiException for " + other[0] + ", " + other[1]);
+            }
+            catch (ApiException e)
+            {
+                assertThat(e.getErrors().get(0).field(), is("cursor"));
+                assertThat(e.getErrors().get(0).code(), is("invalid-value"));
+            }
+        }
+    }
+
+    /**
+     * Reported in review: a cursor this API did not write is refused - bytes
+     * that are no UTF-8, or a key that no instrument could have.
+     */
+    @Test
+    public void testACursorThatIsNoUtf8OrNoKeyIsRefused()
+    {
+        var client = new Client();
+        new SecurityBuilder().addTo(client).setName("ACME");
+
+        var prefix = ("v2:i:" + Paging.scopeHash("file=|query=") + ":").getBytes(StandardCharsets.UTF_8);
+        var notUtf8 = Arrays.copyOf(prefix, prefix.length + 2);
+        notUtf8[prefix.length] = (byte) 0xC3;
+        notUtf8[prefix.length + 1] = (byte) 0x28;
+        var withControl = ("v2:i:" + Paging.scopeHash("file=|query=") + ":a\u0000b").getBytes(StandardCharsets.UTF_8);
+
+        for (var bytes : List.of(notUtf8, withControl, prefix))
+        {
+            try
+            {
+                SecuritiesHandler.list(client, null, Base64.getUrlEncoder().withoutPadding().encodeToString(bytes),
+                                null);
+                Assert.fail("expected ApiException");
+            }
+            catch (ApiException e)
+            {
+                assertThat(e.getErrors().get(0).field(), is("cursor"));
+                assertThat(e.getErrors().get(0).code(), is("invalid-value"));
+            }
+        }
     }
 
     /**
