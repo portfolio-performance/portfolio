@@ -166,7 +166,7 @@ public class DetectDuplicatesAction implements ImportAction
         if (!other.getCurrencyCode().equals(subject.getCurrencyCode()))
             return false;
 
-        if (other.getAmount() != subject.getAmount() && !hasEquivalentInterestAmount(subject, other))
+        if (other.getAmount() != subject.getAmount() && !hasSameAmountBeforeTax(subject, other))
             return false;
 
         if (other.getShares() != subject.getShares() && !hasMissingDividendShares(subject, other))
@@ -178,16 +178,23 @@ public class DetectDuplicatesAction implements ImportAction
         return true;
     }
 
-    private boolean hasEquivalentInterestAmount(Transaction subject, Transaction other)
+    /**
+     * Interest and dividends are booked either net with the tax as unit or gross
+     * with a separate tax transaction, depending on the importer and its
+     * version.
+     */
+    private boolean hasSameAmountBeforeTax(Transaction subject, Transaction other)
     {
         if (!(subject instanceof AccountTransaction accountTransaction)
-                        || accountTransaction.getType() != AccountTransaction.Type.INTEREST)
+                        || (accountTransaction.getType() != AccountTransaction.Type.INTEREST
+                                        && accountTransaction.getType() != AccountTransaction.Type.DIVIDENDS))
             return false;
 
         long subjectTax = subject.getUnitSum(Unit.Type.TAX).getAmount();
         long otherTax = other.getUnitSum(Unit.Type.TAX).getAmount();
-        return (subjectTax > 0 && otherTax == 0 && subject.getGrossValue().getAmount() == other.getAmount())
-                        || (otherTax > 0 && subjectTax == 0 && other.getGrossValue().getAmount() == subject.getAmount());
+        // fees are part of both amounts and must not be added to one side only
+        return (subjectTax == 0) != (otherTax == 0)
+                        && subject.getAmount() + subjectTax == other.getAmount() + otherTax;
     }
 
     private boolean hasMissingDividendShares(Transaction subject, Transaction other)

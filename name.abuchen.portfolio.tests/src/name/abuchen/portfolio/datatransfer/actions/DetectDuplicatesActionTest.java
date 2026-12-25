@@ -28,6 +28,8 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
+import name.abuchen.portfolio.model.Transaction.Unit;
+import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 
 public class DetectDuplicatesActionTest
@@ -256,6 +258,36 @@ public class DetectDuplicatesActionTest
 
         imported.setShares(101L * Values.Share.factor());
         assertThat(action.process(imported, account(existing)).getCode(), is(Code.OK));
+    }
+
+    @Test
+    public void testDividendWithTaxMatchesExistingDividendWithSeparateTax()
+    {
+        var security = new Security("Example", "EUR"); //$NON-NLS-1$ //$NON-NLS-2$
+        var gross = getTestEntry(AccountTransaction.Type.DIVIDENDS);
+        gross.setSecurity(security);
+
+        var net = getTestEntry(AccountTransaction.Type.DIVIDENDS);
+        net.setSecurity(security);
+        net.setAmount(850);
+        net.addUnit(new Unit(Unit.Type.TAX, Money.of("EUR", 150))); //$NON-NLS-1$
+
+        var action = new DetectDuplicatesAction(new Client());
+        assertThat(action.process(net, account(gross)).getCode(), is(Code.WARNING));
+        assertThat(action.process(gross, account(net)).getCode(), is(Code.WARNING));
+
+        // a fee reduces the amount of both
+        gross.setAmount(950);
+        gross.addUnit(new Unit(Unit.Type.FEE, Money.of("EUR", 50))); //$NON-NLS-1$
+        net.setAmount(800);
+        net.addUnit(new Unit(Unit.Type.FEE, Money.of("EUR", 50))); //$NON-NLS-1$
+        assertThat(action.process(net, account(gross)).getCode(), is(Code.WARNING));
+        assertThat(action.process(gross, account(net)).getCode(), is(Code.WARNING));
+
+        // another amount before tax is another dividend
+        gross.setAmount(1000);
+        assertThat(action.process(net, account(gross)).getCode(), is(Code.OK));
+        assertThat(action.process(gross, account(net)).getCode(), is(Code.OK));
     }
 
     private AccountTransaction getTestEntry(AccountTransaction.Type type)
