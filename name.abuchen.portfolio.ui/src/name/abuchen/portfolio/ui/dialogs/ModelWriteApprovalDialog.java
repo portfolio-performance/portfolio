@@ -136,6 +136,8 @@ public class ModelWriteApprovalDialog extends Dialog
                 return Messages.ApiWriteOpCreateWatchlist;
             case "pp_update_instrument": //$NON-NLS-1$
                 return Messages.ApiWriteOpUpdate;
+            case "pp_update_quotes": //$NON-NLS-1$
+                return Messages.ApiWriteOpUpdateQuotes;
             case "pp_update_watchlist": //$NON-NLS-1$
                 return Messages.ApiWriteOpUpdateWatchlist;
             case "pp_delete_instrument": //$NON-NLS-1$
@@ -172,6 +174,8 @@ public class ModelWriteApprovalDialog extends Dialog
                 return Messages.ApiWriteTypeCashAccount;
             case "investment-account": //$NON-NLS-1$
                 return Messages.ApiWriteTypeInvestmentAccount;
+            case "quote-update": //$NON-NLS-1$
+                return Messages.ApiWriteTypeQuoteUpdate;
             default:
                 return null;
         }

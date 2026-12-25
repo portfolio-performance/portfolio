@@ -553,6 +553,65 @@
       ]
     },
     {
+      "name": "pp_update_quotes",
+      "operationId": "updateQuotes",
+      "method": "POST",
+      "pathTemplate": "/v1/files/{file}/quotes/update",
+      "description": "Starts the application's own price update - the job behind its *Update quotes* menu item - for a chosen part of the file.\n\nNothing is fetched here and no provider is picked here. Each instrument keeps the feed the application configured for it, the update runs in the application with its own progress dialog and its own error reporting, and the application itself marks the file unsaved as quotes arrive. What this call settles is the scope - and it is asked about first, like every change here.\n\n`scope` chooses the part of the file. `all` (the default) hands over the whole file the way the plain menu item does, indices and exchange rates along with the instruments. `active` takes every instrument not set to retired. `instrument` takes exactly the one named by `instrument`. `watchlist` takes the instruments of the list named by `watchlist`. Holdings are deliberately not a scope of their own: the menu's version of that resolves them through a valuation, which no part of this call has a use for.\n\nThe answer is `202`, and it describes what was **started**, not what arrived: `securities` in scope, `withQuoteFeed` of those reachable by a feed, `started: true`. The update runs on past this call - either watch the application's own progress dialog, or read pp_list_instrument_prices afterwards to see what came in. `X-Portfolio-Changed` answers whether the file can end up unsaved: `false` when nothing in scope has a feed that could deliver anything, and `true` for `all`, which takes exchange rates with it.\n\nRefused with `400`, before anyone is asked, when `scope` is not one of the four, when `instrument` names no uuid or the file does not have it, when `watchlist` names nothing or no list of that name, or when the body carries a field this call does not read.\n\nThe application asks the user before starting: `403 write-declined` (a no that stands), `423 write-unanswered` (nobody answered - nothing was started, retry ok), `429 write-pending` (another change still awaits an answer).\n\nThis is the one tool of the API that reaches out to the internet, which is exactly why the user is asked. Sending it twice fetches twice.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "scope": {
+            "type": "string",
+            "enum": ["all", "active", "instrument", "watchlist"],
+            "description": "Which part of the file to refresh: `all` the whole file as the menu item does (default), `active` every instrument not set to retired, `instrument` the one named by `instrument`, `watchlist` the instruments of the list named by `watchlist`."
+          },
+          "instrument": {
+            "type": "string",
+            "description": "The uuid of the one instrument to refresh, from pp_list_instruments. Only read when scope is `instrument`; refused as `400` when that scope is chosen without it, or with a uuid the file does not have."
+          },
+          "watchlist": {
+            "type": "string",
+            "description": "The name of the watchlist whose instruments to refresh, spelled as pp_list_watchlists names it. Only read when scope is `watchlist`; refused as `400` when that scope is chosen without it, or with a name the file does not have."
+          }
+        },
+        "required": ["file"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "scope",
+          "where": "body",
+          "wire": "scope"
+        },
+        {
+          "arg": "instrument",
+          "where": "body",
+          "wire": "instrument"
+        },
+        {
+          "arg": "watchlist",
+          "where": "body",
+          "wire": "watchlist"
+        }
+      ]
+    },
+    {
       "name": "pp_list_cash_accounts",
       "operationId": "listCashAccounts",
       "method": "GET",

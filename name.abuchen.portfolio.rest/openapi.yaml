@@ -199,6 +199,14 @@ info:
     nothing — earlier edits may still be unsaved. Whatever a write did, none of it
     is on disk until the user saves in the application.
 
+    One write differs from the rest, and its answer differs with it: starting the
+    application's price update (`POST /v1/files/{file}/quotes/update`) changes no
+    record of the file — it asks the application to fetch what is missing. It
+    answers `202`, because the job runs on past the request, and its
+    `X-Portfolio-Changed` states only whether the file *can* end up unsaved. This
+    is also the only operation of the API that contacts anything outside this
+    application, which is the plain reason the user is asked about it first.
+
     ## Busy, slow or overloaded
 
     Any request may be answered with a `503`, whose `type` says what to do:
@@ -1008,6 +1016,130 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /v1/files/{file}/quotes/update:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    post:
+      operationId: updateQuotes
+      tags: [Instruments]
+      summary: Start the application's own price update, for a part of the file
+      description: |
+        Not a price of the caller's own: this starts the same job the
+        application's *Update quotes* menu item starts. Every instrument keeps
+        the feed the user gave it, the job runs inside the application with its
+        own progress dialog and its own error reporting, and the application is
+        what marks the file unsaved as quotes arrive. What this operation settles
+        is the scope - and, like every change of this API, it is asked about
+        before anything begins. It is also the only operation here that reaches
+        out over the network, which is the plain reason for asking.
+
+        `scope` chooses the part of the file. `all` (the default) is the whole
+        file the way the plain menu item takes it, indices and exchange rates
+        along with the instruments. `active` is every instrument not set to
+        retired. `instrument` is the single one named by `instrument`. `watchlist`
+        is the instruments of the list named by `watchlist`. Holdings are
+        deliberately not a scope of their own: the menu's version of that resolves
+        holdings through a valuation, which no part of this operation has a use
+        for.
+
+        What the answer describes is what was **started**, not what arrived: the
+        job runs on past this response. Either watch the application's progress
+        dialog, or read `/v1/files/{file}/instruments/{uuid}/prices` afterwards to
+        see what came in. No feed is set up by this operation, and none is
+        fetched for an instrument whose quote is maintained by hand.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              description: |
+                All of it optional: a call that sends nothing refreshes the whole
+                file, which is what the plain menu item does. A field this schema
+                does not have is a `400` naming it.
+              properties:
+                scope:
+                  type: string
+                  enum: [all, active, instrument, watchlist]
+                  description: |
+                    Which part of the file to refresh. Defaults to `all`.
+                instrument:
+                  type: string
+                  description: |
+                    The uuid of the one instrument to refresh. Read only when
+                    `scope` is `instrument`; missing there, or a uuid the file
+                    does not have, is a `400` on this field.
+                watchlist:
+                  type: string
+                  description: |
+                    The name of a watchlist, spelled as the file names it. Read
+                    only when `scope` is `watchlist`; missing there, or a name the
+                    file does not have, is a `400` on this field. A name two lists
+                    share is refused as `409 ambiguous-watchlist`.
+      responses:
+        "202":
+          description: |
+            The update is running in the application - 202 because the job outlives
+            this answer. `securities` counts what was handed to the job and
+            `withQuoteFeed` how many of those a feed could reach at all: an
+            instrument with a manually maintained quote is in the first count and
+            not the second, which is the application's own test rather than a
+            refusal. Whether a quote arrived is the job's news, and it is told in
+            the application.
+          headers:
+            X-Portfolio-Changed:
+              description: |
+                Whether the file can end up holding unsaved changes: `false` when
+                nothing in scope has a feed that could deliver anything, `true`
+                otherwise - and `true` for `all`, whose job covers exchange rates
+                and indices too. The job marks the file dirty itself as quotes
+                arrive; nothing reaches the disk either way.
+              schema:
+                type: string
+                enum: ["true", "false"]
+          content:
+            application/json:
+              schema:
+                type: object
+                description: What was started, as far as that is knowable from here.
+                properties:
+                  scope:
+                    type: string
+                    description: The scope as it was understood, `all` when none was given.
+                  securities:
+                    type: integer
+                    description: How many instruments the job was given.
+                  withQuoteFeed:
+                    type: integer
+                    description: |
+                      How many of those a feed could reach. `0` with a nonzero
+                      `securities` means the update will skip every one of them.
+                  started:
+                    type: boolean
+                    description: Always `true`; a start that did not happen is an error, not this answer.
+                  savedToDisk:
+                    type: boolean
+                    description: Always `false` - this call never saves. Whatever the feeds bring, the file is left holding it, and saving stays the user's.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":

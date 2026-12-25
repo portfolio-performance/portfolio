@@ -22,6 +22,7 @@ import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.online.impl.EurostatHICPLabels;
 import name.abuchen.portfolio.rest.ApiRoutes;
 import name.abuchen.portfolio.rest.ClientStore;
@@ -94,6 +95,20 @@ public class DevServer
         public boolean isUserEditing()
         {
             return false;
+        }
+
+        @Override
+        public void updateQuotes(Client client, List<Security> securities)
+        {
+            // headless: neither the job nor a provider is on this classpath, so the
+            // most a dev server can do is report what was asked for
+            System.out.println("dev-server: price update asked for " + securities.size() + " securities");
+        }
+
+        @Override
+        public void updateAllQuotes(Client client)
+        {
+            System.out.println("dev-server: price update asked for the whole file");
         }
 
         @Override
