@@ -1143,7 +1143,9 @@ public final class McpEnvelope
                             + "in `scope`. pp_get_instrument answers for an individual position.";
             case "pp_list_watchlists" -> "The instruments carried along with the lists are what makes this answer "
                             + "large, and one list is never split across pages: page the lists themselves with `limit` "
-                            + "and `page.nextCursor`. `instrument` narrows to the lists holding one instrument.";
+                            + "and `page.nextCursor`, or ask after the members of one list with pp_list_instruments and "
+                            + "`watchlist` set to its name, which pages them by `uuid`. `instrument` narrows to the "
+                            + "lists holding one instrument.";
             case "pp_list_instrument_performance" -> "This report has more instruments than fit in one answer. What "
                             + "dominates the size is the number of instruments, not the metric groups - each instrument "
                             + "carries a handful of figures whatever is asked for: page the rows with `cursor` set to "

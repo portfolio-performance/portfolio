@@ -162,6 +162,14 @@ public final class AttributeCodec
     private static Long scaledLong(JsonElement value, int precision)
     {
         var decimal = requireNumber(value);
+
+        // checked before scaling, which writes out every digit of 1e30000000
+        var digits = (long) decimal.precision() - decimal.scale();
+        if (decimal.signum() != 0 && digits > 19)
+            throw new InvalidValueException("number out of range");
+        if (decimal.signum() == 0 || digits < -precision)
+            return 0L;
+
         try
         {
             return Long.valueOf(decimal.movePointRight(precision).setScale(0, RoundingMode.HALF_UP).longValueExact());

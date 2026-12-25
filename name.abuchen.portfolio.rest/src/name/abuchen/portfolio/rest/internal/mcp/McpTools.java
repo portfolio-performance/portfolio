@@ -8,6 +8,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.osgi.framework.FrameworkUtil;
@@ -83,7 +84,7 @@ public final class McpTools
             {
                 var binding = entry.getAsJsonObject();
                 bindings.add(new McpTool.Binding(binding.get("arg").getAsString(), //$NON-NLS-1$
-                                McpTool.Where.valueOf(binding.get("where").getAsString().toUpperCase()), //$NON-NLS-1$
+                                McpTool.Where.valueOf(binding.get("where").getAsString().toUpperCase(Locale.ROOT)), //$NON-NLS-1$
                                 binding.get("wire").getAsString())); //$NON-NLS-1$
             }
 
