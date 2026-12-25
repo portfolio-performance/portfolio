@@ -220,8 +220,16 @@ public final class TradesHandler
         // the collector keeps no state between securities
         var collector = new TradeCollector(client, converter, params.grouping(), snapshotCache);
 
+        // a streamed MCP call hears how far the collection has come, and stops
+        // between two instruments when its caller gave up
+        var progress = Progress.current();
+        var done = 0;
+
         for (var security : securities)
         {
+            progress.checkCancelled();
+            progress.step(done++, securities.size(), "matching the trades of instrument " + done + " of " //$NON-NLS-1$ //$NON-NLS-2$
+                            + securities.size());
             try
             {
                 for (var trade : collector.collect(security))
@@ -263,16 +271,23 @@ public final class TradesHandler
     {
         // every trade is rendered, the page only cut from them: fxWarnings and
         // warnings describe the whole list, whichever page is asked for
+        var progress = Progress.current();
         var rendered = new IdentityHashMap<Trade, JsonElement>();
         for (var trade : collected.trades())
+        {
+            progress.checkCancelled();
             rendered.put(trade, EntityJson.toJson(trade, params));
+        }
 
         // a trade's moving-average cost is computed as it is rendered and may
         // convert its fees on the way: a trade the filters leave out is
         // computed too, so that fxWarnings and fxStaleRates cover every trade
         // matched, as they say - the result is not part of the answer
         for (var trade : collected.left())
+        {
+            progress.checkCancelled();
             EntityJson.toJson(trade, params);
+        }
 
         var warnings = new JsonArray();
         for (var warning : collected.warnings())
