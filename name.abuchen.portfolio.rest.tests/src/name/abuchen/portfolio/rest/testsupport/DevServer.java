@@ -30,6 +30,7 @@ import name.abuchen.portfolio.rest.PairingService;
 import name.abuchen.portfolio.rest.RestApiConstants;
 import name.abuchen.portfolio.rest.RestApiServer;
 import name.abuchen.portfolio.rest.spi.ApiAccessRequest;
+import name.abuchen.portfolio.rest.spi.WriteConfirmation;
 import name.abuchen.portfolio.rest.spi.HostApplication;
 import name.abuchen.portfolio.rest.spi.OpenFile;
 import name.abuchen.portfolio.util.TokenReplacingReader;
@@ -102,6 +103,16 @@ public class DevServer
             var approval = new Thread(request::allowForSession, "dev-server-pairing");
             approval.setDaemon(true);
             approval.start();
+        }
+
+        @Override
+        public void requestModelWriteApproval(WriteConfirmation request)
+        {
+            // no user sitting in front of this one: say what was changed and
+            // let the rest of the run go through without being asked again
+            System.out.println("dev-server: approving " + request.getOperation() + " in " + request.getFileLabel()
+                            + " (" + request.getSubjectName() + ")");
+            request.allowForSession();
         }
     }
 
