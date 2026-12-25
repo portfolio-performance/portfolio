@@ -1628,6 +1628,88 @@
       ]
     },
     {
+      "name": "pp_update_class",
+      "operationId": "updateClass",
+      "method": "PATCH",
+      "pathTemplate": "/v1/files/{file}/taxonomies/{taxonomy}/classes/{classification}",
+      "description": "Changes one class of a taxonomy: its target weight, its name, its place in the tree - whatever is given, at least one of the three. What is left out stays as it is, and so do the vehicles assigned to the class.\n\n`targetWeight` is a fraction, the figure pp_list_taxonomies gives back: `0.6` is the 60 % the application shows. The classes of one tree need not add up to a hundred percent, so more than a whole is stored as given; negative is refused. `parent` moves the class with everything below it to the end of the classes under that one; it cannot go below itself. A name the parent already carries is refused as `409 name-taken`, and the root of a taxonomy cannot be changed.\n\nSending the same request again changes nothing and answers `changed: false`.\n\nThe application asks the user before applying: `403 write-declined` (a no that stands), `423 write-unanswered` (nobody answered within two minutes - nothing changed, retry ok), `429 write-pending` (another change still awaits an answer). Reads are never asked about.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "taxonomy": {
+            "type": "string",
+            "description": "The taxonomy's `id`, from the `items` of pp_list_taxonomies."
+          },
+          "class": {
+            "type": "string",
+            "description": "The class's `id`, from the `classes` of pp_list_taxonomies. Unique only inside the taxonomy named above."
+          },
+          "targetWeight": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The new target weight as a fraction: `0.6` is the 60 % the application shows. 0 is allowed; more than 1 is stored as given; negative is refused."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the class is to be called."
+          },
+          "parent": {
+            "type": "string",
+            "description": "The id of the class to move this one under, from the classes of pp_list_taxonomies; the root of the taxonomy is one of them."
+          }
+        },
+        "required": [
+          "file",
+          "taxonomy",
+          "class"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "taxonomy",
+          "where": "path",
+          "wire": "taxonomy"
+        },
+        {
+          "arg": "class",
+          "where": "path",
+          "wire": "classification"
+        },
+        {
+          "arg": "targetWeight",
+          "where": "body",
+          "wire": "targetWeight"
+        },
+        {
+          "arg": "name",
+          "where": "body",
+          "wire": "name"
+        },
+        {
+          "arg": "parent",
+          "where": "body",
+          "wire": "parent"
+        }
+      ]
+    },
+    {
       "name": "pp_get_overall_performance",
       "operationId": "getPerformance",
       "method": "GET",

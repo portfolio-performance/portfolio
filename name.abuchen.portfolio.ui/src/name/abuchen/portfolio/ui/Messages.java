@@ -63,6 +63,7 @@ public class Messages extends NLS
     public static String ApiWriteOpDeleteWatchlist;
     public static String ApiWriteOpUnassign;
     public static String ApiWriteOpUpdate;
+    public static String ApiWriteOpUpdateClass;
     public static String ApiWriteOpUpdateQuotes;
     public static String ApiWriteOpUpdateWatchlist;
     public static String ApiWriteScopeActiveQuotes;
