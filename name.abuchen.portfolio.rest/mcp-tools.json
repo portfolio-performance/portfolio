@@ -615,6 +615,66 @@
       ]
     },
     {
+      "name": "pp_list_investment_plans",
+      "operationId": "listInvestmentPlans",
+      "method": "GET",
+      "pathTemplate": "/v1/files/{file}/investment-plans",
+      "description": "The savings plans of a file: what it intends to book next, how often, and between which two accounts. Nothing else on this API speaks of the future - a holding states what is there and `pp_list_transactions` states what happened - so a plan is the one thing neither of them answers.\n\nA plan is a schedule, not a booking. What it has already executed is ordinary transactions in the accounts it names, visible in `pp_list_transactions` like any other booking; this states how many (`executions`), the date of the last one and the date the next is due, but does not repeat them. `executions: 0` means the plan has never run, and then no `lastExecution` comes back at all; `nextExecution` is the date the application would use next - for a plan that never ran that is its `start`, which can lie in the past, and it does not move until something is generated. `interval` together with `intervalUnit` is the rhythm: `interval: 1` with `intervalUnit: month` is the monthly plan the application shows, `2` with `week` every second week. `amount` is the rate of one execution, `fees` and `taxes` appear only when the plan carries them.\n\n`type` is what a plan does: `PURCHASE_OR_DELIVERY` buys or delivers into `investmentAccount`, `DEPOSIT` pays money into a cash account, `REMOVAL` takes money out, `INTEREST` books interest. A plan that buys names no cash account of its own - the `cashAccount` stated for it is the settlement account of its securities account, derived exactly as a purchase booking derives it. A plan is named, never identified: it has no uuid, and since plans cannot be written through this API there is nothing to point at. `investmentAccount`, `cashAccount` and `instrument` take a uuid and narrow the list; a file holds plans by the dozen, so this answer is never paged. When nothing comes back, `empty` says which kind of nothing it is - that the file holds no plans at all, or that none of its plans match what was asked for - because an empty list cannot tell the two apart and they lead to different next calls.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "investmentAccount": {
+            "type": "string",
+            "description": "Only the plans that buy or deliver into this one securities account, as its `uuid` from pp_list_investment_accounts. A plan that only moves money has no securities account and is never returned."
+          },
+          "cashAccount": {
+            "type": "string",
+            "description": "Only the plans whose money moves through this one cash account, as its `uuid` from pp_list_cash_accounts - for a plan that buys, its settlement account."
+          },
+          "instrument": {
+            "type": "string",
+            "description": "Only the plans that feed this one instrument, as its `uuid` from pp_list_instruments."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "investmentAccount",
+          "where": "query",
+          "wire": "investmentAccount"
+        },
+        {
+          "arg": "cashAccount",
+          "where": "query",
+          "wire": "cashAccount"
+        },
+        {
+          "arg": "instrument",
+          "where": "query",
+          "wire": "instrument"
+        }
+      ]
+    },
+    {
       "name": "pp_list_holdings",
       "operationId": "listHoldings",
       "method": "GET",

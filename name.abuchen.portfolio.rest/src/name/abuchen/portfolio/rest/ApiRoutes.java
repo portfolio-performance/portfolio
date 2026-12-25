@@ -35,6 +35,7 @@ import name.abuchen.portfolio.rest.internal.FilesHandler;
 import name.abuchen.portfolio.rest.internal.HoldingsHandler;
 import name.abuchen.portfolio.rest.internal.InstrumentChangeLog;
 import name.abuchen.portfolio.rest.internal.InstrumentPerformanceHandler;
+import name.abuchen.portfolio.rest.internal.InvestmentPlansHandler;
 import name.abuchen.portfolio.rest.internal.OpenApiHandler;
 import name.abuchen.portfolio.rest.internal.PairingHandler;
 import name.abuchen.portfolio.rest.internal.PerformanceHandler;
@@ -428,6 +429,13 @@ public final class ApiRoutes
                                         req.queryParam("type"), req.queryParam("cursor"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("limit"))), //$NON-NLS-1$
                         "from", "to", "cashAccount", "investmentAccount", "instrument", "type", "cursor", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
+
+        // what the file intends to do next: the savings plans, their rate, their
+        // rhythm and the two accounts between which they move money
+        router.add("GET", "/v1/files/{file}/investment-plans", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+                        (client, req) -> InvestmentPlansHandler.list(client, req.queryParam("investmentAccount"), //$NON-NLS-1$
+                                        req.queryParam("cashAccount"), req.queryParam("instrument"))), //$NON-NLS-1$ //$NON-NLS-2$
+                        "investmentAccount", "cashAccount", "instrument"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
         // the file's own facts: what it counts in, the currencies it moves in, and
         // how many of each kind of thing it holds - the answer to read before

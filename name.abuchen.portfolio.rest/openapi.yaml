@@ -212,6 +212,8 @@ tags:
     description: Accounts holding cash in a single currency
   - name: Investment accounts
     description: Accounts holding instrument positions
+  - name: Investment plans
+    description: What a file schedules to book next, and between which accounts
   - name: Holdings
     description: The statement of assets — every holding valued at a date
   - name: Performance
@@ -1035,6 +1037,208 @@ paths:
                         description: Every class of every taxonomy, roots among them.
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /v1/files/{file}/investment-plans:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: listInvestmentPlans
+      tags: [Investment plans]
+      summary: List the savings plans of the file
+      description: |
+        What the file intends to book next: the rate of each plan, its rhythm,
+        and the two accounts between which it moves money. Nothing else in this
+        API speaks of the future - holdings state what is there and
+        `/transactions` states what happened.
+
+        A plan is a schedule, not a booking. What it already executed are
+        ordinary transactions in the accounts it names, visible under
+        `/transactions`; this counts them (`executions`), names the date of the
+        last one and the date the next is due, and does not repeat them. An
+        `executions` of zero means the plan has never run, and then no
+        `lastExecution` comes back at all. `nextExecution` is the date the
+        application would use next: for a plan that never ran it is the plan's
+        `start`, so it can lie in the past, and it does not move until the
+        application generates something.
+
+        `interval` with `intervalUnit` is the rhythm, normalized for the reader:
+        the file keeps a weekly plan as a number of one hundred and more, which
+        is not the reader's business. So `1` with `month` is a monthly plan and
+        `2` with `week` every second week.
+
+        A plan that buys names no cash account of its own: the `cashAccount`
+        stated for it is the settlement account of its securities account,
+        derived exactly as a purchase booking derives it. A plan is named, never
+        identified - it has no uuid, and plans cannot be written through this
+        API. Answers are never paged: a file holds plans by the dozen.
+      parameters:
+        - name: investmentAccount
+          in: query
+          required: false
+          description: |
+            Only the plans buying or delivering into this one securities
+            account, as its `uuid`. A plan that only moves money has none and is
+            never returned.
+          schema:
+            type: string
+        - name: cashAccount
+          in: query
+          required: false
+          description: |
+            Only the plans whose money moves through this one cash account, as
+            its `uuid` - for a plan that buys, its settlement account.
+          schema:
+            type: string
+        - name: instrument
+          in: query
+          required: false
+          description: Only the plans feeding this one instrument, as its `uuid`.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The plans of the file, in the order the file keeps them.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  empty:
+                    type: string
+                    description: |
+                      Present only when no plan came back, saying which kind of
+                      nothing that is: a file without plans says it has none,
+                      while a filter that matched nothing says nothing of the
+                      file matches it. An empty `items` alone cannot tell the
+                      two apart, and they lead to different next calls.
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - name
+                      - type
+                      - amount
+                      - interval
+                      - intervalUnit
+                      - start
+                      - autoGenerate
+                      - executions
+                      - nextExecution
+                      properties:
+                        name:
+                          type: string
+                        type:
+                          type: string
+                          enum: [PURCHASE_OR_DELIVERY, DEPOSIT, REMOVAL, INTEREST]
+                          description: |
+                            `PURCHASE_OR_DELIVERY` buys or delivers into
+                            `investmentAccount`; `DEPOSIT` pays into a cash
+                            account, `REMOVAL` takes out of one, `INTEREST`
+                            books interest on one.
+                        amount:
+                          type: object
+                          description: The rate of one execution.
+                          required: [value, currency]
+                          properties:
+                            value:
+                              type: number
+                            currency:
+                              type: string
+                        fees:
+                          type: object
+                          description: Charged per execution; only when not zero.
+                          required: [value, currency]
+                          properties:
+                            value:
+                              type: number
+                            currency:
+                              type: string
+                        taxes:
+                          type: object
+                          description: Withheld per execution; only when not zero.
+                          required: [value, currency]
+                          properties:
+                            value:
+                              type: number
+                            currency:
+                              type: string
+                        interval:
+                          type: integer
+                          description: Every so many `intervalUnit`s.
+                        intervalUnit:
+                          type: string
+                          enum: [month, week]
+                        start:
+                          type: string
+                          format: date
+                          description: The date the plan began to run on.
+                        autoGenerate:
+                          type: boolean
+                          description: Whether the application creates the bookings on its own.
+                        executions:
+                          type: integer
+                          description: How many bookings the plan has already produced.
+                        lastExecution:
+                          type: string
+                          format: date
+                          description: The date of the newest one; absent when the plan never ran.
+                        nextExecution:
+                          type: string
+                          format: date
+                          description: |
+                            The next date due, moved off a public holiday of the
+                            instrument's trading calendar.
+                        instrument:
+                          type: object
+                          description: The vehicle the plan feeds; absent for a money-only plan.
+                          required: [uuid, name]
+                          properties:
+                            uuid:
+                              type: string
+                            name:
+                              type: string
+                        investmentAccount:
+                          type: object
+                          description: The securities account it buys into.
+                          required: [uuid, name]
+                          properties:
+                            uuid:
+                              type: string
+                            name:
+                              type: string
+                        cashAccount:
+                          type: object
+                          description: |
+                            The account the money moves through: the plan's own,
+                            or the settlement account of its securities account.
+                          required: [uuid, name]
+                          properties:
+                            uuid:
+                              type: string
+                            name:
+                              type: string
+                        note:
+                          type: string
+        '400':
+          description: A named account or instrument is not of this file.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":

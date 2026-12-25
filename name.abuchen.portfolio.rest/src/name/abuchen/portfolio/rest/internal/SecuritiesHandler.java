@@ -196,7 +196,7 @@ public final class SecuritiesHandler
                             items.add(item);
                         });
 
-        return EntityJson.envelope(items);
+        return EntityJson.envelope(items, "this file defines no custom attributes for instruments"); //$NON-NLS-1$
     }
 
     /**
