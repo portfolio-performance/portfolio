@@ -2,7 +2,10 @@ package name.abuchen.portfolio.rest.internal.mcp;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.lessThan;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 
 import java.util.List;
@@ -26,6 +29,7 @@ public class McpEnvelopeTest
     private static final McpTool INSTRUMENTS = McpTools.byName("pp_list_instruments").orElseThrow();
     private static final McpTool UPDATE = McpTools.byName("pp_update_instrument").orElseThrow();
     private static final McpTool PERFORMANCE = McpTools.byName("pp_list_instrument_performance").orElseThrow();
+    private static final McpTool OVERALL = McpTools.byName("pp_get_overall_performance").orElseThrow();
 
     /** the single most consequential misreading available */
     @Test
@@ -71,17 +75,38 @@ public class McpEnvelopeTest
         assertThat(rendered, containsString("no-rate"));
     }
 
+    /** a patch that named a field is an edit the user has to save or discard */
     @Test
-    public void testAWriteAlwaysSaysItIsNotSavedToDisk()
+    public void testAWriteThatNamedAFieldSaysItIsNotSavedToDisk()
     {
-        assertThat(render(UPDATE, "{\"uuid\":\"x\"}"), containsString("not saved to disk"));
+        assertThat(renderWith(UPDATE, "{\"uuid\":\"0a9af43d-f91a-408d-b432-a119446bce43\",\"note\":\"x\"}", //$NON-NLS-1$
+                        "{\"uuid\":\"x\"}"), containsString("not saved to disk"));
         assertThat(render(HOLDINGS, "{\"items\":[]}"), not(containsString("not saved to disk")));
+    }
+
+    /** an empty merge patch changes nothing and marks nothing dirty, so saying it did is a lie */
+    @Test
+    public void testAnEmptyPatchDoesNotClaimAnEditHappened()
+    {
+        var rendered = renderWith(UPDATE, "{}", "{\"uuid\":\"x\"}"); //$NON-NLS-1$ //$NON-NLS-2$
+
+        assertThat(rendered, containsString("Nothing changed"));
+        assertThat(rendered, containsString("not** marked dirty"));
+        assertThat(rendered, not(containsString("not saved to disk")));
+    }
+
+    /** a delete is not a patch: it always changed something */
+    @Test
+    public void testADeleteStillSaysItIsNotSavedToDisk()
+    {
+        assertThat(renderWith(McpTools.byName("pp_delete_instrument").orElseThrow(), "{}", "{}"), //$NON-NLS-1$ //$NON-NLS-2$
+                        containsString("not saved to disk"));
     }
 
     @Test
     public void testANoContentResponseSaysSoRatherThanPrintingNull()
     {
-        var rendered = McpEnvelope.render(UPDATE, JsonNull.INSTANCE, List.of());
+        var rendered = McpEnvelope.render(UPDATE, new JsonObject(), JsonNull.INSTANCE, List.of()); //$NON-NLS-1$
 
         assertThat(rendered, containsString("returned nothing to show"));
         assertThat(rendered, not(containsString("null")));
@@ -115,6 +140,24 @@ public class McpEnvelopeTest
         assertThat(McpEnvelope.planNarrowing(PERFORMANCE, arguments).isPresent(), is(false));
     }
 
+    /** one group sent as a single value is still a choice the caller made */
+    @Test
+    public void testASingleMetricsValueIsStillAChosenSelection()
+    {
+        var arguments = JsonParser.parseString("{\"metrics\":\"risk\"}").getAsJsonObject();
+
+        assertThat(McpEnvelope.planNarrowing(PERFORMANCE, arguments).isPresent(), is(false));
+    }
+
+    /** an empty selection names nothing, so narrowing is still the way out */
+    @Test
+    public void testAnEmptyMetricsSelectionLeavesNarrowingOnTheTable()
+    {
+        var arguments = JsonParser.parseString("{\"metrics\":[]}").getAsJsonObject();
+
+        assertThat(McpEnvelope.planNarrowing(PERFORMANCE, arguments).isPresent(), is(true));
+    }
+
     @Test
     public void testAToolWithoutMetricsCannotBeNarrowed()
     {
@@ -124,10 +167,11 @@ public class McpEnvelopeTest
     @Test
     public void testWhatWasDroppedIsNamedAsMissingRatherThanZero()
     {
-        var rendered = McpEnvelope.render(PERFORMANCE, JsonParser.parseString("{\"items\":[]}"), List.of("risk"));
+        var rendered = McpEnvelope.render(PERFORMANCE, new JsonObject(), //$NON-NLS-1$
+                        JsonParser.parseString("{\"items\":[]}"), List.of("risk"));
 
         assertThat(rendered, containsString("Narrowed to fit"));
-        assertThat(rendered, containsString("were not zero"));
+        assertThat(rendered, containsString("absent, so they are not necessarily zero"));
         assertThat(rendered, containsString("risk"));
     }
 
@@ -138,9 +182,200 @@ public class McpEnvelopeTest
     {
         var capped = McpEnvelope.cap("x".repeat(5000), 400);
 
-        assertThat(capped.length(), is(400));
+        assertThat(capped.length(), is(lessThanOrEqualTo(400)));
         assertThat(capped, containsString("TRUNCATED"));
-        assertThat(capped, containsString("must not be summarised as if it were the whole portfolio"));
+        // no whole item fit, so the fragment says so rather than looking valid
+        assertThat(capped, containsString("not parseable JSON"));
+    }
+
+    /** the cut lands after a whole item and closes what was open, so what survives still parses */
+    @Test
+    public void testTruncationEndsAtTheLastCompleteItem()
+    {
+        var items = new StringBuilder();
+        for (int ii = 0; ii < 40; ii++)
+        {
+            if (ii > 0)
+                items.append(",");
+            items.append("{\"name\":\"item ").append(ii).append("\"}");
+        }
+        var payload = "{\"items\":[" + items + "]}";
+
+        var capped = McpEnvelope.cap(payload, 500);
+        var kept = capped.substring(0, capped.indexOf("\n\n[TRUNCATED"));
+
+        assertThat(capped.length(), is(lessThanOrEqualTo(500)));
+        assertThat(capped, containsString("last complete item"));
+        assertThat(JsonParser.parseString(kept).isJsonObject(), is(true));
+        assertThat(JsonParser.parseString(kept).getAsJsonObject().getAsJsonArray("items").size(), is(lessThan(40)));
+    }
+
+    /** a cut that splits a surrogate pair would emit a character no one can read */
+    @Test
+    public void testTruncationNeverSplitsASurrogatePair()
+    {
+        var payload = "x".repeat(107) + "\uD83D\uDE00" + "y".repeat(300);
+        var capped = McpEnvelope.cap(payload, 400);
+
+        assertThat(capped.length(), is(lessThanOrEqualTo(400)));
+
+        for (var ii = 0; ii < capped.length(); ii++)
+        {
+            if (Character.isHighSurrogate(capped.charAt(ii)))
+                assertThat("lone high surrogate at " + ii, Character.isLowSurrogate(capped.charAt(ii + 1)), is(true));
+        }
+    }
+
+    /**
+     * A cut lands between items, never between the fields of one item. A JSON
+     * object closed early is still parseable, so a cut that ends mid-item produces
+     * figures missing a field while the marker claims every item above is complete.
+     */
+    @Test
+    public void testACutNeverEndsMidItem()
+    {
+        var items = new StringBuilder();
+        for (int ii = 0; ii < 60; ii++)
+        {
+            if (ii > 0)
+                items.append(",");
+            items.append("{\"uuid\":\"00000000-0000-0000-0000-000000000000\",\"name\":\"instrument ").append(ii)
+                    .append("\",\"ttwror\":0.1177,\"currencyGains\":0,\"shares\":12.5}");
+        }
+
+        var capped = McpEnvelope.cap("[" + items + "]", 900);
+
+        assertThat(capped.length(), is(lessThanOrEqualTo(900)));
+        assertThat(capped, containsString("cut after the last complete item"));
+
+        var kept = capped.substring(0, capped.indexOf("\n\n[TRUNCATED"));
+        var parsed = JsonParser.parseString(kept).getAsJsonArray();
+        assertThat(parsed.size(), is(greaterThan(0)));
+
+        for (var item : parsed)
+            assertThat("item cut mid-field", item.getAsJsonObject().size(), is(5));
+    }
+
+    /**
+     * Reported in review: an array inside an item - its prices, say - is not
+     * the list of items, and a comma in it is no place to cut.
+     */
+    @Test
+    public void testACutNeverEndsInsideAnArrayOfAnItem()
+    {
+        var prices = new StringBuilder();
+        for (int ii = 0; ii < 80; ii++)
+        {
+            if (ii > 0)
+                prices.append(",");
+            prices.append("{\"date\":\"2026-01-01\",\"value\":").append(100 + ii).append("}");
+        }
+        var item = "{\"name\":\"ACME\",\"prices\":[" + prices + "]}";
+        var payload = "{\"items\":[" + item + "," + item + "]}";
+
+        // room for the first item and part of the second one's prices
+        var capped = McpEnvelope.cap(payload, item.length() + 1500);
+        assertThat(capped, containsString("TRUNCATED"));
+
+        if (capped.contains("not parseable JSON"))
+            return; // a fragment that says it is broken is honest about being broken
+
+        var kept = capped.substring(0, capped.indexOf("\n\n[TRUNCATED"));
+        var items = JsonParser.parseString(kept).getAsJsonObject().getAsJsonArray("items");
+        assertThat(items.size(), is(greaterThan(0)));
+        for (var element : items)
+            assertThat("prices cut mid-item", element.getAsJsonObject().getAsJsonArray("prices").size(), is(80));
+    }
+
+    /**
+     * A report that opens with an array and continues with fields: a cut may end
+     * after a whole item of the array, which closes the array and the object above
+     * it, but it must never end between two fields of one object - there the
+     * fragment would parse while sitting half-written.
+     */
+    @Test
+    public void testACutNeverEndsBetweenTheFieldsOfAnObject()
+    {
+        var payload = "{\"items\":[{\"uuid\":\"00000000-0000-0000-0000-000000000000\",\"name\":\"ACME\"}],"
+                        + "\"totals\":{\"openingValue\":394352.02,\"unrealizedGains\":40130.96,"
+                        + "\"realizedGains\":6006.82,\"income\":2324.95,\"fees\":151.53,\"taxes\":731.94,"
+                        + "\"currencyGains\":120.10,\"netDeposits\":25000.00,\"dividends\":1990.00,"
+                        + "\"interest\":334.95,\"transferCreditor\":1200.00,\"transferDebtor\":800.00,"
+                        + "\"rewards\":45.00,\"closingValue\":426864.67}}";
+
+        assertThat(payload.length(), is(greaterThan(340)));
+
+        var capped = McpEnvelope.cap(payload, 340);
+        assertThat(capped.length(), is(lessThanOrEqualTo(340)));
+        assertThat(capped, containsString("TRUNCATED"));
+
+        if (capped.contains("not parseable JSON"))
+            return; // a fragment that says it is broken is honest about being broken
+
+        var kept = capped.substring(0, capped.indexOf("\n\n[TRUNCATED"));
+        var parsed = JsonParser.parseString(kept).getAsJsonObject();
+
+        assertThat(parsed.getAsJsonArray("items").size(), is(greaterThan(0)));
+        assertThat("totals cut mid-fields", parsed.has("totals"), is(false));
+    }
+
+    /**
+     * A report that is one object has no item boundary to cut at. It gets the
+     * marker that says the fragment is not parseable, rather than one that claims
+     * whole items - the claim is the thing a model cannot recover from.
+     */
+    @Test
+    public void testAnObjectPayloadIsMarkedUnparseable()
+    {
+        var payload = "{\"breakdown\":{\"openingValue\":394352.02,\"unrealizedGains\":40130.96,"
+                        + "\"realizedGains\":6006.82,\"income\":2324.95,\"fees\":151.53,\"taxes\":731.94,"
+                        + "\"currencyGains\":120.10,\"netDeposits\":25000.00,\"dividends\":1990.00,"
+                        + "\"interest\":334.95,\"closingValue\":426864.67}}";
+
+        assertThat(payload.length(), is(greaterThan(230)));
+
+        var capped = McpEnvelope.cap(payload, 230);
+
+        assertThat(capped.length(), is(lessThanOrEqualTo(230)));
+        assertThat(capped, containsString("not parseable JSON"));
+    }
+
+    /**
+     * The guidance is reserved from the budget before the payload is cut. Losing
+     * it is the failure mode a truncation must not have: the notes are what tell
+     * a model that the figures are fractions and that cash counts as a holding.
+     */
+    @Test
+    public void testTruncationKeepsTheNotesAndTheAdvice()
+    {
+        var items = new StringBuilder();
+        for (int ii = 0; ii < 200; ii++)
+        {
+            if (ii > 0)
+                items.append(",");
+            items.append("{\"name\":\"item ").append(ii).append("\",\"weight\":0.005}");
+        }
+
+        var rendered = McpEnvelope.render(PERFORMANCE, new JsonObject(), //$NON-NLS-1$
+                        JsonParser.parseString("{\"items\":[" + items + "]}"), List.of("risk"),
+                        "Ask a narrower question.", 600);
+
+        assertThat(rendered.length(), is(lessThanOrEqualTo(600)));
+        assertThat(rendered, containsString("fractions, not percentages"));
+        assertThat(rendered, containsString("not necessarily zero"));
+        assertThat(rendered, containsString("Ask a narrower question."));
+        assertThat(rendered, containsString("TRUNCATED"));
+    }
+
+    /** when even the marker would not fit, the guidance still says nothing fit */
+    @Test
+    public void testACapTooSmallForThePayloadStillSaysSo()
+    {
+        var rendered = McpEnvelope.render(PERFORMANCE, new JsonObject(), //$NON-NLS-1$
+                        JsonParser.parseString("{\"items\":[]}"), List.of(), "Ask a narrower question.", 20);
+
+        assertThat(rendered, containsString("Not even one figure fit"));
+        assertThat(rendered, containsString("Ask a narrower question."));
     }
 
     @Test
@@ -155,7 +390,91 @@ public class McpEnvelopeTest
     {
         assertThat(McpEnvelope.oversizeAdvice(TRADES), containsString("pp_list_instrument_trades"));
         assertThat(McpEnvelope.oversizeAdvice(INSTRUMENTS), containsString("pp_get_instrument"));
-        assertThat(McpEnvelope.oversizeAdvice(PERFORMANCE), containsString("narrower question"));
+        // the two performance reports, which the metrics narrowing does not reach
+        assertThat(McpEnvelope.oversizeAdvice(PERFORMANCE), containsString("pp_get_instrument_performance"));
+        assertThat(McpEnvelope.oversizeAdvice(PERFORMANCE), containsString("number of instruments"));
+        assertThat(McpEnvelope.oversizeAdvice(McpTools.byName("pp_get_overall_performance").orElseThrow()),
+                        containsString("cannot be narrowed further"));
+        // a tool with nothing specific to say still gets the honest default
+        assertThat(McpEnvelope.oversizeAdvice(McpTools.byName("pp_get_instrument").orElseThrow()),
+                        containsString("narrower question"));
+    }
+
+    /**
+     * Advice for a report that was already narrowed cannot name the groups it
+     * already dropped: following that advice re-sends the same oversized request.
+     * Only what still changes the question is left to suggest.
+     */
+    @Test
+    public void testAdviceAfterANarrowingDoesNotRepeatTheNarrowing()
+    {
+        var after = McpEnvelope.oversizeAdvice(PERFORMANCE, List.of("timeWeighted", "risk"));
+
+        assertThat(after, containsString("already leaves out `timeWeighted` and `risk`"));
+        assertThat(after, not(containsString("ask again without them")));
+        assertThat(after, containsString("shorten the interval"));
+        assertThat(after, containsString("pp_get_instrument_performance"));
+
+        // without a narrowing there is nothing already dropped to name
+        assertThat(McpEnvelope.oversizeAdvice(PERFORMANCE), not(containsString("already leaves out")));
+    }
+
+    private static String money(String field, String value)
+    {
+        return "\"" + field + "\": {\"value\": " + value + ", \"currency\": \"EUR\"}";
+    }
+
+    /**
+     * Reported from a test run: a call already filtered to closed trades was
+     * told to filter by status, which sends the same oversized request again.
+     * The advice follows the call as it was made, and says how many trades the
+     * request held.
+     */
+    @Test
+    public void testTradesAdviceFollowsTheCall()
+    {
+        var payload = JsonParser.parseString("{\"items\": [{}, {}, {}]}");
+
+        var unfiltered = McpEnvelope.oversizeAdvice(TRADES, new JsonObject(), payload);
+        assertThat(unfiltered, containsString("`status: [\"closed\"]`"));
+        assertThat(unfiltered, containsString("3 in this request"));
+        assertThat(unfiltered, containsString("pp_list_instrument_trades"));
+
+        var closed = JsonParser.parseString("{\"status\": [\"closed\"]}").getAsJsonObject();
+        var filtered = McpEnvelope.oversizeAdvice(TRADES, closed, payload);
+        assertThat(filtered, not(containsString("`status: [\"closed\"]`")));
+        assertThat(filtered, containsString("status filter is already applied"));
+        assertThat(filtered, containsString("pp_list_instrument_trades"));
+        assertThat(filtered, not(containsString("grouping")));
+
+        // both statuses are no filter at all
+        var both = JsonParser.parseString("{\"status\": [\"open\", \"closed\"]}").getAsJsonObject();
+        assertThat(McpEnvelope.oversizeAdvice(TRADES, both, payload), containsString("`status: [\"closed\"]`"));
+
+        var perLot = JsonParser.parseString("{\"status\": [\"closed\"], \"grouping\": \"per-lot\"}")
+                        .getAsJsonObject();
+        assertThat(McpEnvelope.oversizeAdvice(TRADES, perLot, payload),
+                        containsString("leave `grouping` at `combined`"));
+
+        // a period is offered first, and once set it is not offered again
+        assertThat(unfiltered, containsString("`from` and `to`"));
+        var period = JsonParser.parseString("{\"from\": \"2025-01-01\", \"to\": \"2025-12-31\"}").getAsJsonObject();
+        var withPeriod = McpEnvelope.oversizeAdvice(TRADES, period, payload);
+        assertThat(withPeriod, containsString("period filter is already applied"));
+        assertThat(withPeriod, not(containsString("`from` and `to`")));
+
+        // every other tool keeps its own advice whatever the arguments
+        assertThat(McpEnvelope.oversizeAdvice(INSTRUMENTS, closed, payload),
+                        is(McpEnvelope.oversizeAdvice(INSTRUMENTS)));
+    }
+
+    /** a list cut short is no way to find one instrument, and the advice says what is */
+    @Test
+    public void testInstrumentsAdviceOffersTheQuery()
+    {
+        var advice = McpEnvelope.oversizeAdvice(INSTRUMENTS);
+        assertThat(advice, containsString("`query`"));
+        assertThat(advice, containsString("pp_list_holdings"));
     }
 
     /**
@@ -187,6 +506,12 @@ public class McpEnvelopeTest
 
     private static String render(McpTool tool, String payload)
     {
-        return McpEnvelope.render(tool, JsonParser.parseString(payload), List.of());
+        return renderWith(tool, "{}", payload);
+    }
+
+    private static String renderWith(McpTool tool, String arguments, String payload)
+    {
+        return McpEnvelope.render(tool, JsonParser.parseString(arguments).getAsJsonObject(), //$NON-NLS-1$
+                        JsonParser.parseString(payload), List.of());
     }
 }
