@@ -1,7 +1,9 @@
 package name.abuchen.portfolio.rest.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 
 import java.nio.charset.StandardCharsets;
@@ -26,6 +28,8 @@ import name.abuchen.portfolio.rest.ApiRoutes;
 import name.abuchen.portfolio.rest.ClientStore;
 import name.abuchen.portfolio.rest.FileAccessRegistry;
 import name.abuchen.portfolio.rest.PairingService;
+import name.abuchen.portfolio.rest.WriteApprovals;
+import name.abuchen.portfolio.rest.spi.WriteConfirmation;
 import name.abuchen.portfolio.rest.testsupport.FakeHost;
 
 @SuppressWarnings("nls")
@@ -375,5 +379,280 @@ public class PatchSecurityTest
         {
             node.removeNode();
         }
+    }
+
+    /**
+     * A change the user refuses is refused in words the caller can act on: the
+     * operation named, because an agent has to know which of its own calls a "no"
+     * belonged to - and because that same name is what "allow for this session" is
+     * remembered under, so getting it wrong would let one yes cover a different
+     * operation. The prompt is asked before the change is queued, so refusing
+     * leaves the file exactly as it was.
+     */
+    @Test
+    public void testARefusalNamesTheOperationItRefuses() throws Exception
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+        security.setName("ACME");
+
+        var node = InstanceScope.INSTANCE.getNode("rest-test-" + UUID.randomUUID());
+        try
+        {
+            var registry = new FileAccessRegistry(node);
+            registry.setEnabled("/tmp/x.portfolio", true);
+            var host = new FakeHost(List.of(new FakeHost.FakeOpenFile("/tmp/x.portfolio", "x", client)));
+            host.setWriteApprovalAutoAllows(false);
+
+            var router = ApiRoutes.create(registry, host,
+                            new PairingService(new ClientStore(Path.of("target", "unused-client-store")), host));
+            var uuid = registry.byPath("/tmp/x.portfolio").orElseThrow().uuid();
+            var match = router.match("PATCH", "/v1/files/" + uuid + "/instruments/" + security.getUUID());
+
+            // the route parks on the answer, so the answer comes from elsewhere
+            var answering = new Thread(() ->
+            {
+                WriteConfirmation seen = null;
+                for (int i = 0; i < 2000 && seen == null; i++)
+                {
+                    seen = host.lastWriteRequest();
+                    try
+                    {
+                        Thread.sleep(5);
+                    }
+                    catch (InterruptedException e)
+                    {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                }
+                if (seen != null)
+                    seen.decline();
+            });
+            answering.setDaemon(true);
+            answering.start();
+
+            try
+            {
+                match.handler().handle(new Request("PATCH", "irrelevant", match.pathParams(),
+                                "{\"note\":\"anders\"}".getBytes(StandardCharsets.UTF_8)));
+                Assert.fail("a refused write went through");
+            }
+            catch (ApiException e)
+            {
+                assertThat(e.getStatus(), is(403));
+                assertThat(e.getType(), is("write-declined"));
+                assertThat(e.getDetail(), containsString("pp_update_instrument"));
+            }
+
+            var prompt = host.lastWriteRequest();
+            assertThat(prompt, is(notNullValue()));
+            assertThat(prompt.getOperation(), is("pp_update_instrument"));
+            assertThat(prompt.getSubjectName(), is("ACME \u00B7 DE0001"));
+            assertThat(prompt.getFileLabel(), is("x"));
+
+            // and the refusal did not grant anything, to this or any other call
+            assertThat(host.writeRequests(), is(1));
+            assertThat(security.getNote(), is(nullValue()));
+        }
+        finally
+        {
+            node.removeNode();
+        }
+    }
+
+    /** the prompt waits for the user to finish an edit: a yes must not undo an edit it did not show */
+    @Test
+    public void testAYesDoesNotCoverWhatChangedMeanwhile() throws Exception
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+        security.setName("ACME");
+        security.setNote("old");
+
+        var node = InstanceScope.INSTANCE.getNode("rest-test-" + UUID.randomUUID());
+        try
+        {
+            var registry = new FileAccessRegistry(node);
+            registry.setEnabled("/tmp/x.portfolio", true);
+            var host = new FakeHost(List.of(new FakeHost.FakeOpenFile("/tmp/x.portfolio", "x", client)))
+            {
+                @Override
+                public void requestModelWriteApproval(WriteConfirmation request)
+                {
+                    if (writeRequests() == 0)
+                        security.setNote("edited by the user");
+                    super.requestModelWriteApproval(request);
+                }
+            };
+
+            var router = ApiRoutes.create(registry, host,
+                            new PairingService(new ClientStore(Path.of("target", "unused-client-store")), host));
+            var uuid = registry.byPath("/tmp/x.portfolio").orElseThrow().uuid();
+            var match = router.match("PATCH", "/v1/files/" + uuid + "/instruments/" + security.getUUID());
+            var request = new Request("PATCH", "irrelevant", match.pathParams(),
+                            "{\"name\":\"New\",\"note\":\"old\"}".getBytes(StandardCharsets.UTF_8));
+
+            var refused = Assert.assertThrows(ApiException.class, () -> match.handler().handle(request));
+            assertThat(refused.getStatus(), is(423));
+            assertThat(refused.getType(), is("write-outdated"));
+            assertThat(host.lastWriteRequest().getDetails(), is(List.of(ApprovalDetail.fieldChange("name", "ACME", "New"))));
+            assertThat(security.getName(), is("ACME"));
+            assertThat(security.getNote(), is("edited by the user"));
+
+            // asked again, the prompt shows both
+            match.handler().handle(request);
+            assertThat(host.lastWriteRequest().getDetails().size(), is(2));
+            assertThat(security.getNote(), is("old"));
+        }
+        finally
+        {
+            node.removeNode();
+        }
+    }
+
+    /**
+     * The prompt is asked only about a change that could be carried out: the fields
+     * are read - and rejected - before anybody is interrupted. A user who is asked
+     * to approve a patch that fails afterwards has learned that approving teaches
+     * nothing, which is exactly the habit this prompt is meant to keep.
+     */
+    @Test
+    public void testDescribeRefusesAnUnknownFieldBeforeThePrompt()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+        security.setName("ACME");
+
+        try
+        {
+            SecuritiesHandler.describe(client, security.getUUID(), json("{\"konnomen\":\"x\"}"), "x");
+            Assert.fail("a patch naming a field it cannot write was accepted for the prompt");
+        }
+        catch (ApiException e)
+        {
+            assertThat(e.getStatus(), is(422));
+            assertThat(e.getErrors().get(0).field(), is("konnomen"));
+            assertThat(e.getErrors().get(0).code(), is("unknown-field"));
+        }
+
+        assertThat("the instrument was not touched", security.getNote(), is(nullValue()));
+    }
+
+    /** an instrument the file does not have is turned away before anybody is asked */
+    @Test
+    public void testDescribeRefusesAnInstrumentNobodyHas()
+    {
+        var client = new Client();
+
+        try
+        {
+            SecuritiesHandler.describe(client, UUID.randomUUID().toString(), json("{\"note\":\"x\"}"), "x");
+            Assert.fail("an unknown instrument was accepted for the prompt");
+        }
+        catch (ApiException e)
+        {
+            assertThat(e.getStatus(), is(404));
+        }
+    }
+
+    @Test
+    public void testDescribeOfAGoodPatchNamesTheInstrumentAndItsFields()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+        security.setName("ACME");
+
+        var facts = SecuritiesHandler.describe(client, security.getUUID(), json("{\"note\":\"anders\"}"), "datei");
+
+        assertThat(facts.fileLabel(), is("datei"));
+        assertThat(facts.subjectType(), is("instrument"));
+        assertThat(facts.subjectName(), is("ACME \u00B7 DE0001"));
+        assertThat(facts.details(), is(List.of(ApprovalDetail.fieldChange("note", null, "anders"))));
+        // the operation is the key a session grant is remembered under, and the
+        // describer is not the one who decides it
+        assertThat(facts.operation(), is(nullValue()));
+    }
+
+    /**
+     * The prompt shows what each field becomes, next to what it was: a list of
+     * field names alone would have the user approve values they never saw. A
+     * field that keeps its value is left out.
+     */
+    @Test
+    public void testThePromptShowsTheValuesThePatchSets()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+        security.setName("ACME");
+        security.setTickerSymbol("ACM");
+
+        var body = JsonParser.parseString("{\"note\":\"anders\",\"tickerSymbol\":\"ACM\",\"wkn\":\"A0B1C2\"}")
+                        .getAsJsonObject();
+        var facts = SecuritiesHandler.describe(client, security.getUUID(), body, "x");
+
+        assertThat(facts.details(),
+                        is(List.of(ApprovalDetail.fieldChange("note", null, "anders"),
+                                        ApprovalDetail.fieldChange("wkn", null, "A0B1C2"))));
+        assertThat(facts.subjectName(), is("ACME \u00B7 DE0001"));
+    }
+
+    @Test
+    public void testThePromptTellsInstrumentsOfOneNameApart()
+    {
+        var client = new Client();
+        var one = new SecurityBuilder().addTo(client);
+        one.setName("ACME");
+        one.setIsin("DE0007164600");
+        var two = new SecurityBuilder().addTo(client);
+        two.setName("ACME");
+        two.setIsin(null);
+        two.setTickerSymbol(null);
+        var three = new SecurityBuilder().addTo(client);
+        three.setName("ACME");
+        three.setIsin("");
+        three.setTickerSymbol(null);
+
+        assertThat(ApprovalDetail.vehicle(client, one), is("ACME \u00B7 DE0007164600"));
+        assertThat(ApprovalDetail.vehicle(client, two), is("ACME \u00B7 " + two.getUUID()));
+
+        // told apart by what the prompt does not show: an invisible character, and the end of a long name
+        two.setName("AC\u200BME");
+        assertThat(ApprovalDetail.vehicle(client, two), is("ACME \u00B7 " + two.getUUID()));
+        two.setName("x".repeat(300) + "1");
+        three.setName("x".repeat(300) + "2");
+        assertThat(ApprovalDetail.vehicle(client, two).endsWith(two.getUUID()), is(true));
+
+        // a long name does not push out what tells it apart
+        one.setName("x".repeat(400));
+        assertThat(ApprovalDetail.vehicle(client, one).endsWith("\u2026 \u00B7 DE0007164600"), is(true));
+    }
+
+    @Test
+    public void testALongOldValueDoesNotHideTheNewOne()
+    {
+        var shown = ApprovalDetail.fieldChange("note", "x".repeat(5000), "new");
+        assertThat(shown.value(), is("new"));
+        assertThat(shown.previous().length(), is(500));
+
+        var tail = ApprovalDetail.fieldChange("note", "x".repeat(600) + "old", "x".repeat(600) + "new");
+        assertThat(tail.previous().endsWith("old"), is(true));
+        assertThat(tail.value().endsWith("new"), is(true));
+    }
+
+    @Test
+    public void testALongNoteDoesNotHideTheFieldAfterIt()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+        var body = JsonParser.parseString("{\"note\":\"" + "x".repeat(5000) + "\",\"wkn\":\"A0B1C2\"}").getAsJsonObject();
+
+        var host = new FakeHost(List.of());
+        new WriteApprovals(host).await(SecuritiesHandler.describe(client, security.getUUID(), body, "x"));
+
+        var shown = host.lastWriteRequest().getDetails();
+        assertThat(shown.size(), is(2));
+        assertThat(shown.get(0).value().length(), is(WriteApprovals.MAX_VALUE_LENGTH));
+        assertThat(shown.get(1), is(ApprovalDetail.fieldChange("wkn", null, "A0B1C2")));
     }
 }

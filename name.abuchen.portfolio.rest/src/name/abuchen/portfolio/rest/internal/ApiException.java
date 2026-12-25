@@ -145,6 +145,18 @@ public class ApiException extends RuntimeException
     }
 
     /**
+     * The file changed while the user was asked, and the change would no longer
+     * do what the prompt said. Nothing was changed; asked again, the prompt shows
+     * the current values.
+     */
+    public static ApiException writeOutdated(String operation)
+    {
+        return new ApiException(423, "write-outdated", "The file changed while the user was asked", //$NON-NLS-1$ //$NON-NLS-2$
+                        operation + " was not applied: it would no longer do what the user agreed to", //$NON-NLS-1$
+                        List.of(), Map.of("Retry-After", "1")); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    /**
      * The UI thread did not take the request on within the deadline, so it was
      * not executed and never will be. Refused rather than waited: a request
      * parked on a busy UI thread (a long repaint, a slow job running there)

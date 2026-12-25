@@ -22,6 +22,9 @@ import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.CurrencyUnit;
+import name.abuchen.portfolio.rest.WriteApprovals;
+import name.abuchen.portfolio.rest.spi.WriteDetail;
+import name.abuchen.portfolio.rest.spi.WriteDetail.Kind;
 import name.abuchen.portfolio.util.Isin;
 
 public final class SecuritiesHandler
@@ -437,14 +440,79 @@ public final class SecuritiesHandler
     }
 
     /**
-     * Applies a JSON Merge Patch (RFC 7386) to the security: absent fields stay
-     * untouched, null clears optional fields. All violations are collected and
-     * reported at once; nothing is applied unless everything validates.
+     * What the prompt will be about, with the patch already read and rejected if it
+     * cannot be carried out: a user is not asked to approve a change the request
+     * could not have made, and an instrument the file does not have is turned away
+     * before anybody is interrupted.
      */
-    public static PatchResult patch(Client client, String uuid, JsonObject body)
+    public static WriteApprovals.Facts describe(Client client, String uuid, JsonObject body, String fileLabel)
     {
         var security = find(client, uuid);
 
+        var check = check(client, security, body);
+        if (!check.errors().isEmpty())
+            throw ApiException.validation(check.errors());
+
+        return new WriteApprovals.Facts(null, fileLabel, "instrument", ApprovalDetail.vehicle(client, security), null, //$NON-NLS-1$
+                        changesShown(security, body, check.assignments()));
+    }
+
+    /**
+     * Every field the patch sets, with the value it has and the value it gets,
+     * for the prompt: a list of field names alone would have the user approve
+     * values they never saw. Fields that keep their value are left out.
+     */
+    private static List<WriteDetail> changesShown(Security security, JsonObject body, List<AttributeAssignment> assignments)
+    {
+        var parts = new ArrayList<WriteDetail>();
+
+        for (var entry : body.entrySet())
+        {
+            var field = WRITABLE_FIELDS.get(entry.getKey());
+            if (field == null)
+                continue;
+
+            var before = field.getter().get(security);
+            var after = field.value().apply(entry.getValue());
+            if (!Objects.equals(before, after))
+                parts.add(ApprovalDetail.fieldChange(entry.getKey(), before, after));
+        }
+
+        for (var assignment : assignments)
+        {
+            var type = assignment.type();
+            var before = security.getAttributes().get(type);
+            var after = assignment.clear() ? null : assignment.value();
+            if (!Objects.equals(before, after))
+                parts.add(ApprovalDetail.attributeChange(type.getName(), shownAttribute(type, before),
+                                shownAttribute(type, after)));
+        }
+
+        return parts;
+    }
+
+    /** an attribute value for the prompt; an image is named as one, its bytes would fill the screen */
+    private static String shownAttribute(AttributeType type, Object value)
+    {
+        if (value == null)
+            return null;
+        if (type.getConverter() instanceof AttributeType.ImageConverter)
+            return "PNG"; //$NON-NLS-1$
+        return renderAttribute(type, value);
+    }
+
+    /** the fields a patch or a creation names that are staged but not yet applied, and the violations */
+    private record Check(List<AttributeAssignment> assignments, List<ApiException.FieldError> errors)
+    {
+    }
+
+    /**
+     * Reads a merge patch without touching the security: the same verdict the change
+     * comes to, reached before anything is applied, so that prompt and change cannot
+     * disagree about whether a request was possible.
+     */
+    private static Check check(Client client, Security security, JsonObject body)
+    {
         var errors = new ArrayList<ApiException.FieldError>();
         var assignments = new ArrayList<AttributeAssignment>();
 
@@ -468,6 +536,22 @@ public final class SecuritiesHandler
                 errors.add(error);
         }
 
+        return new Check(assignments, errors);
+    }
+
+    /**
+     * Applies a JSON Merge Patch (RFC 7386) to the security: absent fields stay
+     * untouched, null clears optional fields. All violations are collected and
+     * reported at once; nothing is applied unless everything validates.
+     */
+    public static PatchResult patch(Client client, String uuid, JsonObject body)
+    {
+        var security = find(client, uuid);
+
+        var check = check(client, security, body);
+        var errors = check.errors();
+        var assignments = check.assignments();
+
         if (!errors.isEmpty())
             throw ApiException.validation(errors);
 
@@ -477,6 +561,23 @@ public final class SecuritiesHandler
         if (!hasWritableField && assignments.isEmpty())
             return new PatchResult(EntityJson.toJson(client, security), security.getName(), List.of());
 
+        var changes = apply(security, body, check.assignments());
+
+        // a patch that only restates stored values changes nothing, so the user
+        // is not asked to save a file the API did not change
+        if (!changes.isEmpty())
+            client.markDirty();
+        return new PatchResult(EntityJson.toJson(client, security), security.getName(), changes);
+    }
+
+    /**
+     * Writes validated fields and staged attributes onto a security, and reports
+     * what moved. Shared with creation, so that both paths reach a security by
+     * exactly the same steps - only one of them has values to compare against.
+     */
+    private static List<InstrumentChangeLog.Change> apply(Security security, JsonObject body,
+                    List<AttributeAssignment> assignments)
+    {
         var changes = new ArrayList<InstrumentChangeLog.Change>();
 
         for (var entry : body.entrySet())
@@ -485,6 +586,9 @@ public final class SecuritiesHandler
                 continue;
 
             var field = WRITABLE_FIELDS.get(entry.getKey());
+            if (field == null)
+                continue;
+
             var before = field.getter().get(security);
             var after = field.value().apply(entry.getValue());
 
@@ -519,11 +623,7 @@ public final class SecuritiesHandler
             }
         }
 
-        // a patch that only restates stored values changes nothing, so the user
-        // is not asked to save a file the API did not change
-        if (!changes.isEmpty())
-            client.markDirty();
-        return new PatchResult(EntityJson.toJson(client, security), security.getName(), changes);
+        return changes;
     }
 
     /**
@@ -688,6 +788,41 @@ public final class SecuritiesHandler
     }
 
     /**
+     * What a deletion prompt will be about, refused first if the instrument is
+     * referenced: the block is the whole verdict of a delete, so asking about a
+     * deletion that cannot happen would only train the user to approve refusals.
+     */
+    public static WriteApprovals.Facts describeDeletion(Client client, String uuid, String fileLabel)
+    {
+        var security = find(client, uuid);
+
+        var errors = refusals(client, security);
+        if (!errors.isEmpty())
+            throw ApiException.conflict("delete-blocked", "Instrument is referenced and cannot be deleted", null, errors); //$NON-NLS-1$ //$NON-NLS-2$
+
+        return new WriteApprovals.Facts(null, fileLabel, "instrument", ApprovalDetail.vehicle(client, security), null, //$NON-NLS-1$
+                        placesOf(client, security));
+    }
+
+    /** the watchlists and classes that lose the instrument with it */
+    private static List<WriteDetail> placesOf(Client client, Security security)
+    {
+        var places = new ArrayList<WriteDetail>();
+        for (var watchlist : client.getWatchlists())
+        {
+            if (watchlist.getSecurities().contains(security))
+                places.add(ApprovalDetail.item(Kind.LEFT_WATCHLIST, watchlist.getName()));
+        }
+        for (var taxonomy : client.getTaxonomies())
+        {
+            for (var classification : taxonomy.getClassifications(security))
+                places.add(ApprovalDetail.item(Kind.LEFT_CLASS,
+                                taxonomy.getName() + " / " + ApprovalDetail.path(taxonomy, classification))); //$NON-NLS-1$
+        }
+        return places;
+    }
+
+    /**
      * Deletes the security only if it is not referenced by transactions or
      * investment plans; Client#removeSecurity would cascade into deleting
      * transaction history the API client may never have seen.
@@ -696,19 +831,24 @@ public final class SecuritiesHandler
     {
         var security = find(client, uuid);
 
+        var errors = refusals(client, security);
+        if (!errors.isEmpty())
+            throw ApiException.conflict("delete-blocked", "Instrument is referenced and cannot be deleted", null, errors); //$NON-NLS-1$ //$NON-NLS-2$
+
+        client.removeSecurity(security);
+        client.markDirty();
+        return security.getName();
+    }
+
+    /** what stands in the way of removing this instrument, as field violations */
+    private static List<ApiException.FieldError> refusals(Client client, Security security)
+    {
         var errors = new ArrayList<ApiException.FieldError>();
         if (security.hasTransactions(client))
             errors.add(new ApiException.FieldError("transactions", "referenced", "instrument has transactions")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
         if (client.getPlans().stream().anyMatch(plan -> security.equals(plan.getSecurity())))
             errors.add(new ApiException.FieldError("plans", "referenced", "instrument is used by investment plans")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-
-        if (!errors.isEmpty())
-            throw ApiException.conflict("delete-blocked", "Instrument is referenced and cannot be deleted", null, //$NON-NLS-1$ //$NON-NLS-2$
-                            errors);
-
-        client.removeSecurity(security);
-        client.markDirty();
-        return security.getName();
+        return errors;
     }
 
     /* package */ static Security find(Client client, String uuid)
