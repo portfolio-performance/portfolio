@@ -209,9 +209,11 @@ save.
 | 423 | `user-interaction` | a dialog is open in the app — **retry**, see `Retry-After` |
 | 429 | `pairing-pending` | another pairing request awaits the user — retry after `Retry-After` |
 | 429 | `pairing-cooldown` | a pairing request was declined — retry after `Retry-After` |
+| 503 | `ui-busy` | the app's UI thread did not take the request on in time; it was not executed (or it was a read) — **retry**, see `Retry-After` |
+| 503 | `ui-request-underway` | a write was already running on the UI thread and will finish — **do not retry**, read the state back |
 | 503 | `server-busy` | more requests in flight than the server serves at once — retry after `Retry-After` |
 
-Two of these regularly surprise clients:
+Three of these regularly surprise clients:
 
 **404 does not mean "does not exist."** A file that exists but is not enabled answers exactly like a
 file that does not exist. That is deliberate: the token must not let a client enumerate files the
@@ -220,6 +222,17 @@ user did not share.
 **423 is normal and temporary.** While the user has a modal dialog open, writes are rejected rather
 than silently clobbered by whatever the dialog writes back on OK. Reads still work. Respect
 `Retry-After` and try again.
+
+**503 says different things.** The API hands every read and write of the model to the UI thread
+and waits for it with a deadline (10 seconds); a calculation resolves its file there the same way,
+then computes off it. Whether the request ran is decided on the UI
+thread itself, so the answer is exact: for a write, `ui-busy` means the UI thread had not started it
+when the wait expired — it is refused, will never run, nothing changed, and `Retry-After` is safe to
+honour. `ui-request-underway` means a write was already running — it will complete, so there is
+no `Retry-After` and sending it again would apply the same change twice. Read the state back
+with the tool that lists or describes what the call changes, and report what is actually there.
+A read that was already running is answered `ui-busy` as well: it changes nothing, and sending it
+again is the only way to get the answer that was thrown away.
 
 ## Computed collections
 

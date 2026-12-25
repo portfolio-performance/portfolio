@@ -145,7 +145,8 @@ public class PairingRoutesTest
         var id = json(call("POST", "/v1/auth/requests", "{\"clientName\":\"Claude Code\"}")).get("id").getAsString();
         call("GET", "/v1/auth/requests/" + id, null);
 
-        assertThat(host.syncExecResults(), is(List.of()));
+        // queued, not only finished: one that has not run yet counts as well
+        assertThat(host.callablesQueued(), is(0));
     }
 
     private void assertStatus(String method, String path, String body, int expectedStatus) throws Exception

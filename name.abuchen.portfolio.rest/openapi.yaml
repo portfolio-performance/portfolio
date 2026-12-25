@@ -174,6 +174,13 @@ info:
 
     Any request may be answered with a `503`, whose `type` says what to do:
 
+    - `ui-busy`: the application did not take the request on within 10 seconds.
+      It was not executed and never will be — retry after `Retry-After`. A read
+      gets this answer even when it had started: it changes nothing, so sending
+      it again is safe.
+    - `ui-request-underway`: a write was already running when the wait expired
+      and will complete. There is no `Retry-After`: do not send it again, read
+      the state back instead.
     - `server-busy`: more requests are in flight than the server serves at once.
       Retry after `Retry-After`.
 
@@ -2514,6 +2521,8 @@ components:
             - https://portfolio-performance.info/rest/problems/pairing-pending
             - https://portfolio-performance.info/rest/problems/pairing-cooldown
             - https://portfolio-performance.info/rest/problems/internal-error
+            - https://portfolio-performance.info/rest/problems/ui-busy
+            - https://portfolio-performance.info/rest/problems/ui-request-underway
             - https://portfolio-performance.info/rest/problems/server-busy
         title:
           type: string
@@ -2668,7 +2677,12 @@ components:
       description: |
         Not answered now; see the overview of 503 answers above. `server-busy`
         (more requests in flight than the server serves at once) can reach
-        every operation. It carries a `Retry-After` and is safe to send again.
+        every operation. `ui-busy` can reach every operation that runs on the
+        application's UI thread - the file list and everything under a file -
+        but not the version or this document; `ui-request-underway` only the
+        writes among them, as a read that had started is refused as `ui-busy`.
+        Every one but `ui-request-underway` carries a `Retry-After` and is safe
+        to send again.
       headers:
         Retry-After:
           description: Seconds to wait before sending the same request again.
