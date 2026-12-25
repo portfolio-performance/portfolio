@@ -89,8 +89,8 @@ public class McpToolsDriftTest
     @Test
     public void testTheToolsAreServed()
     {
-        assertThat(McpTools.all(), hasSize(32));
-        assertThat(McpTools.listPayload().size(), is(32));
+        assertThat(McpTools.all(), hasSize(33));
+        assertThat(McpTools.listPayload().size(), is(33));
     }
     @Test
     public void testEveryToolPointsAtARealRoute()
@@ -306,7 +306,7 @@ public class McpToolsDriftTest
                 writes.add(tool.name());
         }
 
-        assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument", "pp_assign_vehicle", "pp_unassign_vehicle", "pp_create_watchlist", "pp_update_watchlist", "pp_delete_watchlist", "pp_create_instrument", "pp_update_quotes", "pp_create_cash_account", "pp_create_investment_account")))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument", "pp_assign_vehicle", "pp_unassign_vehicle", "pp_update_class", "pp_create_watchlist", "pp_update_watchlist", "pp_delete_watchlist", "pp_create_instrument", "pp_update_quotes", "pp_create_cash_account", "pp_create_investment_account")))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
     }
 
     @Test
