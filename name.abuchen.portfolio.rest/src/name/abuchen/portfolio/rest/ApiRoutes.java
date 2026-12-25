@@ -275,6 +275,14 @@ public final class ApiRoutes
         }
     }
 
+    /**
+     * On a PATCH: {@code true} when this patch changed a stored value - the file
+     * then has unsaved changes - {@code false} when it only restated what was
+     * already there. About this patch only: after {@code false} the file may
+     * still hold unsaved changes of earlier edits.
+     */
+    public static final String CHANGED_HEADER = "X-Portfolio-Changed"; //$NON-NLS-1$
+
     private ApiRoutes()
     {
     }
@@ -329,7 +337,10 @@ public final class ApiRoutes
                             var result = SecuritiesHandler.patch(file.getClient(), req.pathParam("uuid"), //$NON-NLS-1$
                                             parseObject(req));
                             InstrumentChangeLog.record(file.getLabel(), result.instrumentName(), result.changes());
-                            return Response.json(200, result.entity());
+                            // whether a stored value changed - and with it whether the
+                            // file now has unsaved changes - which the body cannot say
+                            return Response.json(200, result.entity()).withHeader(CHANGED_HEADER,
+                                            String.valueOf(!result.changes().isEmpty()));
                         }));
         router.add("DELETE", "/v1/files/{file}/instruments/{uuid}", write(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
                         (file, req) -> {
