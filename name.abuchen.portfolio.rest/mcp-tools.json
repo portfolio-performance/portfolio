@@ -980,6 +980,114 @@
       ]
     },
     {
+      "name": "pp_list_transactions",
+      "operationId": "listTransactions",
+      "method": "GET",
+      "pathTemplate": "/v1/files/{file}/transactions",
+      "description": "The bookings of a file, one row per transaction as it was recorded: the deposit that funded a purchase, the dividend that arrived, the fee a bank charged, the transfer that moved shares from one securities account to another. Unlike `pp_list_trades`, which reports purchases and sales matched into trades, this reports what was booked - a trade answers how a position did, a transaction answers what happened on a day. Nothing else in this API reaches deposits, removals, interest, fees or transfers.\n\nRows come back oldest first, and a page belongs to the period it was asked for: carry `page.nextCursor` over only with the same `from` and `to`. `cashAccount`, `investmentAccount` and `instrument` take a uuid. For a purchase or a sale the cash side is the settlement account of the securities account, which the file derives and the booking does not store; a deposit or a fee has no securities side, so asking for an `investmentAccount` never yields one.\n\nA purchase or a sale is **two rows**: one booked in the securities account, with `shares`, `grossAmount` and the charges, and one in the cash account, the money that moved. The two share date, time, amount and note, and `type` is `BUY` or `SELL` in both families - counting rows of that type counts a trade twice. Charges live in two places as well: as the `fees` and `taxes` of a security booking, and as bookings of their own type. One without the other is not the whole bill.\n\n`type` takes the names the `type` field spells, comma-separated and case-insensitive. Cash bookings and security bookings are two families - some names mean the same thing on either side of a transfer, a name of one family simply selects nothing of the other. A transfer appears twice, once in each account it joins, and no row names its counterpart.\n\n`amount` is in the currency of the booking: a file holding foreign positions answers in several currencies at once, and this read has no reporting currency. `grossAmount` comes with a security booking, `fees` and `taxes` only when they are not zero, `shares` only where shares moved.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the period, as YYYY-MM-DD, inclusive; a booking on this day is part of the answer. Omit it for no lower bound."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the period, as YYYY-MM-DD, inclusive, on or after `from`. Omit it for no upper bound."
+          },
+          "cashAccount": {
+            "type": "string",
+            "description": "Only bookings with a side in this cash account, as its `uuid` from pp_list_cash_accounts. For a purchase or a sale that is the settlement account of the securities account - `referenceCashAccount` on pp_list_investment_accounts."
+          },
+          "investmentAccount": {
+            "type": "string",
+            "description": "Only the bookings of this securities account, as its `uuid` from pp_list_investment_accounts. Deposits, fees and interest are booked in a cash account and never match this filter."
+          },
+          "instrument": {
+            "type": "string",
+            "description": "Only bookings naming this instrument, as its `uuid` from pp_list_instruments - a purchase, a sale, a dividend and the fees and taxes attached to them."
+          },
+          "type": {
+            "type": "string",
+            "description": "Only these types, comma-separated and case-insensitive: `BUY`, `SELL`, `TRANSFER_IN`, `TRANSFER_OUT`, `DELIVERY_INBOUND`, `DELIVERY_OUTBOUND` for security bookings and `DEPOSIT`, `REMOVAL`, `INTEREST`, `INTEREST_CHARGE`, `DIVIDENDS`, `FEES`, `FEES_REFUND`, `TAXES`, `TAX_REFUND` and the two transfer names for cash bookings. Anything else fails as a field error naming all of them."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Continues a page: `page.nextCursor` of the previous call."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "At most this many bookings; omit it for as many as fit in one answer."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "from",
+          "where": "query",
+          "wire": "from"
+        },
+        {
+          "arg": "to",
+          "where": "query",
+          "wire": "to"
+        },
+        {
+          "arg": "cashAccount",
+          "where": "query",
+          "wire": "cashAccount"
+        },
+        {
+          "arg": "investmentAccount",
+          "where": "query",
+          "wire": "investmentAccount"
+        },
+        {
+          "arg": "instrument",
+          "where": "query",
+          "wire": "instrument"
+        },
+        {
+          "arg": "type",
+          "where": "query",
+          "wire": "type"
+        },
+        {
+          "arg": "cursor",
+          "where": "query",
+          "wire": "cursor"
+        },
+        {
+          "arg": "limit",
+          "where": "query",
+          "wire": "limit"
+        }
+      ]
+    },
+    {
       "name": "pp_list_trades",
       "operationId": "listTrades",
       "method": "GET",

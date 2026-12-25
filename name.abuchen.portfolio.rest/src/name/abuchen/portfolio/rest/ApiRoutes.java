@@ -46,6 +46,7 @@ import name.abuchen.portfolio.rest.internal.Response;
 import name.abuchen.portfolio.rest.internal.Router;
 import name.abuchen.portfolio.rest.internal.SecuritiesHandler;
 import name.abuchen.portfolio.rest.internal.TradesHandler;
+import name.abuchen.portfolio.rest.internal.TransactionsHandler;
 import name.abuchen.portfolio.rest.internal.VersionHandler;
 import name.abuchen.portfolio.rest.internal.mcp.McpEndpoint;
 import name.abuchen.portfolio.rest.spi.HostApplication;
@@ -419,6 +420,15 @@ public final class ApiRoutes
                         (context, req) -> Response.json(200, HoldingsHandler.list(context.client(), context.factory(),
                                         req.queryParam("date"), req.queryParam("reportingCurrency")))), //$NON-NLS-1$ //$NON-NLS-2$
                         "date", "reportingCurrency"); //$NON-NLS-1$ //$NON-NLS-2$
+        router.add("GET", "/v1/files/{file}/transactions", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+                        (client, req) -> TransactionsHandler.list(client, req.queryParam("from"), //$NON-NLS-1$
+                                        req.queryParam("to"), req.queryParam("cashAccount"), //$NON-NLS-1$ //$NON-NLS-2$
+                                        req.queryParam("investmentAccount"), //$NON-NLS-1$
+                                        req.queryParam("instrument"), //$NON-NLS-1$
+                                        req.queryParam("type"), req.queryParam("cursor"), //$NON-NLS-1$ //$NON-NLS-2$
+                                        req.queryParam("limit"))), //$NON-NLS-1$
+                        "from", "to", "cashAccount", "investmentAccount", "instrument", "type", "cursor", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
+
         // the file's own facts: what it counts in, the currencies it moves in, and
         // how many of each kind of thing it holds - the answer to read before
         // asking for any of the larger reports

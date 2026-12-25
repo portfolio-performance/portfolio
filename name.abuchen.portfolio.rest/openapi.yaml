@@ -218,6 +218,8 @@ tags:
     description: Return and value-change of the file over an interval
   - name: Trades
     description: Matched buy/sell pairs, computed from the transactions
+  - name: Transactions
+    description: The bookings of a file, as they were recorded
 
 paths:
   /v1/openapi.yaml:
@@ -1474,6 +1476,232 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /v1/files/{file}/transactions:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: listTransactions
+      tags: [Transactions]
+      summary: List the bookings of the file
+      description: |
+        One row per transaction as it was recorded: deposits and removals,
+        interest, dividends, fees and taxes, purchases, sales and transfers.
+        Where `/trades` answers how a position did, this answers what happened
+        on a day - and nothing else in this API reaches a deposit or a fee.
+
+        Rows come back **oldest first**. A page belongs to the period it was
+        asked for: `page.nextCursor` is valid only under the same `from` and
+        `to`.
+
+        `amount` is stated in the currency the booking was made in, so a file
+        holding foreign positions answers in several currencies at once - this
+        read has no reporting currency. `grossAmount` comes with a security
+        booking, `fees` and `taxes` only where they are not zero, and `shares`
+        only where shares moved.
+
+        For a purchase or a sale the cash side is the account the booking
+        settled through; should a file lack that link, it is the settlement
+        account of the securities account. A delivery and a transfer between
+        two securities accounts move no money and name no `cashAccount`.
+        A transfer appears twice, once in each account it joins, and no row
+        names its counterpart. Cash bookings and security bookings are two
+        families of types; `TRANSFER_IN` and `TRANSFER_OUT` exist in both.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: |
+            First day of the period, inclusive, as YYYY-MM-DD. A booking on
+            this day is part of the answer. Without it, no lower bound.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: |
+            Last day of the period, inclusive, as YYYY-MM-DD, on or after
+            `from`. Without it, no upper bound.
+          schema:
+            type: string
+            format: date
+        - name: cashAccount
+          in: query
+          required: false
+          description: |
+            Only bookings with a side in this cash account, as its uuid. For a
+            purchase or a sale that is the account it settled through, usually
+            the `referenceCashAccount` the investment-accounts resource states.
+            A delivery or a transfer between securities accounts has no cash
+            side and never matches.
+          schema:
+            type: string
+        - name: investmentAccount
+          in: query
+          required: false
+          description: |
+            Only the bookings of this securities account, as its uuid. A
+            deposit, a fee or interest is booked in a cash account and never
+            matches this filter.
+          schema:
+            type: string
+        - name: instrument
+          in: query
+          required: false
+          description: |
+            Only bookings naming this instrument, as its uuid: the purchase, the
+            sale, the dividend, and the fees and taxes attached to them.
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          description: |
+            Only these types, comma-separated and case-insensitive, as the
+            `type` field spells them. An unknown name fails as a field error
+            that lists all of them.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The bookings of the file, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, time, type, uuid, amount]
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                          description: The day the booking was recorded
+                        time:
+                          type: string
+                          description: |
+                            The time of day as HH:mm:ss. The order of the list
+                            follows date and time together.
+                        type:
+                          type: string
+                          description: |
+                            One of the types of the family the booking belongs
+                            to, spelled as in the application.
+                        uuid:
+                          type: string
+                          description: |
+                            The identity of the booking itself, stable across
+                            calls and different for the two sides of a transfer.
+                        instrument:
+                          type: object
+                          description: The security the booking is about
+                          required: [uuid, name]
+                          properties:
+                            uuid:
+                              type: string
+                            name:
+                              type: string
+                        amount:
+                          type: object
+                          description: |
+                            What was booked, in the currency of the booking. On
+                            a purchase or a sale this is the amount the cash
+                            account moved by, charges included.
+                          required: [value, currency]
+                          properties:
+                            value:
+                              type: number
+                            currency:
+                              type: string
+                        shares:
+                          type: number
+                          description: |
+                            Only where the booking moved shares; absent for a
+                            booking that moved nothing but money.
+                        grossAmount:
+                          type: object
+                          description: |
+                            Only with a security booking: the value of the
+                            shares before charges, so that `amount` less
+                            `grossAmount` accounts for fees and taxes.
+                          required: [value, currency]
+                          properties:
+                            value:
+                              type: number
+                            currency:
+                              type: string
+                        fees:
+                          type: object
+                          description: Only when not zero
+                          required: [value, currency]
+                          properties:
+                            value:
+                              type: number
+                            currency:
+                              type: string
+                        taxes:
+                          type: object
+                          description: Only when not zero
+                          required: [value, currency]
+                          properties:
+                            value:
+                              type: number
+                            currency:
+                              type: string
+                        cashAccount:
+                          type: object
+                          description: |
+                            The cash account on the money side: the owner of a
+                            cash booking, the settlement account of a security
+                            booking.
+                          required: [uuid, name]
+                          properties:
+                            uuid:
+                              type: string
+                            name:
+                              type: string
+                        investmentAccount:
+                          type: object
+                          description: Only with a security booking
+                          required: [uuid, name]
+                          properties:
+                            uuid:
+                              type: string
+                            name:
+                              type: string
+                        note:
+                          type: string
+                          description: Only when the booking carries one
+                  page:
+                    $ref: "#/components/schemas/Page"
+        "400":
+          description: |
+            A named account or instrument is not of this file, a `type` filter
+            names no booking, or the two dates ask for a period the other way
+            round.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
         "500":
