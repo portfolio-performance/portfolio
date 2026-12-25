@@ -38,11 +38,13 @@ import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.Extractor.InputFile;
 import name.abuchen.portfolio.datatransfer.Extractor.Item;
 import name.abuchen.portfolio.datatransfer.Extractor.TransactionItem;
@@ -315,5 +317,33 @@ public class XTBCSVExtractorTest
 
         assertThat(errors, empty());
         assertCashOperations(items);
+    }
+
+    @Test
+    public void testMalformedFileIsReportedAsError() throws IOException
+    {
+        var resource = TestExtractorHelper.loadResourceAsInputFile(getClass(), "EUR_account_sample.csv");
+        // an unclosed quote makes the CSV parser fail while reading the
+        // records
+        var content = Files.readString(resource.getFile().toPath()).replace("Deposit;My Trades",
+                        "\"Deposit;My Trades");
+        var file = Files.createTempFile("xtb-malformed-", ".csv");
+        Files.writeString(file, content, StandardCharsets.UTF_8);
+
+        var client = new Client();
+        var errors = new ArrayList<Exception>();
+        var items = new XTBCSVExtractor(client).extract(new SecurityCache(client), new InputFile(file.toFile())
+        {
+            @Override
+            public String getName()
+            {
+                return "EUR_account_sample.csv";
+            }
+        }, errors);
+
+        assertThat(errors.size(), is(1));
+        assertThat(errors.get(0).getMessage(), is(MessageFormat.format(Messages.XTBCSVMsgFileNotSupported,
+                        "EUR_account_sample.csv")));
+        assertThat(items, empty());
     }
 }

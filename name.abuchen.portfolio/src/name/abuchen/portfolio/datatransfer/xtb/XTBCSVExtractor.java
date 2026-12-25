@@ -2,6 +2,7 @@ package name.abuchen.portfolio.datatransfer.xtb;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.ByteBuffer;
@@ -113,6 +114,13 @@ public class XTBCSVExtractor implements Extractor
         catch (IOException e)
         {
             errors.add(e);
+        }
+        catch (UncheckedIOException e)
+        {
+            // commons-csv reports malformed content (e.g. an unclosed quote)
+            // while reading the records
+            errors.add(new IllegalArgumentException(
+                            MessageFormat.format(Messages.XTBCSVMsgFileNotSupported, inputFile.getName()), e));
         }
 
         return items;
