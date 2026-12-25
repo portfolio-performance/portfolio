@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
@@ -209,6 +210,100 @@ public class ClientFileClaimTest
             assertThat(claim.moveTo(file, MUST_NOT_ASK, () -> {
             }), is(true));
             assertThat(isClaimedHere(file), is(true));
+        }
+        finally
+        {
+            claim.release();
+        }
+    }
+
+    @Test
+    public void copyingClaimsTheTargetOnlyWhileItIsWritten() throws IOException
+    {
+        var target = newFile("copy.xml");
+        var claim = ClientFileClaim.open(file, MUST_NOT_ASK).orElseThrow();
+        try
+        {
+            var copied = claim.copyTo(target, MUST_NOT_ASK,
+                            () -> assertThat("target is claimed while it is written", isClaimedHere(target), is(true)));
+
+            assertThat(copied, is(true));
+            assertThat(OpenFileMarker.holder(target), is(Optional.empty()));
+            assertThat(isClaimedHere(file), is(true));
+        }
+        finally
+        {
+            claim.release();
+        }
+    }
+
+    @Test
+    public void decliningToCopyOverAHeldFileWritesNothing() throws IOException
+    {
+        var target = newFile("copy.xml");
+        holdElsewhere(target);
+        var claim = ClientFileClaim.unsaved();
+
+        var copied = claim.copyTo(target, holder -> false, () -> {
+            throw new AssertionError("written");
+        });
+
+        assertThat(copied, is(false));
+        assertThat(OpenFileMarker.holder(target).orElseThrow().host(), is("elsewhere"));
+    }
+
+    @Test
+    public void copyingOverAHeldFileAnywayLeavesTheMarkerToItsHolder() throws IOException
+    {
+        var target = newFile("copy.xml");
+        holdElsewhere(target);
+        var written = new AtomicBoolean();
+
+        var copied = ClientFileClaim.unsaved().copyTo(target, holder -> true, () -> written.set(true));
+
+        assertThat(copied, is(true));
+        assertThat(written.get(), is(true));
+        assertThat(OpenFileMarker.holder(target).orElseThrow().host(), is("elsewhere"));
+    }
+
+    @Test
+    public void failedCopyFreesTheTarget() throws IOException
+    {
+        var target = newFile("copy.xml");
+
+        assertThrows(IOException.class, () -> ClientFileClaim.unsaved().copyTo(target, MUST_NOT_ASK, () -> {
+            throw new IOException("disk full");
+        }));
+
+        assertThat(OpenFileMarker.holder(target), is(Optional.empty()));
+    }
+
+    @Test
+    public void copyingOntoItsOwnFileKeepsTheClaim() throws IOException
+    {
+        var claim = ClientFileClaim.open(file, MUST_NOT_ASK).orElseThrow();
+        try
+        {
+            var copied = claim.copyTo(file, MUST_NOT_ASK, () -> assertThat(isClaimedHere(file), is(true)));
+
+            assertThat(copied, is(true));
+            assertThat(isClaimedHere(file), is(true));
+        }
+        finally
+        {
+            claim.release();
+        }
+    }
+
+    @Test
+    public void savingFirstClaimsAFileItsHolderHasClosed() throws IOException
+    {
+        holdElsewhere(file);
+        var claim = ClientFileClaim.open(file, holder -> true).orElseThrow();
+        closeElsewhere(file);
+        try
+        {
+            claim.save(() -> assertThat("claimed before it is written", isClaimedHere(file), is(true)));
         }
         finally
         {

@@ -45,6 +45,7 @@ import org.eclipse.swt.widgets.Shell;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
 import name.abuchen.portfolio.model.ClientFileClaim;
+import name.abuchen.portfolio.model.OpenFileMarker;
 import name.abuchen.portfolio.model.SaveFlag;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
@@ -269,8 +270,7 @@ public class ClientInput
                 if (preferences.getBoolean(UIConstants.Preferences.CREATE_BACKUP_BEFORE_SAVING, true))
                     createBackup(clientFile, "backup"); //$NON-NLS-1$
 
-                claim.retry();
-                ClientFactory.save(client, clientFile);
+                claim.save(() -> ClientFactory.save(client, clientFile));
                 storePreferences(false);
 
                 broker.post(UIConstants.Event.File.SAVED, clientFile.getAbsolutePath());
@@ -306,12 +306,8 @@ public class ClientInput
         if (localFile == null)
             return;
 
-        if (factory.isOpenInOtherTab(this, localFile))
-        {
-            MessageDialog.openError(shell, Messages.LabelFileOpenElsewhere,
-                            MessageFormat.format(Messages.MsgSaveAsFileOpenInOtherTab, localFile.getName()));
+        if (refuseIfOpenInOtherTab(shell, localFile))
             return;
-        }
 
         char[] password = null;
 
@@ -328,9 +324,7 @@ public class ClientInput
         BusyIndicator.showWhile(shell.getDisplay(), () -> {
             try
             {
-                var saved = claim.moveTo(localFile.toPath(),
-                                holder -> HeldFileDialog.confirm(shell, Messages.MsgSaveAsFileOpenElsewhere,
-                                                Messages.LabelOverwriteAnyway, localFile, holder),
+                var saved = claim.moveTo(localFile.toPath(), holder -> confirmOverwrite(shell, localFile, holder),
                                 () -> ClientFactory.saveAs(client, localFile, pwd, flags));
                 if (!saved)
                     return;
@@ -379,10 +373,14 @@ public class ClientInput
         if (localFile == null)
             return;
 
+        if (refuseIfOpenInOtherTab(shell, localFile))
+            return;
+
         BusyIndicator.showWhile(shell.getDisplay(), () -> {
             try
             {
-                ClientFactory.exportAs(client, localFile, null, flags);
+                claim.copyTo(localFile.toPath(), holder -> confirmOverwrite(shell, localFile, holder),
+                                () -> ClientFactory.exportAs(client, localFile, null, flags));
             }
             catch (IOException e)
             {
@@ -391,6 +389,22 @@ public class ClientInput
                                 new Status(IStatus.ERROR, PortfolioPlugin.PLUGIN_ID, e.getMessage(), e));
             }
         });
+    }
+
+    private boolean refuseIfOpenInOtherTab(Shell shell, File file)
+    {
+        if (!factory.isOpenInOtherTab(this, file))
+            return false;
+
+        MessageDialog.openError(shell, Messages.LabelFileOpenElsewhere,
+                        MessageFormat.format(Messages.MsgSaveAsFileOpenInOtherTab, file.getName()));
+        return true;
+    }
+
+    private static boolean confirmOverwrite(Shell shell, File file, OpenFileMarker.Holder holder)
+    {
+        return HeldFileDialog.confirm(shell, Messages.MsgSaveAsFileOpenElsewhere, Messages.LabelOverwriteAnyway, file,
+                        holder);
     }
 
     private File pickFile(Shell shell, String extension, String fileNameProposal)

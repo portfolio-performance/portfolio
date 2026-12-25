@@ -62,6 +62,46 @@ public final class ClientFileClaim
         return acquisition instanceof Acquisition.Held held ? Optional.of(held.holder()) : Optional.empty();
     }
 
+    /** Claims the file first if whoever held it has closed it by now. */
+    public void save(Write write) throws IOException
+    {
+        retry();
+        write.run();
+    }
+
+    /**
+     * Writes a copy, and claims the target only for as long as that takes. Asks
+     * only if someone else holds the target. Returns false, with nothing
+     * written, if the answer is no.
+     */
+    public boolean copyTo(Path target, Predicate<Holder> overwriteAnyway, Write write) throws IOException
+    {
+        if (isFor(target))
+        {
+            save(write);
+            return true;
+        }
+
+        var copy = open(target, overwriteAnyway);
+        if (copy.isEmpty())
+            return false;
+
+        try
+        {
+            write.run();
+        }
+        finally
+        {
+            copy.get().release();
+        }
+        return true;
+    }
+
+    private boolean isFor(Path target)
+    {
+        return file != null && ClientFiles.isSameFile(file.toFile(), target.toFile());
+    }
+
     /**
      * Writes the target only once it is claimed, and gives up the old file only
      * once the target is written. Asks only if someone else holds the target.
@@ -69,10 +109,9 @@ public final class ClientFileClaim
      */
     public boolean moveTo(Path target, Predicate<Holder> overwriteAnyway, Write write) throws IOException
     {
-        if (file != null && ClientFiles.isSameFile(file.toFile(), target.toFile()))
+        if (isFor(target))
         {
-            retry();
-            write.run();
+            save(write);
             file = target;
             return true;
         }
