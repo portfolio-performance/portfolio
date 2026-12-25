@@ -88,7 +88,14 @@ public record Paging(boolean given, String scope, String after, Integer limit)
          * the date of the last price a page was rendered to: at most one price
          * per day is stored, so the date alone names an entry of the series
          */
-        PRICES("p", Pattern.compile("\\d{4}-\\d{2}-\\d{2}")); //$NON-NLS-1$
+        PRICES("p", Pattern.compile("\\d{4}-\\d{2}-\\d{2}")), //$NON-NLS-1$
+        /**
+         * A booking, keyed by the day and the time it was recorded and by its
+         * uuid. Day and time are fixed width, so the text order of the keys is
+         * the order of the bookings; the uuid of a booking never repeats, and
+         * the two sides of a transfer are two bookings with two uuids.
+         */
+        TRANSACTIONS("x", Pattern.compile("\\d{4}-\\d{2}-\\d{2}\\|\\d{2}:\\d{2}:\\d{2}\\|[^|]+")); //$NON-NLS-1$
 
         private final String tag;
         private final Pattern key;

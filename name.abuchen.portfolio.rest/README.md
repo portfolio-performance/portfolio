@@ -162,7 +162,8 @@ new place. Trades opened by transactions of the file are told apart by the id of
 removing one of several alike lots cannot hide the others from a cursor that has passed them. A cursor
 is good only for its own list — the same file, for one instrument's trades that instrument, and the
 same parameters that decide which items the list holds, such as `query`, `from` and `to`; what only
-changes the figures, such as `reportingCurrency`, keeps it good — and is refused as `invalid-value`
+changes the figures, such as `reportingCurrency`, keeps it good, as do the account, instrument and
+`type` filters of the transactions, which only leave rows out — and is refused as `invalid-value`
 otherwise. REST never truncates.
 
 ### `GET /v1/files` — the files you may address
