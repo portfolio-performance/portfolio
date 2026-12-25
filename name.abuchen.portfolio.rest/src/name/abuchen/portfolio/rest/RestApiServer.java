@@ -54,16 +54,11 @@ public class RestApiServer
      * same way. Closing the exchange closes the socket, which is what unblocks
      * either.
      * <p/>
-     * Computing the answer is deliberately not covered: a calculation over a
-     * large file may well take longer.
+     * Computing the answer is deliberately not covered: a calculation has its
+     * own, longer deadline that answers with a proper refusal instead of a
+     * dropped connection (see {@link ApiRoutes.Deadlines}).
      */
     private static final int IO_DEADLINE_SECONDS = 30;
-
-    /**
-     * How many requests are served at once: room for a few calculations next to
-     * the cheap reads.
-     */
-    private static final int MAX_CONCURRENT_REQUESTS = 12;
 
     /** the bearer scheme, matched case-insensitively below */
     private static final String BEARER_PREFIX = "Bearer "; //$NON-NLS-1$
@@ -116,17 +111,18 @@ public class RestApiServer
     };
 
     /**
-     * Serves at most {@link #MAX_CONCURRENT_REQUESTS} requests at
+     * Serves at most {@link RestApiLimits#maxConcurrentRequests()} requests at
      * once. Every request runs on its own virtual thread, so without a bound any
      * local process could open connections until the application runs out of
      * memory - each may carry a body of up to {@link #MAX_REQUEST_BODY}, and the
-     * pairing and MCP endpoints read it before a token is checked. A
-     * request beyond the bound is refused at once with a 503 and a Retry-After
-     * rather than queued.
+     * pairing and MCP endpoints read it before a token is checked. The bound
+     * leaves room for every calculation running or waiting for a slot, plus a
+     * reserve; a request beyond it is refused at once with a 503 and a
+     * Retry-After rather than queued.
      */
     public RestApiServer(int port, Predicate<String> tokenValidator, Router router)
     {
-        this(port, tokenValidator, router, MAX_CONCURRENT_REQUESTS,
+        this(port, tokenValidator, router, RestApiLimits.maxConcurrentRequests(),
                         TimeUnit.SECONDS.toMillis(IO_DEADLINE_SECONDS));
     }
 

@@ -181,8 +181,12 @@ info:
     - `ui-request-underway`: a write was already running when the wait expired
       and will complete. There is no `Retry-After`: do not send it again, read
       the state back instead.
-    - `server-busy`: more requests are in flight than the server serves at once.
-      Retry after `Retry-After`.
+    - `calculation-timeout`: a calculation did not finish within 120 seconds.
+      The same question takes just as long again — ask a smaller one.
+    - `server-busy`: more requests are in flight than the server serves at once,
+      or no calculation slot came free while the request waited for one (up to
+      30 seconds, a few requests at most) — a calculation keeps its slot until it
+      really ends, even past its deadline. Retry after `Retry-After`.
 
 servers:
   - url: http://127.0.0.1:{port}
@@ -2523,6 +2527,7 @@ components:
             - https://portfolio-performance.info/rest/problems/internal-error
             - https://portfolio-performance.info/rest/problems/ui-busy
             - https://portfolio-performance.info/rest/problems/ui-request-underway
+            - https://portfolio-performance.info/rest/problems/calculation-timeout
             - https://portfolio-performance.info/rest/problems/server-busy
         title:
           type: string
@@ -2676,13 +2681,14 @@ components:
     ServiceUnavailable:
       description: |
         Not answered now; see the overview of 503 answers above. `server-busy`
-        (more requests in flight than the server serves at once) can reach
-        every operation. `ui-busy` can reach every operation that runs on the
-        application's UI thread - the file list and everything under a file -
-        but not the version or this document; `ui-request-underway` only the
-        writes among them, as a read that had started is refused as `ui-busy`.
-        Every one but `ui-request-underway` carries a `Retry-After` and is safe
-        to send again.
+        (more requests in flight than the server serves at once, or no
+        calculation slot came free in time) can reach every operation. `ui-busy`
+        can reach every operation that runs on the application's UI thread -
+        the file list and everything under a file - but not the version or this
+        document; `ui-request-underway` only the writes among them, as a read
+        that had started is refused as `ui-busy`; `calculation-timeout` only the
+        calculations. Every one but `ui-request-underway` and
+        `calculation-timeout` carries a `Retry-After` and is safe to send again.
       headers:
         Retry-After:
           description: Seconds to wait before sending the same request again.
