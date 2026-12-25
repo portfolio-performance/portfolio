@@ -3,6 +3,7 @@ package name.abuchen.portfolio.rest.internal;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Classification;
@@ -145,6 +146,12 @@ public final class ApprovalDetail
         while (ii < one.length() && ii < other.length() && one.charAt(ii) == other.charAt(ii))
             ii++;
         return ii;
+    }
+
+    /** the entries of a prompt, leaving out the missing ones */
+    public static List<WriteDetail> of(WriteDetail... entries)
+    {
+        return Stream.of(entries).filter(Objects::nonNull).toList();
     }
 
     private static String cut(String text, int max)
