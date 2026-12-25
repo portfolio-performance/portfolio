@@ -170,6 +170,36 @@ info:
     **normal and temporary**: respect the `Retry-After` header and try again. Reads
     are unaffected.
 
+    ## Every change is asked about
+
+    Before a write is applied, the application asks the user — naming the file,
+    the thing being changed, and where it is going. Nothing is touched until the
+    answer comes back, and the answer decides what the caller is told:
+
+    - `403 write-declined`: the user said no. Nothing was changed, and the answer
+      stands — asking again is not going to change it.
+    - `423 write-unanswered`: nobody answered within two minutes. Nothing was
+      changed either, but this one can be tried again; respect `Retry-After`.
+    - `429 write-pending`: another change is still awaiting an answer, so that at
+      most one prompt is ever on screen. Try again once that window clears.
+    - `429 write-cooldown`: the user refused a change from this client a moment
+      ago. For a minute after a no, the same client is turned away without a
+      prompt, so that asking again cannot wear the answer down.
+
+    The prompt names the client that asks. The user can allow further calls of
+    the same operation, from the same client and on the same file, without being
+    asked again - never for every operation at once, never for another client or
+    another file. Reads are never asked about. The
+    question is put before the change is queued for the UI thread, so waiting on a
+    person does not shorten the time the change itself may take there.
+
+    Every write also answers with `X-Portfolio-Changed: true|false`: whether *this*
+    call changed the model, and so whether the file now has unsaved changes. Some
+    bodies carry the same fact as `changed`; the header states it where a caller
+    need parse no body and read no English. A `false` says this call changed
+    nothing — earlier edits may still be unsaved. Whatever a write did, none of it
+    is on disk until the user saves in the application.
+
     ## Busy, slow or overloaded
 
     Any request may be answered with a `503`, whose `type` says what to do:
@@ -640,6 +670,8 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
         "423":
           $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -656,6 +688,14 @@ paths:
       responses:
         "204":
           description: Deleted
+          headers:
+            X-Portfolio-Changed:
+              description: |
+                Always `true` here: an instrument that is gone is a change, so the
+                file now has unsaved changes. Nothing was written to disk.
+              schema:
+                type: string
+                enum: ["true"]
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -668,6 +708,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "423":
           $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -3959,7 +4001,10 @@ components:
     Forbidden:
       description: |
         The request was not addressed as loopback (`forbidden-host`) or it carried
-        an `Origin` header (`browser-origin-forbidden`).
+        an `Origin` header (`browser-origin-forbidden`). For a write it can also
+        mean that the user was asked about the change and refused it
+        (`write-declined`): nothing was changed, and the answer stands — asking
+        again is not going to change it.
       content:
         application/problem+json:
           schema:
@@ -4026,6 +4071,25 @@ components:
         A modal dialog is open or the user is editing a table cell, so the write was
         refused rather than clobbered (`user-interaction`). **Normal and
         temporary** — respect `Retry-After` and try again.
+
+        For a write this can also mean that nobody answered the prompt asking about
+        the change (`write-unanswered`). Nothing was changed, so unlike a refusal
+        this one may be tried again.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+    WritePending:
+      description: |
+        Another change is still awaiting the user's decision, so this one was not
+        even asked about (`write-pending`). At most one prompt is ever on screen.
+        Respect `Retry-After` and try again once that window clears.
       headers:
         Retry-After:
           description: Seconds to wait before retrying.

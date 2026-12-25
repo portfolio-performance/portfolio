@@ -624,9 +624,9 @@ public final class McpEndpoint
 
         try
         {
-            // a PATCH says whether a stored value changed, which decides whether
-            // the user has anything to save
             var response = McpDispatch.call(router, tool, arguments, request.progress(), request.caller());
+            // every write says whether it changed the model, which decides
+            // whether the user has anything left to save
             var changed = response.headers().get(ApiRoutes.CHANGED_HEADER);
 
             var payload = payloadOf(response);

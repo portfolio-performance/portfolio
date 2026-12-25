@@ -427,11 +427,14 @@ public final class McpEnvelope
                 notes.add("Nothing changed: this patch named no field the API can write, so the file was **not** "
                         + "marked dirty and there is nothing for the user to save.");
             }
-            else if ("PATCH".equals(tool.method()) && Boolean.FALSE.equals(changed))
+            else if (Boolean.FALSE.equals(changed))
             {
-                // the same for a patch that only restated stored values
-                notes.add("Nothing changed: every value this patch named already had that value, so the file was "
-                        + "**not** marked dirty and there is nothing for the user to save.");
+                // any write that was asked to make a state that already holds: a
+                // restated patch, the same assignment put again, a selection the
+                // list already had. None of them marks the file dirty, and saying
+                // one did is its own kind of lie.
+                notes.add("Nothing changed: the model already looked exactly like what this call asked for, so the "
+                        + "file was **not** marked dirty and there is nothing for the user to save.");
             }
             else
             {
