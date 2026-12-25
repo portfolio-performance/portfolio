@@ -321,10 +321,16 @@ public class ModelWriteApprovalDialog extends Dialog
         // the switch needs no empty string of its own
         switch (request.getOperation())
         {
+            case "pp_create_watchlist": //$NON-NLS-1$
+                return Messages.ApiWriteOpCreateWatchlist;
             case "pp_update_instrument": //$NON-NLS-1$
                 return Messages.ApiWriteOpUpdate;
+            case "pp_update_watchlist": //$NON-NLS-1$
+                return Messages.ApiWriteOpUpdateWatchlist;
             case "pp_delete_instrument": //$NON-NLS-1$
                 return Messages.ApiWriteOpDelete;
+            case "pp_delete_watchlist": //$NON-NLS-1$
+                return Messages.ApiWriteOpDeleteWatchlist;
             default:
                 return request.getOperation();
         }
@@ -349,6 +355,8 @@ public class ModelWriteApprovalDialog extends Dialog
         {
             case "instrument": //$NON-NLS-1$
                 return Messages.ApiWriteTypeInstrument;
+            case "watchlist": //$NON-NLS-1$
+                return Messages.ApiWriteTypeWatchlist;
             default:
                 return null;
         }

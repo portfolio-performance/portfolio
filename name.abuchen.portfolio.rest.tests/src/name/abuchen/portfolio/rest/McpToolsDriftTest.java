@@ -59,6 +59,15 @@ public class McpToolsDriftTest
 
     private static final Pattern PATH_PLACEHOLDER = Pattern.compile("\\{([^}]+)\\}");
 
+    /** writes that only ever add something that was not there */
+    private static final Set<String> ADDING_WRITES = Set.of("pp_create_watchlist"); //$NON-NLS-1$
+
+    /**
+     * writes whose second sending is refused, brings a second thing into being
+     * or does the work all over again, rather than leaving the world alone
+     */
+    private static final Set<String> ONCE_ONLY_WRITES = Set.of("pp_create_watchlist", "pp_delete_watchlist"); //$NON-NLS-1$
+
     private IEclipsePreferences node;
 
     @Before
@@ -77,8 +86,8 @@ public class McpToolsDriftTest
     @Test
     public void testTheToolsAreServed()
     {
-        assertThat(McpTools.all(), hasSize(21));
-        assertThat(McpTools.listPayload().size(), is(21));
+        assertThat(McpTools.all(), hasSize(24));
+        assertThat(McpTools.listPayload().size(), is(24));
     }
     @Test
     public void testEveryToolPointsAtARealRoute()
@@ -255,20 +264,32 @@ public class McpToolsDriftTest
             var readOnly = "GET".equals(tool.method());
 
             assertThat(tool.name() + " readOnlyHint", annotations.get("readOnlyHint").getAsBoolean(), is(readOnly));
-            // MCP defaults destructiveHint to true whenever readOnlyHint is
-            // false, and a merge patch clears fields when given null, so it is
-            // not additive either
+
+            // MCP defaults destructiveHint to true whenever readOnlyHint is false,
+            // and that default fits the writes here with the exceptions named
+            // below: a merge patch clears a field when given null and a delete
+            // takes something away - but adding what did not exist takes away
+            // nothing that was there before
+            var destructive = !readOnly && !ADDING_WRITES.contains(tool.name());
             assertThat(tool.name() + " destructiveHint", annotations.get("destructiveHint").getAsBoolean(),
-                            is(!readOnly));
-            assertThat(tool.name() + " idempotentHint", annotations.get("idempotentHint").getAsBoolean(), is(true));
+                            is(destructive));
+
+            // every other request of this surface can be sent again unchanged and
+            // comes back the same. Creating something cannot: the second time it is
+            // refused, or a second thing is there - a different effect, not a
+            // repeated one
+            var idempotent = !ONCE_ONLY_WRITES.contains(tool.name());
+            assertThat(tool.name() + " idempotentHint", annotations.get("idempotentHint").getAsBoolean(),
+                            is(idempotent));
+
             // a closed local system, not the open internet
             assertThat(tool.name() + " openWorldHint", annotations.get("openWorldHint").getAsBoolean(), is(false));
         }
     }
 
-    /** exactly two writes, and they are the two the surface names */
+    /** the writes are the ones the surface names, and no read is secret about it */
     @Test
-    public void testTheWriteToolsAreTheTwoExpectedOnes()
+    public void testTheWriteToolsAreTheExpectedOnes()
     {
         var writes = new TreeSet<String>();
         for (McpTool tool : McpTools.all())
@@ -277,7 +298,7 @@ public class McpToolsDriftTest
                 writes.add(tool.name());
         }
 
-        assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument"))));
+        assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument", "pp_create_watchlist", "pp_update_watchlist", "pp_delete_watchlist")))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
     }
 
     @Test
