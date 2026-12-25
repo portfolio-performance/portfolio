@@ -838,12 +838,24 @@ paths:
         closing value:
         `openingValue + unrealizedCapitalGains + realizedCapitalGains + income +
         fees + taxes + currencyGains + netDeposits = closingValue`. `fees` and
-        `taxes` are therefore negative. `netDeposits` is the external capital
+        `taxes` are therefore negative when they cost money, and positive for a
+        refund. The identity usually holds to the cent; first-in-first-out
+        rounding can leave a few cents, and with foreign currencies the terms
+        are converted at the dates they happened and the opening and closing
+        values at the interval's ends, which can leave a larger residual — the
+        application's own calculation shows the same figures.
+
+        Capital gains are stated before fees and taxes, which stand as terms of
+        their own — the same as the per-instrument report with
+        `taxesAndFees=excluded`, and the only way the sum can add up. `taxes` is
+        what was booked in the period (withholding, advance lump sums, taxes on
+        sales), not a tax computed from the period's gains, so it can exceed them. `netDeposits` is the external capital
         flow (deposits less removals) over the period; it is *not* part of the
         performance-driven change, but is required for the value reconciliation.
 
         `costMethod` chooses how a security's gains split into realized and
-        unrealized; it does not affect their sum, nor the returns.
+        unrealized; it does not affect their sum beyond rounding, nor the
+        returns.
 
         `openingDate` and `closingDate` are **valuation snapshot dates, not a
         record range**. The opening balance is measured as of the end of
@@ -953,11 +965,17 @@ paths:
         series. A request for all groups over every instrument of a large file
         with a long interval is slow; there is no pagination.
 
-        **Signs.** Every money field here is a magnitude: `fees` is the sum of
-        the fees charged and is positive. Only fields that are terms of a
-        reconciling sum are signed, which is why the aggregate endpoint's
-        `breakdown.fees` is negative and this one is not — that breakdown has to
-        add up by plain addition, and this resource publishes no such sum.
+        **Matching the aggregate report.** Ask this endpoint for
+        `taxesAndFees=excluded`: capital gains are then stated before fees and
+        taxes, as the aggregate endpoint always states them - it does not take
+        the parameter. The rows still do not add up to it: cash accounts,
+        account fees and fees on transfers belong to no instrument.
+
+        **Signs.** `fees` and `taxes` are what was charged net of refunds:
+        positive, unless refunds outweigh the charges. The aggregate endpoint's
+        `breakdown.fees` and `breakdown.taxes` have the opposite sign — that
+        breakdown has to add up by plain addition, and this resource publishes
+        no such sum.
 
         `openingDate` and `closingDate` are valuation snapshot dates, not a
         record range, exactly as on the aggregate endpoint.
@@ -1464,8 +1482,11 @@ components:
         average cost of the shares rather than the matched lots.
 
         It does **not** change `irr`, which is derived from the actual cash
-        flows and has no moving-average counterpart — so a request with
-        `moving-average` returns a deliberately mixed-basis item. Nor does it
+        flows of the lots matched first in, first out — as in the
+        application's trades view — and has no moving-average counterpart. A
+        request with `moving-average` therefore returns a deliberately
+        mixed-basis item, whose `irr` can even differ in sign from its
+        `profitLoss`. Nor does it
         change `exitValue`, which is what the shares realized or are worth.
 
         `entryValue`, `profitLoss` and `return` are `null` — always all three
@@ -1730,9 +1751,11 @@ components:
           type: [number, "null"]
           description: |
             The internal rate of return as a fraction (0.0523 is 5.23 %),
-            annualized, from the trade's actual cash flows. Does **not** follow
-            `costMethod` or `taxesAndFees` — there is no variant of it. `null`
-            when the model cannot define it.
+            annualized, from the actual cash flows of the lots matched first
+            in, first out. Does **not** follow `costMethod` or `taxesAndFees` —
+            there is no variant of it — so under `moving-average` it can differ
+            in sign from `profitLoss`. Annualizing makes it extreme for a short
+            holding period. `null` when the model cannot define it.
         return:
           type: [number, "null"]
           description: |
@@ -2366,20 +2389,25 @@ components:
       description: |
         What the instrument cost during the interval: the charges embedded in
         its trades and dividends, plus the standalone fee and tax bookings
-        attributed to it, net of refunds.
+        attributed to it, net of refunds. Both are positive magnitudes as a
+        rule, but negative when refunds outweigh the charges in the interval —
+        a tax refund booked against the instrument, for example.
       required: [fees, taxes]
       properties:
         fees:
           allOf:
             - $ref: "#/components/schemas/MonetaryValue"
           description: |
-            The fees charged, as a positive magnitude — unlike the aggregate
-            endpoint's `breakdown.fees`, which is negated so that its
-            decomposition adds up.
+            The fees charged net of fee refunds, as a positive magnitude unless
+            refunds outweigh them — unlike the aggregate endpoint's
+            `breakdown.fees`, which is negated so that its decomposition adds
+            up.
         taxes:
           allOf:
             - $ref: "#/components/schemas/MonetaryValue"
-          description: The taxes charged, as a positive magnitude.
+          description: |
+            The taxes charged net of tax refunds, as a positive magnitude
+            unless refunds outweigh them.
 
     InstrumentRisk:
       type: object
