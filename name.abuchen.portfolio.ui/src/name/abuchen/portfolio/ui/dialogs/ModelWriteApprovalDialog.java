@@ -331,6 +331,8 @@ public class ModelWriteApprovalDialog extends Dialog
                 return Messages.ApiWriteOpCreateWatchlist;
             case "pp_update_instrument": //$NON-NLS-1$
                 return Messages.ApiWriteOpUpdate;
+            case "pp_update_quotes": //$NON-NLS-1$
+                return Messages.ApiWriteOpUpdateQuotes;
             case "pp_update_watchlist": //$NON-NLS-1$
                 return Messages.ApiWriteOpUpdateWatchlist;
             case "pp_delete_instrument": //$NON-NLS-1$
@@ -345,6 +347,12 @@ public class ModelWriteApprovalDialog extends Dialog
     /** the thing changed, named as the model names it, with its kind beside it */
     private String subjectText()
     {
+        // these name a scope, not a thing of the file
+        if ("quote-update-all".equals(request.getSubjectType())) //$NON-NLS-1$
+            return Messages.ApiWriteScopeAllQuotes;
+        if ("quote-update-active".equals(request.getSubjectType())) //$NON-NLS-1$
+            return Messages.ApiWriteScopeActiveQuotes;
+
         var name = request.getSubjectName();
         var kind = kindText();
         return kind == null ? name : MessageFormat.format("{0} ({1})", name, kind); //$NON-NLS-1$
@@ -367,6 +375,8 @@ public class ModelWriteApprovalDialog extends Dialog
                 return Messages.ApiWriteTypeCashAccount;
             case "investment-account": //$NON-NLS-1$
                 return Messages.ApiWriteTypeInvestmentAccount;
+            case "quote-update": //$NON-NLS-1$
+                return Messages.ApiWriteTypeQuoteUpdate;
             default:
                 return null;
         }

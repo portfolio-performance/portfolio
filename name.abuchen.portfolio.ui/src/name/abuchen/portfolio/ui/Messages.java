@@ -61,11 +61,15 @@ public class Messages extends NLS
     public static String ApiWriteOpDelete;
     public static String ApiWriteOpDeleteWatchlist;
     public static String ApiWriteOpUpdate;
+    public static String ApiWriteOpUpdateQuotes;
     public static String ApiWriteOpUpdateWatchlist;
+    public static String ApiWriteScopeActiveQuotes;
+    public static String ApiWriteScopeAllQuotes;
     public static String ApiWriteTypeCashAccount;
     public static String ApiWriteTypeClassification;
     public static String ApiWriteTypeInstrument;
     public static String ApiWriteTypeInvestmentAccount;
+    public static String ApiWriteTypeQuoteUpdate;
     public static String ApiWriteTypeWatchlist;
     public static String AttributeSettings;
     public static String AttributeSettings_LimitPrice_ColorSettings;
