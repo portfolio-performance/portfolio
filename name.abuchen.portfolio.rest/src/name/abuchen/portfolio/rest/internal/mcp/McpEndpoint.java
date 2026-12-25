@@ -365,24 +365,30 @@ public final class McpEndpoint
                             request.authorization() == Request.Authorization.INVALID,
                             reasonOf(request.authorization()));
 
-            var fault = request.authorization() == Request.Authorization.WRONG_SCHEME
-                    ? "The `Authorization` header this connector sent does not carry a bearer token."
-                    : "Portfolio Performance will not answer this connector until it presents an access token.";
+            var fault = switch (request.authorization())
+            {
+                case WRONG_SCHEME -> "The `Authorization` header this connector sent does not carry a bearer token.";
+                case INVALID -> "The access token this connector presented is not accepted - it was revoked, "
+                                + "or it belongs to another installation.";
+                default -> "Portfolio Performance will not answer this connector until it presents an access token.";
+            };
+            var reasonCode = request.authorization() == Request.Authorization.INVALID ? "invalid-token" : "no-token";
 
             // ADR 0005: a 401 reaches nobody. The chat does.
             return toolError(fault + "\n\nAsk the user to open Preferences → MCP Server & REST API in Portfolio "
                             + "Performance, add a client there, and copy the token it shows once into this connector's "
                             + "`Authorization` header as `Bearer <token>`. Nothing can be read or changed until they "
-                            + "have.");
+                            + "have." + hint(reasonCode, true));
         }
 
         var name = params.has("name") && params.get("name").isJsonPrimitive() ? params.get("name").getAsString() : null;
         if (name == null)
-            return toolError("A tool call needs a `name`.");
+            return toolError("A tool call needs a `name`." + hint("no-tool-name", false));
 
         var found = McpTools.byName(name);
         if (found.isEmpty())
-            return toolError("There is no tool called `" + name + "` here. Call tools/list to see what there is.");
+            return toolError("There is no tool called `" + name + "` here. Call tools/list to see what there is."
+                            + hint("unknown-tool", false));
 
         var tool = found.get();
         var arguments = trimPathArguments(tool, params.has("arguments") && params.get("arguments").isJsonObject()
@@ -391,15 +397,15 @@ public final class McpEndpoint
 
         var rejected = rejectUnknownArguments(tool, arguments);
         if (rejected != null)
-            return toolError(rejected);
+            return toolError(rejected + hint("unknown-argument", false));
 
         var missing = missingArguments(tool, arguments);
         if (!missing.isEmpty())
-            return toolError(explainMissing(router, tool, missing));
+            return toolError(explainMissing(router, tool, missing) + hint("missing-argument", false));
 
         var misshapen = rejectMisshapenArguments(tool, arguments);
         if (misshapen != null)
-            return toolError(misshapen);
+            return toolError(misshapen + hint("misshapen-argument", false));
 
         try
         {
@@ -415,7 +421,7 @@ public final class McpEndpoint
             PortfolioLog.error(e);
             return toolError("Portfolio Performance hit an internal error handling " + tool.name()
                             + ". Nothing the user did caused this, and retrying the same call will probably fail the "
-                            + "same way.");
+                            + "same way." + hint("internal-error", false));
         }
     }
 
@@ -443,6 +449,18 @@ public final class McpEndpoint
             trimmed.addProperty(binding.arg(), text.strip());
         }
         return trimmed != null ? trimmed : arguments;
+    }
+
+    /**
+     * The machine-readable trailer of a refusal this endpoint raised itself.
+     * {@link McpExplain} adds the same trailer for a problem the REST layer
+     * raised; without it, a connector-level refusal would be the only kind a
+     * client could not act on as data. Retryable means only that the same call
+     * may succeed later unchanged - here, after the user has added a token.
+     */
+    private static String hint(String reasonCode, boolean retryable)
+    {
+        return "\n\nretryable: " + (retryable ? "yes" : "no") + " · reasonCode: " + reasonCode;
     }
 
     /** the fault behind an unauthenticated call, spelled for the preference page */

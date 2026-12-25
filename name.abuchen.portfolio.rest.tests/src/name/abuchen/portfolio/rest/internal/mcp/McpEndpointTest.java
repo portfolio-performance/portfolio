@@ -130,6 +130,18 @@ public class McpEndpointTest
         assertThat(text(result), containsString("Preferences"));
     }
 
+    /** a token that is presented but not accepted is told apart from a missing one */
+    @Test
+    public void testToolCallWithAWrongTokenNamesTheToken() throws Exception
+    {
+        var response = rpc("not-the-token", call("pp_list_files", "{}"));
+
+        var result = body(response).getAsJsonObject().getAsJsonObject("result");
+        assertThat(result.get("isError").getAsBoolean(), is(true));
+        assertThat(text(result), containsString("is not accepted"));
+        assertThat(text(result), containsString("reasonCode: invalid-token"));
+    }
+
     @Test
     public void testToolCallWithATokenReachesTheRoute() throws Exception
     {
