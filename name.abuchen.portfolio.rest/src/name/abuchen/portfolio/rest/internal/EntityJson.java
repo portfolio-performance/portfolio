@@ -18,6 +18,7 @@ import name.abuchen.portfolio.model.AttributeFieldType;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
@@ -27,6 +28,7 @@ import name.abuchen.portfolio.snapshot.AssetPosition;
 import name.abuchen.portfolio.snapshot.ClientPerformanceSnapshot;
 import name.abuchen.portfolio.snapshot.ClientPerformanceSnapshot.CategoryType;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
+import name.abuchen.portfolio.snapshot.security.CalculationLineItem;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
 import name.abuchen.portfolio.snapshot.trades.Trade;
 
@@ -237,12 +239,14 @@ public final class EntityJson
      * stored or forwarded response cannot be interpreted, as the split it shows
      * depends on a parameter it would not record.
      */
-    public static JsonObject performance(LocalDate openingDate, LocalDate closingDate, String reportingCurrency,
-                    CostMethod costMethod, double ttwror, double irr, ClientPerformanceSnapshot performance)
+    public static JsonObject performance(LocalDate openingDate, LocalDate closingDate, LocalDate today,
+                    String reportingCurrency, CostMethod costMethod, double ttwror, double irr,
+                    ClientPerformanceSnapshot performance)
     {
         var json = new JsonObject();
         json.addProperty("openingDate", openingDate.toString()); //$NON-NLS-1$
         json.addProperty("closingDate", closingDate.toString()); //$NON-NLS-1$
+        json.addProperty("timeWeightedUntil", CalcParams.timeWeightedUntil(closingDate, today).toString()); //$NON-NLS-1$
         json.addProperty("reportingCurrency", reportingCurrency); //$NON-NLS-1$
         json.addProperty("costMethod", CalcParams.wireName(costMethod)); //$NON-NLS-1$
         json.add("ttwror", ratio(ttwror)); //$NON-NLS-1$
@@ -273,6 +277,8 @@ public final class EntityJson
         var json = new JsonObject();
         json.addProperty("openingDate", params.openingDate().toString()); //$NON-NLS-1$
         json.addProperty("closingDate", params.closingDate().toString()); //$NON-NLS-1$
+        json.addProperty("timeWeightedUntil", //$NON-NLS-1$
+                        CalcParams.timeWeightedUntil(params.closingDate(), params.today()).toString());
         json.addProperty("reportingCurrency", params.currency()); //$NON-NLS-1$
         json.addProperty("costMethod", CalcParams.wireName(params.costMethod())); //$NON-NLS-1$
         json.addProperty("taxesAndFees", CalcParams.wireName(params.taxesAndFees())); //$NON-NLS-1$
@@ -356,10 +362,15 @@ public final class EntityJson
             json.add("expenses", expenses); //$NON-NLS-1$
         }
 
+        // a period entirely after today has no price movement to measure, nor has
+        // one that only holds, say, the dividend of a position sold before it: the
+        // engines would answer 0, which reads as a measured flat return
+        var measurable = CalcParams.hasAPast(params.openingDate(), params.today()) && wasHeld(record);
+
         if (metrics.contains(MetricGroup.MONEY_WEIGHTED))
         {
             var moneyWeighted = new JsonObject();
-            moneyWeighted.add("irr", ratio(record.getIrr())); //$NON-NLS-1$
+            moneyWeighted.add("irr", ratio(measurable ? record.getIrr() : Double.NaN)); //$NON-NLS-1$
             json.add("moneyWeighted", moneyWeighted); //$NON-NLS-1$
         }
 
@@ -369,19 +380,37 @@ public final class EntityJson
         if (metrics.contains(MetricGroup.TIME_WEIGHTED))
         {
             var timeWeighted = new JsonObject();
-            timeWeighted.add("ttwror", ratio(record.getTrueTimeWeightedRateOfReturn())); //$NON-NLS-1$
-            timeWeighted.add("ttwrorAnnualized", ratio(record.getTrueTimeWeightedRateOfReturnAnnualized())); //$NON-NLS-1$
+            timeWeighted.add("ttwror", //$NON-NLS-1$
+                            ratio(measurable ? record.getTrueTimeWeightedRateOfReturn() : Double.NaN));
+            timeWeighted.add("ttwrorAnnualized", //$NON-NLS-1$
+                            ratio(measurable ? record.getTrueTimeWeightedRateOfReturnAnnualized() : Double.NaN));
             json.add("timeWeighted", timeWeighted); //$NON-NLS-1$
         }
 
-        if (metrics.contains(MetricGroup.RISK))
+        if (metrics.contains(MetricGroup.RISK) && !measurable)
+        {
+            var risk = new JsonObject();
+            risk.add("volatility", JsonNull.INSTANCE); //$NON-NLS-1$
+            risk.add("semiVolatility", JsonNull.INSTANCE); //$NON-NLS-1$
+            risk.add("maxDrawdown", JsonNull.INSTANCE); //$NON-NLS-1$
+            // an integer the 1.0 contract declares non-null - nullable would break
+            // it - so the length of a stretch that was never measured is 0
+            risk.addProperty("longestDrawdownDays", 0); //$NON-NLS-1$
+            json.add("risk", risk); //$NON-NLS-1$
+        }
+        else if (metrics.contains(MetricGroup.RISK))
         {
             var drawdown = record.getDrawdown();
             var volatility = record.getVolatility();
 
+            // a spread needs two returns - those the calculation accepts, on days
+            // the instrument was held; with one it comes back as 0, which would
+            // read as a measured absence of risk
+            var spread = volatility.getCount() >= 2;
+
             var risk = new JsonObject();
-            risk.add("volatility", ratio(volatility.getStandardDeviation())); //$NON-NLS-1$
-            risk.add("semiVolatility", ratio(volatility.getSemiDeviation())); //$NON-NLS-1$
+            risk.add("volatility", ratio(spread ? volatility.getStandardDeviation() : Double.NaN)); //$NON-NLS-1$
+            risk.add("semiVolatility", ratio(spread ? volatility.getSemiDeviation() : Double.NaN)); //$NON-NLS-1$
             // a positive fraction, as the model reports it - the charts' sign
             // convention is a presentation choice, not the datum
             risk.add("maxDrawdown", ratio(drawdown.getMaxDrawdown())); //$NON-NLS-1$
@@ -393,6 +422,17 @@ public final class EntityJson
         }
 
         return json;
+    }
+
+    /**
+     * Whether the instrument was held at any time in the period: at one of its
+     * ends, or traded in between. A dividend, fee or tax booked after the
+     * position was sold keeps the instrument in the report without a holding.
+     */
+    private static boolean wasHeld(LazySecurityPerformanceRecord record)
+    {
+        return record.getLineItems().stream().anyMatch(item -> item instanceof CalculationLineItem.Valuation
+                        || item.getTransaction().filter(PortfolioTransaction.class::isInstance).isPresent());
     }
 
     /**
