@@ -65,4 +65,10 @@ public class ClientFilterConfig implements WidgetConfig
         return menu.getSelectedItem();
     }
 
+    @Override
+    public void dispose()
+    {
+        menu.dispose();
+    }
+
 }

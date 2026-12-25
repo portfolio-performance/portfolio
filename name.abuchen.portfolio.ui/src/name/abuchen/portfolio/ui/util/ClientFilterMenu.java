@@ -41,6 +41,7 @@ import name.abuchen.portfolio.snapshot.filter.PortfolioClientFilter;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.dialogs.EditClientFilterDialog;
 import name.abuchen.portfolio.ui.dialogs.ListSelectionDialog;
 import name.abuchen.portfolio.ui.util.action.MenuContribution;
@@ -245,7 +246,6 @@ public final class ClientFilterMenu implements IMenuListener
         // first delete all stored filters and store current ones
         filterConfig.clear();
         customItems.forEach(cf -> filterConfig.add(new Configuration(cf.getId(), cf.getLabel(), cf.getUUIDs())));
-        client.touch();
     }
 
     /**
@@ -255,21 +255,95 @@ public final class ClientFilterMenu implements IMenuListener
     public void storeCustomItems()
     {
         persistCustomItems();
-        refreshOtherMenus();
+        refreshMenus(this, false);
     }
 
-    private void refreshOtherMenus()
+    /**
+     * Unregisters this menu from cross-menu refreshes. Must be called when the
+     * owning view or widget is disposed.
+     */
+    public void dispose()
     {
-        for (ClientFilterMenu menu : getRegisteredMenus(client))
+        synchronized (MENUS)
         {
-            if (menu == this)
-                continue;
+            var menus = MENUS.get(client);
+            if (menus != null)
+            {
+                menus.removeIf(ref -> {
+                    ClientFilterMenu menu = ref.get();
+                    return menu == null || menu == this;
+                });
+                if (menus.isEmpty())
+                    MENUS.remove(client);
+            }
+        }
 
-            ReloadResult result = menu.reloadCustomItems();
-            if (result.selectedChanged())
-                menu.listeners.forEach(listener -> listener.accept(menu.selectedItem.filter));
-            if (!result.changedFilterIds().isEmpty())
-                menu.definitionListeners.forEach(listener -> listener.accept(result.changedFilterIds()));
+        listeners.clear();
+        definitionListeners.clear();
+    }
+
+    private void refreshMenus(ClientFilterMenu source, boolean notifySource)
+    {
+        List<ClientFilterMenu> menus = getRegisteredMenus(client);
+        List<ReloadResult> results = new ArrayList<>(menus.size());
+
+        // reload all menus before notifying any listener so that update tasks
+        // started by a listener already see the new filter definitions
+        for (ClientFilterMenu menu : menus)
+        {
+            try
+            {
+                results.add(menu.reloadCustomItems());
+            }
+            catch (RuntimeException e)
+            {
+                PortfolioPlugin.log(e);
+                results.add(new ReloadResult(false, Collections.emptySet()));
+            }
+        }
+
+        for (int ii = 0; ii < menus.size(); ii++)
+        {
+            ClientFilterMenu menu = menus.get(ii);
+            ReloadResult result = results.get(ii);
+
+            if (result.selectedChanged() || (notifySource && menu == source))
+                notifySelectedListeners(menu);
+
+            if (menu != source && !result.changedFilterIds().isEmpty())
+                notifyDefinitionListeners(menu, result.changedFilterIds());
+        }
+
+        client.touch();
+    }
+
+    private static void notifySelectedListeners(ClientFilterMenu menu)
+    {
+        for (var listener : new ArrayList<>(menu.listeners))
+        {
+            try
+            {
+                listener.accept(menu.selectedItem.filter);
+            }
+            catch (RuntimeException e)
+            {
+                PortfolioPlugin.log(e);
+            }
+        }
+    }
+
+    private static void notifyDefinitionListeners(ClientFilterMenu menu, Set<String> changedFilterIds)
+    {
+        for (var listener : new ArrayList<>(menu.definitionListeners))
+        {
+            try
+            {
+                listener.accept(changedFilterIds);
+            }
+            catch (RuntimeException e)
+            {
+                PortfolioPlugin.log(e);
+            }
         }
     }
 
@@ -326,8 +400,7 @@ public final class ClientFilterMenu implements IMenuListener
         // Always update listeners because filter definitions may also be applied
         // indirectly, for example as the dashboard filter of a drill-down, even
         // when this menu keeps a different selection.
-        listeners.forEach(l -> l.accept(selectedItem.filter));
-        refreshOtherMenus();
+        refreshMenus(this, true);
     }
 
     /**
@@ -373,10 +446,7 @@ public final class ClientFilterMenu implements IMenuListener
                 customItems.add(newItem);
 
                 filterConfig.add(new Configuration(newItem.getId(), newItem.getLabel(), newItem.getUUIDs()));
-                client.touch();
-
-                listeners.forEach(l -> l.accept(newItem.filter));
-                refreshOtherMenus();
+                refreshMenus(this, true);
 
                 return Optional.of(newItem);
             }

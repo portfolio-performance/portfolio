@@ -80,6 +80,11 @@ public abstract class WidgetDelegate<D>
         return config.stream();
     }
 
+    public void dispose()
+    {
+        config.forEach(WidgetConfig::dispose);
+    }
+
     public void onWidgetConfigEdited(Class<? extends WidgetConfig> type)
     {
         if (type == DataSeriesConfig.class)

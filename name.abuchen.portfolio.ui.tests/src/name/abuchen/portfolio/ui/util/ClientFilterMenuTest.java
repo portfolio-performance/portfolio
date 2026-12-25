@@ -96,4 +96,56 @@ public class ClientFilterMenuTest
         assertTrue(changedIds.contains("f1"));
         assertFalse(selectionNotified.get());
     }
+
+    @Test
+    public void testDisposedMenuIsNotNotifiedOrReloaded()
+    {
+        Client client = new Client();
+        Account accountA = new AccountBuilder().deposit_("2024-01-01", Values.Amount.factorize(100)).addTo(client);
+        Account accountB = new AccountBuilder().deposit_("2024-01-01", Values.Amount.factorize(100)).addTo(client);
+
+        ClientFilterMenu first = new ClientFilterMenu(client, null);
+        ClientFilterMenu second = new ClientFilterMenu(client, null);
+
+        var filter = new PortfolioClientFilter(Collections.emptyList(), List.of(accountA));
+        first.getModifiableCustomItems().add(new ClientFilterMenu.Item("f1", "filter", accountA.getUUID(), filter));
+        first.storeCustomItems();
+
+        AtomicBoolean notified = new AtomicBoolean(false);
+        second.addListener(f -> notified.set(true));
+        second.dispose();
+
+        first.getModifiableCustomItems().get(0).setUUIDs(accountB.getUUID());
+        first.storeCustomItems();
+
+        assertFalse(notified.get());
+        assertThat(second.getCustomItems().get(0).getUUIDs(), is(accountA.getUUID()));
+    }
+
+    @Test
+    public void testAllMenusAreReloadedBeforeListenersAreNotified()
+    {
+        Client client = new Client();
+        Account accountA = new AccountBuilder().deposit_("2024-01-01", Values.Amount.factorize(100)).addTo(client);
+        Account accountB = new AccountBuilder().deposit_("2024-01-01", Values.Amount.factorize(100)).addTo(client);
+
+        ClientFilterMenu first = new ClientFilterMenu(client, null);
+        ClientFilterMenu second = new ClientFilterMenu(client, null);
+        ClientFilterMenu third = new ClientFilterMenu(client, null);
+
+        var filter = new PortfolioClientFilter(Collections.emptyList(), List.of(accountA));
+        first.getModifiableCustomItems().add(new ClientFilterMenu.Item("f1", "filter", accountA.getUUID(), filter));
+        first.storeCustomItems();
+
+        second.select(second.getCustomItems().get(0));
+        third.select(third.getCustomItems().get(0));
+
+        AtomicReference<String> thirdUuidsWhenSecondNotified = new AtomicReference<>();
+        second.addListener(f -> thirdUuidsWhenSecondNotified.set(third.getSelectedItem().getUUIDs()));
+
+        first.getModifiableCustomItems().get(0).setUUIDs(accountB.getUUID());
+        first.storeCustomItems();
+
+        assertThat(thirdUuidsWhenSecondNotified.get(), is(accountB.getUUID()));
+    }
 }

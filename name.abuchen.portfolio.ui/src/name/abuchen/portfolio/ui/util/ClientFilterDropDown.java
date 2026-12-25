@@ -25,6 +25,7 @@ public final class ClientFilterDropDown extends DropDown implements IMenuListene
         this.menu = new ClientFilterMenu(client, preferences, listener);
         this.menu.addListener(filter -> setImage(
                         menu.hasActiveFilter() ? Images.GROUPEDACCOUNTS_ON : Images.GROUPEDACCOUNTS));
+        addDisposeListener(event -> menu.dispose());
 
         menu.trackSelectedFilterConfigurationKey(prefKey);
         setImage(menu.hasActiveFilter() ? Images.GROUPEDACCOUNTS_ON : Images.GROUPEDACCOUNTS);

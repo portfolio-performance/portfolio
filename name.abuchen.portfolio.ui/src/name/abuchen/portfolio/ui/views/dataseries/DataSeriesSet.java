@@ -314,6 +314,8 @@ public class DataSeriesSet
                             wheel.next());
             availableSeries.add(series);
         }
+
+        menu.dispose();
     }
 
     private void buildCommonDataSeries(Client client, IPreferenceStore preferences, ColorWheel wheel)

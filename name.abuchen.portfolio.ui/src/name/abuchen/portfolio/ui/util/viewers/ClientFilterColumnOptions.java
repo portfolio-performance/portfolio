@@ -65,4 +65,10 @@ public class ClientFilterColumnOptions implements Column.Options<ClientFilterMen
     {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public void dispose()
+    {
+        clientFilterMenu.dispose();
+    }
 }

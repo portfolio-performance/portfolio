@@ -266,6 +266,7 @@ public class PaymentsView extends AbstractFinanceView
         clientFilterDropDown = new DropDown(Messages.MenuChooseClientFilter,
                         hasActiveFilter() ? Images.GROUPEDACCOUNTS_ON : Images.GROUPEDACCOUNTS, SWT.NONE,
                         this::menuAboutToShowFilter);
+        clientFilterDropDown.addDisposeListener(event -> clientFilterMenu.dispose());
         clientFilterMenu.addListener(f -> updateFilterDisplay());
 
         toolBar.add(clientFilterDropDown);

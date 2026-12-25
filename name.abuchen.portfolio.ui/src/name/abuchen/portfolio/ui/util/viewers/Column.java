@@ -43,6 +43,10 @@ public class Column
         boolean canCreateNewOptions();
 
         E createNewOption(Shell shell);
+
+        default void dispose()
+        {
+        }
     }
 
     /**

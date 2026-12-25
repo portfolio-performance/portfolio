@@ -7,4 +7,8 @@ public interface WidgetConfig
     void menuAboutToShow(IMenuManager manager);
 
     String getLabel();
+
+    default void dispose()
+    {
+    }
 }

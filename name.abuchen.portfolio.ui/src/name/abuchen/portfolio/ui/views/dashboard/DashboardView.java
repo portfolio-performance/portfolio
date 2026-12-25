@@ -682,6 +682,7 @@ public class DashboardView extends AbstractHistoricView
         Composite element = delegate.createControl(columnControl, resources);
         element.setData(widget);
         element.setData(DELEGATE_KEY, delegate);
+        element.addDisposeListener(e -> delegate.dispose());
 
         if (elementToMoveAbove != null)
             element.moveAbove(elementToMoveAbove);

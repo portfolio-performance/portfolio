@@ -140,6 +140,7 @@ public class GroupedAccountsListView extends AbstractFinanceView implements Modi
         // keep tree order if drag and drop occurred or new grouped account was
         // created
         storeChangedFilter();
+        clientFilterMenu.dispose();
 
         super.dispose();
     }
