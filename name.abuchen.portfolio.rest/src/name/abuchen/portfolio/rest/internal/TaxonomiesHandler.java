@@ -401,6 +401,17 @@ public final class TaxonomiesHandler
         return found;
     }
 
+    /** as above, for a change: the root holds the classes and has neither vehicles nor a weight of its own */
+    static Classification resolveClassBelowRoot(String raw, Taxonomy taxonomy, Client client,
+                    List<ApiException.FieldError> errors)
+    {
+        var found = resolveClass(raw, taxonomy, client, errors);
+        if (found != null && found.getParent() == null)
+            errors.add(new ApiException.FieldError("class", "invalid-value", //$NON-NLS-1$ //$NON-NLS-2$
+                            "this is the root of the taxonomy, which cannot be changed - name one of its classes")); //$NON-NLS-1$
+        return found;
+    }
+
     /** a class by id, the root included: the list reports its id like any other */
     static Classification classOf(Taxonomy taxonomy, String id)
     {

@@ -12,6 +12,7 @@ import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Named;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.rest.ClientStore;
 import name.abuchen.portfolio.rest.WriteApprovals;
 import name.abuchen.portfolio.rest.spi.WriteDetail;
@@ -42,6 +43,12 @@ public final class ApprovalDetail
 
     private ApprovalDetail()
     {
+    }
+
+    /** a weight in the model's scale, as the application shows one: {@code 25.00%} */
+    public static String weight(int weight)
+    {
+        return Values.WeightPercent.format(weight);
     }
 
     /** a field and the value it is set to */
