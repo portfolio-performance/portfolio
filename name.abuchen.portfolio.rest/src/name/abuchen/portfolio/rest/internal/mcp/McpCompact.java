@@ -46,14 +46,22 @@ import com.google.gson.JsonPrimitive;
 {
     /**
      * What was done to a payload, which decides the notes it needs:
-     * {@code currencyColumn} when a table carries a {@code <name>.currency}
-     * column - beside amounts in another currency, or beside a price -,
-     * {@code moreColumn} when its sparse fields went into {@code more}, and
-     * {@code hasNull} when the payload as sent holds a {@code null} anywhere.
+     * {@code tables} names the arrays that became tables - a plain list calls
+     * itself {@code items}, a report that pages an array among others adds that
+     * name -, {@code currencyColumn} when a table carries a
+     * {@code <name>.currency} column - beside amounts in another currency, or
+     * beside a price -, {@code moreColumn} when its sparse fields went into
+     * {@code more}, and {@code hasNull} when the payload as sent holds a
+     * {@code null} anywhere.
      */
-    /* package */ record Result(JsonElement payload, boolean tabulated, String currencyDropped,
+    /* package */ record Result(JsonElement payload, List<String> tables, String currencyDropped,
                     boolean currencyColumn, boolean moreColumn, boolean hasNull)
     {
+        /** whether any list of the response became a table */
+        boolean tabulated()
+        {
+            return !tables.isEmpty();
+        }
     }
 
     /** the column that holds the sparse fields of a long table */
@@ -82,7 +90,7 @@ import com.google.gson.JsonPrimitive;
         if (payload == null || !payload.isJsonObject())
             // a 204 renders as a sentence, not as null, and a bare list is not this
             // API's shape: neither has a null worth explaining
-            return new Result(payload, false, null, false, false, false);
+            return new Result(payload, List.of(), null, false, false, false);
 
         var report = payload.getAsJsonObject().deepCopy();
         var currency = stringOf(report.get("reportingCurrency")); //$NON-NLS-1$
@@ -99,25 +107,38 @@ import com.google.gson.JsonPrimitive;
         var future = date != null && isAfterToday(date);
         forEachItem(report, item -> notePriceAge(item, future));
 
+        // which arrays become tables: any array of objects at the top of a
+        // report. A plain list calls itself "items"; a report that holds
+        // several arrays, of which it pages one, names it differently, and
+        // each of them is no less
+        // a table. Echoes of the request ("status", "metrics") hold strings and
+        // are left alone by allObjects().
+        var tables = new ArrayList<String>();
+        for (var entry : report.entrySet())
+        {
+            var value = entry.getValue();
+            if (value.isJsonArray() && !value.getAsJsonArray().isEmpty() && allObjects(value.getAsJsonArray()))
+                tables.add(entry.getKey());
+        }
+
         var dropped = new boolean[1];
         for (var entry : report.entrySet())
         {
-            if (!ITEMS.equals(entry.getKey()))
+            // a table settles its amounts itself, with the currency column to
+            // go with them; everything else is settled here
+            if (!tables.contains(entry.getKey()))
                 entry.setValue(dropCurrency(entry.getValue(), currency, dropped));
         }
 
-        var tabulated = false;
         var currencyColumn = new boolean[1];
         var moreColumn = new boolean[1];
-        var items = report.get(ITEMS);
-        if (items != null && items.isJsonArray() && !items.getAsJsonArray().isEmpty()
-                        && allObjects(items.getAsJsonArray()))
+        for (var key : tables)
         {
-            report.add(ITEMS, table(items.getAsJsonArray(), currency, dropped, currencyColumn, moreColumn));
-            tabulated = true;
+            var rows = report.get(key).getAsJsonArray();
+            report.add(key, table(rows, currency, dropped, currencyColumn, moreColumn));
         }
 
-        return new Result(report, tabulated, dropped[0] ? currency : null, currencyColumn[0], moreColumn[0],
+        return new Result(report, tables, dropped[0] ? currency : null, currencyColumn[0], moreColumn[0],
                         hasNull(report));
     }
 

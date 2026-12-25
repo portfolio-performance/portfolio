@@ -186,25 +186,30 @@ public record Paging(boolean given, String scope, String after, Integer limit)
 
         errors.add(new ApiException.FieldError("cursor", "invalid-value", //$NON-NLS-1$ //$NON-NLS-2$
                         "cursor must be a page.nextCursor or an item's cursor from this same list, " //$NON-NLS-1$
-                                        + "with the same file, instrument and filters")); //$NON-NLS-1$
+                                        + "taken under the same arguments")); //$NON-NLS-1$
         return null;
     }
 
     /**
-     * Puts the page of {@code items} into the response: the items whose key
-     * follows the cursor, in key order, at most {@code limit} of them, each
-     * with its {@code cursor}, and a {@code page} that says where the next one
-     * starts - or all of them, in the order given and with no {@code page},
-     * when no paging was asked for. Only the items of the page are rendered.
+     * Puts the page of {@code items} into the response under {@code listKey}: the
+     * items whose key follows the cursor, in key order, at most {@code limit} of
+     * them, each with its {@code cursor}, and a {@code page} that says where the
+     * next one starts - or all of them, in the order given and with no
+     * {@code page}, when no paging was asked for. Only the items of the page are
+     * rendered.
+     * <p/>
+     * {@code listKey} is {@code "items"} for a plain list and something else for a
+     * report that pages one array among others, such as rows of another kind
+     * beside the headers it keeps in {@code items}.
      */
-    public <T> void apply(Kind kind, JsonObject response, List<T> items, Function<T, String> key,
+    public <T> void apply(Kind kind, JsonObject response, String listKey, List<T> items, Function<T, String> key,
                     Function<T, JsonElement> render)
     {
         var rendered = new JsonArray();
         if (!given)
         {
             items.forEach(item -> rendered.add(render.apply(item)));
-            response.add("items", rendered); //$NON-NLS-1$
+            response.add(listKey, rendered);
             return;
         }
 
@@ -229,7 +234,7 @@ public record Paging(boolean given, String scope, String after, Integer limit)
 
         var next = end < ordered.size() && end > start ? encode(kind, scope, key.apply(ordered.get(end - 1))) : null;
         response.add("page", describe(limit, items.size(), next)); //$NON-NLS-1$
-        response.add("items", rendered); //$NON-NLS-1$
+        response.add(listKey, rendered);
     }
 
     /**

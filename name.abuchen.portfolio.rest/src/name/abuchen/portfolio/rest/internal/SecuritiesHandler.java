@@ -144,7 +144,7 @@ public final class SecuritiesHandler
 
         // only the page is rendered; the rest of the list is counted, not built
         var response = new JsonObject();
-        paging.apply(Paging.Kind.INSTRUMENTS, response, securities, Security::getUUID,
+        paging.apply(Paging.Kind.INSTRUMENTS, response, "items", securities, Security::getUUID, //$NON-NLS-1$
                         security -> EntityJson.toJson(client, security));
         return response;
     }
@@ -172,6 +172,8 @@ public final class SecuritiesHandler
      * can resolve an id to its name and value type. Compound types are listed
      * but flagged unsupported; a type whose converter this API does not
      * recognise is omitted entirely, as it is not part of the contract.
+     * but flagged by what the API cannot do with it: a bookmark is neither
+     * read nor written; an image is written, yet never read back. A type
      */
     public static JsonElement attributeTypes(Client client)
     {
