@@ -1,9 +1,15 @@
 package name.abuchen.portfolio.rest.internal;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import com.google.gson.JsonArray;
@@ -11,8 +17,10 @@ import com.google.gson.JsonElement;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
+import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.TaxesAndFees;
+import name.abuchen.portfolio.model.TransactionOwner;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.snapshot.security.SnapshotCache;
@@ -39,7 +47,7 @@ public final class TradesHandler
      */
     /* package */ record Params(Set<TradeStatus> status, TradeGrouping grouping, CostMethod costMethod,
                     TaxesAndFees taxesAndFees, String currency, LocalDate valuationDate, LocalDate from,
-                    LocalDate to)
+                    LocalDate to, Paging paging)
     {
         /**
          * Whether the trade was held at some point of the period: it started on
@@ -86,8 +94,25 @@ public final class TradesHandler
                     String groupingParam, String costMethodParam, String taxesAndFeesParam, String currencyParam,
                     String fromParam, String toParam)
     {
-        var params = parse(client, statusParam, groupingParam, costMethodParam, taxesAndFeesParam, currencyParam,
-                        fromParam, toParam);
+        return list(client, factory, statusParam, groupingParam, costMethodParam, taxesAndFeesParam, currencyParam,
+                        fromParam, toParam, null, null);
+    }
+
+    public static JsonElement list(Client client, ExchangeRateProviderFactory factory, String statusParam,
+                    String groupingParam, String costMethodParam, String taxesAndFeesParam, String currencyParam,
+                    String fromParam, String toParam, String cursorParam, String limitParam)
+    {
+        return list(client, factory, null, statusParam, groupingParam, costMethodParam, taxesAndFeesParam,
+                        currencyParam, fromParam, toParam, cursorParam, limitParam);
+    }
+
+    /** as above, for the file of this id: a cursor is good only for the file and the filters it came with */
+    public static JsonElement list(Client client, ExchangeRateProviderFactory factory, String fileId,
+                    String statusParam, String groupingParam, String costMethodParam, String taxesAndFeesParam,
+                    String currencyParam, String fromParam, String toParam, String cursorParam, String limitParam)
+    {
+        var params = parse(client, fileId, null, statusParam, groupingParam, costMethodParam, taxesAndFeesParam,
+                        currencyParam, fromParam, toParam, cursorParam, limitParam);
         return respond(collect(client, factory, client.getSecurities(), params), params);
     }
 
@@ -103,18 +128,37 @@ public final class TradesHandler
                     String statusParam, String groupingParam, String costMethodParam, String taxesAndFeesParam,
                     String currencyParam, String fromParam, String toParam)
     {
+        return forInstrument(client, factory, uuid, statusParam, groupingParam, costMethodParam, taxesAndFeesParam,
+                        currencyParam, fromParam, toParam, null, null);
+    }
+
+    public static JsonElement forInstrument(Client client, ExchangeRateProviderFactory factory, String uuid,
+                    String statusParam, String groupingParam, String costMethodParam, String taxesAndFeesParam,
+                    String currencyParam, String fromParam, String toParam, String cursorParam, String limitParam)
+    {
+        return forInstrument(client, factory, null, uuid, statusParam, groupingParam, costMethodParam,
+                        taxesAndFeesParam, currencyParam, fromParam, toParam, cursorParam, limitParam);
+    }
+
+    /** as above, for the file of this id: a cursor is good only for the file, the instrument and the filters */
+    public static JsonElement forInstrument(Client client, ExchangeRateProviderFactory factory, String fileId,
+                    String uuid, String statusParam, String groupingParam, String costMethodParam,
+                    String taxesAndFeesParam, String currencyParam, String fromParam, String toParam,
+                    String cursorParam, String limitParam)
+    {
         // resolve the resource before validating query parameters
         var security = SecuritiesHandler.find(client, uuid);
 
-        var params = parse(client, statusParam, groupingParam, costMethodParam, taxesAndFeesParam, currencyParam,
-                        fromParam, toParam);
+        var params = parse(client, fileId, security.getUUID(), statusParam, groupingParam, costMethodParam,
+                        taxesAndFeesParam, currencyParam, fromParam, toParam, cursorParam, limitParam);
 
         // sub-collection: an untraded instrument has an empty list, not a 404
         return respond(collect(client, factory, List.of(security), params), params);
     }
 
-    private static Params parse(Client client, String statusParam, String groupingParam, String costMethodParam,
-                    String taxesAndFeesParam, String currencyParam, String fromParam, String toParam)
+    private static Params parse(Client client, String fileId, String instrument, String statusParam,
+                    String groupingParam, String costMethodParam, String taxesAndFeesParam, String currencyParam,
+                    String fromParam, String toParam, String cursorParam, String limitParam)
     {
         var errors = new ArrayList<ApiException.FieldError>();
 
@@ -129,11 +173,20 @@ public final class TradesHandler
         if (from != null && to != null && to.isBefore(from))
             errors.add(new ApiException.FieldError("to", "invalid-range", "to must not be before from")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
+        // what decides which trades the list holds; cost method, taxes and the
+        // currency change only the figures of the same trades
+        var scope = "file=" + (fileId == null ? "" : fileId) //$NON-NLS-1$ //$NON-NLS-2$
+                        + "|instrument=" + (instrument == null ? "" : instrument) //$NON-NLS-1$ //$NON-NLS-2$
+                        + "|status=" + status.stream().map(Enum::name).sorted().toList() //$NON-NLS-1$
+                        + "|grouping=" + grouping //$NON-NLS-1$
+                        + "|from=" + from + "|to=" + to; //$NON-NLS-1$ //$NON-NLS-2$
+        var paging = Paging.parse(Paging.Kind.TRADES, scope, cursorParam, limitParam, errors);
+
         if (!errors.isEmpty())
             throw ApiException.badRequest(errors);
 
         // one valuation date for every open trade in the response
-        return new Params(status, grouping, costMethod, taxesAndFees, currency, LocalDate.now(), from, to);
+        return new Params(status, grouping, costMethod, taxesAndFees, currency, LocalDate.now(), from, to, paging);
     }
 
     /**
@@ -208,9 +261,11 @@ public final class TradesHandler
 
     private static JsonElement respond(Collected collected, Params params)
     {
-        var items = new JsonArray();
+        // every trade is rendered, the page only cut from them: fxWarnings and
+        // warnings describe the whole list, whichever page is asked for
+        var rendered = new IdentityHashMap<Trade, JsonElement>();
         for (var trade : collected.trades())
-            items.add(EntityJson.toJson(trade, params));
+            rendered.put(trade, EntityJson.toJson(trade, params));
 
         // a trade's moving-average cost is computed as it is rendered and may
         // convert its fees on the way: a trade the filters leave out is
@@ -229,7 +284,58 @@ public final class TradesHandler
         FxWarnings.attach(json, collected.conversions());
         // always present so clients can detect partial success
         json.add("warnings", warnings); //$NON-NLS-1$
-        json.add("items", items); //$NON-NLS-1$
+        var keys = keys(collected.trades());
+        params.paging().apply(Paging.Kind.TRADES, json, collected.trades(), keys::get, rendered::get);
         return json;
+    }
+
+    /** a date-time that sorts as text in the order of time */
+    private static final DateTimeFormatter SORTABLE = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss"); //$NON-NLS-1$
+
+    /**
+     * What the trades are paged by: instrument, start, investment account, the
+     * real transaction that closes it, and the shares, native amount and
+     * identity of the transaction that opens it - none of which an edit
+     * elsewhere in the file changes. A transaction written in the file is
+     * identified by its id, so removing one of several alike lots cannot
+     * renumber the others away from a cursor that has passed them. The
+     * collector splits a lot sold in parts into copies that are no transaction
+     * of the file and get a fresh random id every run: only those - and only
+     * among copies that agree on everything else - are still numbered by order,
+     * which renumbers the ones after a copy that was removed. A lot transferred
+     * whole to another securities account is no copy: its opening transaction
+     * is still the one written in the account it came from, and it is looked up
+     * there.
+     */
+    /* package */ static Map<Trade, String> keys(List<Trade> trades)
+    {
+        var keys = new IdentityHashMap<Trade, String>();
+        var seen = new HashMap<String, Integer>();
+        var written = new HashMap<TransactionOwner<?>, Set<String>>();
+
+        for (var trade : trades)
+        {
+            var closing = trade.getRealClosingTransaction().map(PortfolioTransaction::getUUID).orElse(""); //$NON-NLS-1$
+            var openingPair = trade.getTransactions().get(0);
+            var opening = openingPair.getTransaction();
+            var amount = opening.getMonetaryAmount();
+            var base = trade.getSecurity().getUUID() + '|' + SORTABLE.format(trade.getStart()) + '|'
+                            + trade.getPortfolio().getUUID() + '|' + closing + '|' + opening.getShares() + '|'
+                            + amount.getCurrencyCode() + ' ' + amount.getAmount();
+
+            // the account that books the opening transaction - after a transfer
+            // of the whole lot not the trade's, which holds the lot now
+            var ids = written.computeIfAbsent(openingPair.getOwner(), p -> {
+                var uuids = new HashSet<String>();
+                p.getTransactions().forEach(t -> uuids.add(t.getUUID()));
+                return uuids;
+            });
+
+            var tail = ids.contains(opening.getUUID()) ? opening.getUUID()
+                            // Locale.ROOT: digits that sort and parse the same everywhere
+                            : String.format(Locale.ROOT, "%04d", seen.merge(base, 1, Integer::sum)); //$NON-NLS-1$
+            keys.put(trade, base + '|' + tail);
+        }
+        return keys;
     }
 }

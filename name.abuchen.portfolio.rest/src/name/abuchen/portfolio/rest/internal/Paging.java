@@ -26,16 +26,22 @@ import com.google.gson.JsonObject;
  * client that never pages sees no change.
  * <p/>
  * A paged list is in an order of keys that an edit elsewhere does not change:
- * an instrument's uuid. Every item of a page carries its {@code cursor}, and
+ * an instrument's uuid; a trade's instrument uuid, start, investment account,
+ * closing transaction, and the shares, amount and id of its opening
+ * transaction. Every item of a page carries its {@code cursor}, and
  * {@code page.nextCursor} is the cursor of the page's last item - or
  * {@code null} on the last page. The next page holds the items after that key.
  * An item added or removed between two pages therefore does not shift the
  * others, as it would with an offset: every item that is in the list for the
  * whole walk through it comes exactly once. An item added before the cursor
- * comes only with a new walk from the first page.
+ * comes only with a new walk from the first page; a trade whose start,
+ * investment account or closing transaction changes gets a new key and may
+ * then come twice or not at all. Trades opened by the same file's transactions
+ * are told apart by the id of that transaction, so alike lots keep their
+ * places when one of them is removed between two pages.
  * <p/>
  * A cursor is good only for the list it came from: it carries a short hash of
- * the scope - the file and the
+ * the scope - the file, for trades of one instrument that instrument, and the
  * filters that decide which items the list holds - and a cursor of another
  * scope is refused as {@code invalid-value} rather than answered with a page
  * of a different list.
@@ -67,7 +73,17 @@ public record Paging(boolean given, String scope, String after, Integer limit)
     public enum Kind
     {
         /** an instrument's uuid */
-        INSTRUMENTS("i", Pattern.compile(UUIDS)); //$NON-NLS-1$
+        INSTRUMENTS("i", Pattern.compile(UUIDS)), //$NON-NLS-1$
+        /**
+         * instrument | start | investment account | closing transaction |
+         * shares | currency and amount | id of the transaction that opens the
+         * trade, or a running number for the collector's copies of a lot sold
+         * in parts
+         */
+        TRADES("t", Pattern.compile(UUIDS + "\\|" //$NON-NLS-1$
+                        + "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\|" //$NON-NLS-1$
+                        + UUIDS + "\\|(" + UUIDS + ")?\\|" //$NON-NLS-1$ //$NON-NLS-2$
+                        + "-?\\d{1,19}\\|[A-Z]{3} -?\\d{1,19}\\|(" + UUIDS + "|\\d{4,})")); //$NON-NLS-1$
 
         private final String tag;
         private final Pattern key;
