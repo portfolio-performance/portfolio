@@ -1922,6 +1922,134 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /v1/files/{file}/performance/categories/{classification}:
+    parameters:
+      - $ref: "#/components/parameters/File"
+      - name: classification
+        in: path
+        required: true
+        description: |
+          The class to report on, as its `id` from the classes of `/taxonomies`.
+          Nothing else resolves: a class name is not an id, and the same name
+          appears in several trees.
+        schema:
+          type: string
+    get:
+      operationId: getCategoryPerformance
+      tags: [Performance]
+      summary: Performance of one class of a taxonomy between two valuation dates
+      description: |
+        The report of `/performance` with its scope narrowed from the whole file
+        to what one class holds: the same fields, the same signs, the same
+        reconciliation - read that endpoint for what the terms mean.
+
+        What a class holds is the application's own reckoning and not merely the
+        vehicles tagged to it: a cash account assigned to the class counts as
+        money, and the settlement cash of a securities account is shared out
+        between the classes its holdings belong to. What a class reports is
+        therefore part of the file, and the classes of one tree come to the
+        whole of it only over what is assigned somewhere in that tree: a vehicle
+        belonging to no class of it appears in none of their reports. It follows
+        that an instrument's
+        own row in `/performance/instruments` need not match its share of a
+        class: the cash belongs to the class, not to the instrument.
+
+        One class per call. `taxonomy` is only needed when several taxonomies
+        define that same class id, which is otherwise refused rather than
+        guessed. A class holding nothing has no capital to measure a return on,
+        so `ttwror` and `irr` come back null and not 0 %, while
+        `category.assignedCount` states what it holds. `category` names the
+        class the figures belong to, because a report over a class would
+        otherwise carry nothing saying which one it is.
+      parameters:
+        - name: taxonomy
+          in: query
+          required: false
+          description: |
+            The taxonomy the class belongs to, as its `id`. Optional, because a
+            class id is unique within one tree.
+          schema:
+            type: string
+        - name: openingDate
+          in: query
+          required: true
+          description: |
+            The opening valuation date, as `YYYY-MM-DD`. As in `/performance`,
+            an activity dated exactly on it belongs to the opening balance.
+          schema:
+            type: string
+            format: date
+        - name: closingDate
+          in: query
+          required: false
+          description: |
+            The closing valuation date (default: today). Must be strictly after
+            `openingDate`; the same conventions as in `/performance`.
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/ReportingCurrency"
+        - name: costMethod
+          in: query
+          required: false
+          description: |
+            The cost basis method used to split capital gains into realized and
+            unrealized (default: `fifo`). Echoed in the response.
+          schema:
+            type: string
+            enum: [fifo, moving-average]
+            default: fifo
+      responses:
+        "200":
+          description: The performance of that class over the interval
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: "#/components/schemas/Performance"
+                - type: object
+                  required: [category]
+                  properties:
+                    category:
+                      type: object
+                      description: Which class the figures belong to.
+                      required: [taxonomy, id, name, assignedCount]
+                      properties:
+                        taxonomy:
+                          type: object
+                          required: [id, name]
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        parentId:
+                          type: string
+                          description: Absent for a class directly below the root.
+                        assignedCount:
+                          type: integer
+                          description: |
+                            How many vehicles the class holds. Zero means the
+                            report is over nothing at all.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /v1/files/{file}/investment-plans:
     parameters:
       - $ref: "#/components/parameters/File"

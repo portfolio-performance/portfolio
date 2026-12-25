@@ -30,6 +30,7 @@ import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.rest.internal.AccountWriteHandler;
 import name.abuchen.portfolio.rest.internal.AccountsHandler;
 import name.abuchen.portfolio.rest.internal.ApiException;
+import name.abuchen.portfolio.rest.internal.CategoryPerformanceHandler;
 import name.abuchen.portfolio.rest.internal.FileInfoHandler;
 import name.abuchen.portfolio.rest.internal.FileResolver;
 import name.abuchen.portfolio.rest.internal.FilesHandler;
@@ -611,6 +612,19 @@ public final class ApiRoutes
                                         req.queryParam("costMethod"), req.queryParam("taxesAndFees"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("metrics")))), //$NON-NLS-1$
                         INSTRUMENT_PERFORMANCE_PARAMS);
+
+        // one class of a taxonomy reported on its own: the same terms as
+        // /files/{file}/performance, over what that class holds instead of over
+        // the file. Segment 4 is a literal in both and they differ, so as with the
+        // instruments above, first-match routing cannot confuse the two
+        router.add("GET", "/v1/files/{file}/performance/categories/{classification}", //$NON-NLS-1$ //$NON-NLS-2$
+                        calc(resolver, ui, calculation, (context, req) -> Response.json(200, //$NON-NLS-1$
+                                        CategoryPerformanceHandler.get(context.client(), context.factory(), //$NON-NLS-1$
+                                                        req.queryParam("taxonomy"), req.pathParam("classification"), //$NON-NLS-1$ //$NON-NLS-2$
+                                                        req.queryParam("openingDate"), req.queryParam("closingDate"), //$NON-NLS-1$ //$NON-NLS-2$
+                                                        req.queryParam("reportingCurrency"), //$NON-NLS-1$
+                                                        req.queryParam("costMethod")))), //$NON-NLS-1$
+                        "taxonomy", "openingDate", "closingDate", "reportingCurrency", "costMethod"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$
 
         // matched trades for the whole file or one instrument sub-collection
         router.add("GET", "/v1/files/{file}/trades", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$

@@ -1149,6 +1149,102 @@
       ]
     },
     {
+      "name": "pp_get_category_performance",
+      "operationId": "getCategoryPerformance",
+      "method": "GET",
+      "pathTemplate": "/v1/files/{file}/performance/categories/{classification}",
+      "description": "How one class of a taxonomy performed between two dates: the report of `pp_get_overall_performance` with its scope narrowed from the whole file to what one class holds - the same fields, the same signs, the same reconciliation.\n\nWhat a class holds is the application's own reckoning and not merely the vehicles tagged to it: a cash account assigned to the class counts as money, and the settlement cash of a securities account is shared out between the classes its holdings belong to. The classes of one tree therefore add back up to the whole file - and an instrument's own row in `pp_list_instrument_performance` need not match its share of a class, because the cash belongs to the class and not to the instrument.\n\nOne class per call: `class` is its id from pp_list_taxonomies, unique within a taxonomy, so `taxonomy` is only needed when several taxonomies define that same id. A class holding nothing has no capital to measure a return on, so `ttwror` and `irr` come back null and not 0 %, while `category.assignedCount` states what the class holds. `category` names the class the figures belong to - id, name, parent and taxonomy - because a report over a class would otherwise carry nothing saying which one it is. The figures are computed for this request and stored nowhere: only the same dates and settings reproduce them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "class": {
+            "type": "string",
+            "description": "The class to report on, as its `id` from the classes of pp_list_taxonomies. Nothing else resolves: a class name is not an id, and the same name appears in several trees."
+          },
+          "taxonomy": {
+            "type": "string",
+            "description": "The taxonomy the class belongs to, as its `id`. Optional, because a class id is unique within one tree; only needed when several taxonomies define that same id, which is otherwise refused rather than guessed."
+          },
+          "openingDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Start of the period, as YYYY-MM-DD; a transaction on this day counts as part of the starting position."
+          },
+          "closingDate": {
+            "type": "string",
+            "format": "date",
+            "description": "End of the period, as YYYY-MM-DD, after the opening date; defaults to today. For a date in the future see pp_get_overall_performance."
+          },
+          "reportingCurrency": {
+            "type": "string",
+            "description": "Express every amount in this ISO 4217 currency; defaults to the file's base currency. A pair without an exchange rate converts at 1:1 and is named in `fxWarnings`."
+          },
+          "costMethod": {
+            "type": "string",
+            "enum": [
+              "fifo",
+              "moving-average"
+            ],
+            "default": "fifo",
+            "description": "`fifo` (the default) or `moving-average`: the cost basis gains are measured against. It never changes `irr` or a time-weighted return."
+          }
+        },
+        "required": [
+          "file",
+          "class",
+          "openingDate"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "class",
+          "where": "path",
+          "wire": "classification"
+        },
+        {
+          "arg": "taxonomy",
+          "where": "query",
+          "wire": "taxonomy"
+        },
+        {
+          "arg": "openingDate",
+          "where": "query",
+          "wire": "openingDate"
+        },
+        {
+          "arg": "closingDate",
+          "where": "query",
+          "wire": "closingDate"
+        },
+        {
+          "arg": "reportingCurrency",
+          "where": "query",
+          "wire": "reportingCurrency"
+        },
+        {
+          "arg": "costMethod",
+          "where": "query",
+          "wire": "costMethod"
+        }
+      ]
+    },
+    {
       "name": "pp_list_investment_plans",
       "operationId": "listInvestmentPlans",
       "method": "GET",
