@@ -569,6 +569,124 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createInstrument
+      tags: [Instruments]
+      summary: Add an instrument to the file
+      description: |
+        A new instrument: its name, its trading currency, and the identifiers the
+        caller happens to have.
+
+        **No quote is fetched.** The application asks a provider for quotes and
+        identifiers when a user creates an instrument through its dialog; a request
+        that reached a provider in the background would cause a side effect the
+        caller can neither see nor order. What arrives therefore has no quote feed
+        and no price at all — the feed is set in the application. `Master data`
+        after that belongs to `PATCH` on the instrument.
+
+        `name` and `currencyCode` are required; both are refused by name when
+        missing. A currency-less series — what an index is — is not created here,
+        though a later patch can make an instrument one.
+
+        **An identifier the file already carries refuses the whole request.** If the
+        ISIN or the WKN belongs to another instrument, nothing is created and the
+        violation names that instrument with its `uuid`: two instruments answering to
+        one ISIN send every later search for it to whichever the file lists first. A
+        ticker symbol is not that kind of identifier — the same ticker is ordinary
+        across share classes and trading venues — so a shared ticker is reported
+        under `sameTickerAs` instead of refused, as a shared name is under
+        `sameNameAs`.
+
+        The user is asked before anything is added, naming the instrument as it will
+        be called: `403 write-declined`, `423 write-unanswered`, `429
+        write-pending`. A request that could not be carried out is refused before
+        anybody is asked about it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, currencyCode]
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  description: What the instrument is to be called; not blank.
+                currencyCode:
+                  type: string
+                  description: |
+                    The trading currency as an ISO 4217 code. Prices of the
+                    instrument are read in this currency. Unknown codes are refused
+                    (`unknown-currency`), as everywhere else.
+                isin:
+                  type: string
+                  description: |
+                    Twelve characters with a correct check digit, checked as the
+                    application checks it. Refused with `duplicate-identifier` when
+                    another instrument already carries it.
+                wkn:
+                  type: string
+                  description: |
+                    The German securities identifier. Refused with
+                    `duplicate-identifier` when another instrument already carries
+                    it.
+                tickerSymbol:
+                  type: string
+                  description: |
+                    The ticker symbol. May repeat across the file; those instruments
+                    are then listed under `sameTickerAs`.
+                note:
+                  type: string
+                  description: Free text shown with the instrument.
+                attributes:
+                  type: object
+                  description: |
+                    Optional, and shaped exactly as on `PATCH` of an instrument:
+                    custom attributes keyed by the opaque attribute `id` from the
+                    attribute-types endpoint, each value of the type declared there.
+                    The definitions belong to the file rather than to the
+                    instrument, so an attribute can already be set while the
+                    instrument is created.
+      responses:
+        "201":
+          description: |
+            The new instrument and what came with it. `hasQuoteFeed: false` and
+            `hasTransactions: false` say the two things the record cannot: nothing
+            was fetched, and nothing in the file refers to it yet - which is also
+            what lets `DELETE` on the instrument take it away again.
+          headers:
+            X-Portfolio-Changed:
+              description: |
+                Always `true`: an instrument that was not in the file is now, so the
+                file has unsaved changes.
+              schema:
+                type: string
+                enum: ["true"]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstrumentCreation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 
   /v1/files/{file}/instruments/{uuid}:
     parameters:
@@ -4116,6 +4234,62 @@ components:
             or later: nothing could be measured, and the 1.0 contract keeps this
             field non-null — the `null` ratios next to it say so.
 
+    InstrumentCreation:
+      type: object
+      description: |
+        An instrument that did not exist before this call, and what the call says
+        about it that the instrument record itself cannot.
+      required: [instrument, fields, hasQuoteFeed, hasTransactions]
+      properties:
+        instrument:
+          description: |
+            The instrument as it now stands, `uuid` included - unlike a watchlist
+            this has an identifier, and that `uuid` is how every instrument tool
+            addresses it from here on.
+          allOf:
+            - $ref: "#/components/schemas/Instrument"
+        fields:
+          type: array
+          description: |
+            The fields it was created with, as the caller named them, with the value
+            the model holds of each now. Not a difference list: a new instrument
+            already answers to the file's currency before anything is set on it, so
+            comparing with an earlier value would leave out the one field that is
+            never empty.
+          items:
+            type: object
+            required: [field, value]
+            properties:
+              field:
+                type: string
+              value:
+                type: string
+        hasQuoteFeed:
+          type: boolean
+          description: |
+            Always `false`: no provider was asked, and no quote exists. The feed is
+            set in the application.
+        hasTransactions:
+          type: boolean
+          description: |
+            Always `false`, and worth saying: while nothing refers to this
+            instrument, `DELETE` on it can undo this creation.
+        sameNameAs:
+          type: array
+          description: |
+            Only when there are any: the instruments the file already has of this
+            very name. Not a refusal - they are addressable by `uuid` - but a caller
+            who did not mean to add a second one should hear that there are now two.
+          items:
+            $ref: "#/components/schemas/InstrumentReference"
+        sameTickerAs:
+          type: array
+          description: |
+            Only when there are any: the instruments carrying the same ticker symbol,
+            which is ordinary across share classes and trading venues.
+          items:
+            $ref: "#/components/schemas/InstrumentReference"
+
     WatchlistChange:
       type: object
       description: |
@@ -4205,6 +4379,7 @@ components:
             - locked-by-transactions
             - exchange-rate-requires-currency
             - invalid-isin
+            - duplicate-identifier
             - referenced
             - unknown-attribute
             - attribute-not-applicable

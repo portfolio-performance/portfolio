@@ -60,13 +60,13 @@ public class McpToolsDriftTest
     private static final Pattern PATH_PLACEHOLDER = Pattern.compile("\\{([^}]+)\\}");
 
     /** writes that only ever add something that was not there */
-    private static final Set<String> ADDING_WRITES = Set.of("pp_create_watchlist"); //$NON-NLS-1$
+    private static final Set<String> ADDING_WRITES = Set.of("pp_create_watchlist", "pp_create_instrument"); //$NON-NLS-1$
 
     /**
      * writes whose second sending is refused, brings a second thing into being
      * or does the work all over again, rather than leaving the world alone
      */
-    private static final Set<String> ONCE_ONLY_WRITES = Set.of("pp_create_watchlist", "pp_delete_watchlist"); //$NON-NLS-1$
+    private static final Set<String> ONCE_ONLY_WRITES = Set.of("pp_create_watchlist", "pp_create_instrument", "pp_delete_watchlist"); //$NON-NLS-1$
 
     private IEclipsePreferences node;
 
@@ -86,8 +86,8 @@ public class McpToolsDriftTest
     @Test
     public void testTheToolsAreServed()
     {
-        assertThat(McpTools.all(), hasSize(24));
-        assertThat(McpTools.listPayload().size(), is(24));
+        assertThat(McpTools.all(), hasSize(25));
+        assertThat(McpTools.listPayload().size(), is(25));
     }
     @Test
     public void testEveryToolPointsAtARealRoute()
@@ -298,7 +298,7 @@ public class McpToolsDriftTest
                 writes.add(tool.name());
         }
 
-        assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument", "pp_create_watchlist", "pp_update_watchlist", "pp_delete_watchlist")))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument", "pp_create_watchlist", "pp_update_watchlist", "pp_delete_watchlist", "pp_create_instrument")))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
     }
 
     @Test
