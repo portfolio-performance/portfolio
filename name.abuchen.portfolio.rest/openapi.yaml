@@ -1393,6 +1393,28 @@ paths:
           schema:
             type: string
             format: date
+        - name: investmentAccount
+          in: query
+          required: false
+          description: |
+            Restrict the report to the positions of this one investment account,
+            given as its uuid. The answer then carries `scope`, `totalAssets` is
+            that account's value, and every `weight` is the share of it rather
+            than of the file. The settlement cash of a portfolio is a cash account
+            of its own - named in `scope.referenceCashAccount` - and is not among
+            these rows. An account closed by the date is still valued. Cannot be
+            combined with `cashAccount`.
+          schema:
+            type: string
+        - name: cashAccount
+          in: query
+          required: false
+          description: |
+            Restrict the report to the balance of this one cash account, given as
+            its uuid. Same effect on `scope`, `totalAssets` and `weight` as
+            `investmentAccount`; cannot be combined with it.
+          schema:
+            type: string
         - $ref: "#/components/parameters/ReportingCurrency"
       responses:
         "200":
@@ -1417,6 +1439,40 @@ paths:
                       `currencyCode` (its own declared currency).
                   totalAssets:
                     $ref: "#/components/schemas/MonetaryValue"
+                  scope:
+                    type: object
+                    description: |
+                      Present only when `investmentAccount` or `cashAccount` narrowed
+                      the report: the one account these numbers are about. Without a
+                      scope the key is absent and the report is the whole file. In a
+                      scoped report `totalAssets` is this account's value, so every
+                      holding's `weight` is its share of the account rather than of
+                      the file.
+                    required: [type, uuid, name]
+                    properties:
+                      type:
+                        type: string
+                        description: |
+                          `investment-account` or `cash-account`, in the same words a
+                          holding's `type` uses.
+                      uuid:
+                        type: string
+                        description: The account the report was narrowed to, as it was sent.
+                      name:
+                        type: string
+                        description: Its name.
+                      referenceCashAccount:
+                        type: object
+                        description: |
+                          For an investment account: where the money belonging to it
+                          is kept. Its balance is not among these rows - ask for it
+                          with `cashAccount`.
+                        required: [uuid, name]
+                        properties:
+                          uuid:
+                            type: string
+                          name:
+                            type: string
                   fxWarnings:
                     $ref: "#/components/schemas/FxWarnings"
                   fxStaleRates:

@@ -420,8 +420,11 @@ public final class ApiRoutes
 
         router.add("GET", "/v1/files/{file}/holdings", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, HoldingsHandler.list(context.client(), context.factory(),
-                                        req.queryParam("date"), req.queryParam("reportingCurrency")))), //$NON-NLS-1$ //$NON-NLS-2$
-                        "date", "reportingCurrency"); //$NON-NLS-1$ //$NON-NLS-2$
+                                        req.queryParam("date"), //$NON-NLS-1$
+                                        req.queryParam("reportingCurrency"), //$NON-NLS-1$
+                                        req.queryParam("investmentAccount"), req.queryParam("cashAccount")))), //$NON-NLS-1$ //$NON-NLS-2$
+                        "date", "reportingCurrency", "investmentAccount", "cashAccount"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+
         router.add("GET", "/v1/files/{file}/transactions", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
                         (client, req) -> TransactionsHandler.list(client, req.queryParam("from"), //$NON-NLS-1$
                                         req.queryParam("to"), req.queryParam("cashAccount"), //$NON-NLS-1$ //$NON-NLS-2$

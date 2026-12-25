@@ -749,7 +749,7 @@
       "operationId": "listHoldings",
       "method": "GET",
       "pathTemplate": "/v1/files/{file}/holdings",
-      "description": "The statement of assets: everything the file holds on one date and what it is worth, instrument positions and cash account balances in a single list, each with its share of total assets. This is the only place a cash balance can be read and the only place a position's value can be, because the account tools carry neither.\n\nEach position is valued at the most recent price on or before the date, in the instrument's own currency, and that price's own date travels with it. A `priceNote` says when that price needs naming: stale - more than one trading day of the instrument's own calendar passed without a quote, so a weekend or a holiday never counts - or maintained by hand, with its age. Name it when you report a value built on that price. Positions already closed by the date drop out; cash accounts stay in even at zero. A cash account can hold a negative balance - a loan or a credit card - and then has a negative weight, while the others are divided by the smaller net total and can exceed 1; the weights add up to 1 within their rounding to 8 decimals - unless total assets are zero, when every weight is 0.",
+      "description": "The statement of assets: everything the file holds on one date and what it is worth, instrument positions and cash account balances in a single list, each with its share of total assets. This is the only place a cash balance can be read and the only place a position's value can be, because the account tools carry neither.\n\nEach position is valued at the most recent price on or before the date, in the instrument's own currency, and that price's own date travels with it. A `priceNote` says when that price needs naming: stale - more than one trading day of the instrument's own calendar passed without a quote, so a weekend or a holiday never counts - or maintained by hand, with its age. Name it when you report a value built on that price. Positions already closed by the date drop out; cash accounts stay in even at zero. A cash account can hold a negative balance - a loan or a credit card - and then has a negative weight, while the others are divided by the smaller net total and can exceed 1; the weights add up to 1 within their rounding to 8 decimals - unless total assets are zero, when every weight is 0.\n\nWithout an account parameter this is the whole file, and an instrument held in two investment accounts is a single row. `investmentAccount` or `cashAccount` narrows the report to that one account: the answer then states its `scope` once at the top and gains no column per row, `totalAssets` is that account's value, and every `weight` is the share of it rather than of the file. A scoped report is the shorter answer whenever the question is about one account, and the only way to see where a position sits.\n\nA working file holds more positions than one answer carries, so this list pages like the others: a too large answer comes back as its first page, `page.total` says how many rows the whole report holds, and `page.nextCursor` says where the next page continues. Paged, the rows are in the order of the vehicle's `uuid` rather than by name. `totalAssets` and every `weight` are the whole report's, not the page's - adding up one page gives a part of the file, and the page says so.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -765,6 +765,14 @@
           "reportingCurrency": {
             "type": "string",
             "description": "Express every amount in this ISO 4217 currency; defaults to the file's base currency. Same currency semantics as on pp_get_overall_performance, including `fxWarnings`."
+          },
+          "investmentAccount": {
+            "type": "string",
+            "description": "Restrict the report to the positions of this one investment account, as its `uuid` from pp_list_investment_accounts. An account closed by the date is still valued. Its settlement cash is a cash account of its own - named in `scope.referenceCashAccount` - and is not among these rows. Cannot be combined with `cashAccount`."
+          },
+          "cashAccount": {
+            "type": "string",
+            "description": "Restrict the report to the balance of this one cash account, as its `uuid` from pp_list_cash_accounts. Cannot be combined with `investmentAccount`."
           }
         },
         "required": [
@@ -793,6 +801,16 @@
           "arg": "reportingCurrency",
           "where": "query",
           "wire": "reportingCurrency"
+        },
+        {
+          "arg": "investmentAccount",
+          "where": "query",
+          "wire": "investmentAccount"
+        },
+        {
+          "arg": "cashAccount",
+          "where": "query",
+          "wire": "cashAccount"
         }
       ]
     },

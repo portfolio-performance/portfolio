@@ -1115,8 +1115,10 @@ public final class McpEnvelope
                             + "name, or the ISIN, WKN or ticker symbol - to get just the matching instruments and their "
                             + "`uuid`, then pp_get_instrument for one of them. pp_list_holdings names every instrument "
                             + "currently held.";
-            case "pp_list_holdings" -> "This portfolio has more positions than fit in one answer. Ask the user which "
-                            + "part of it they mean, and use pp_get_instrument for individual positions.";
+            case "pp_list_holdings" -> "This portfolio has more positions than fit in one answer. Narrow it: call again with "
+                            + "`investmentAccount` set to one account from pp_list_investment_accounts, or with "
+                            + "`cashAccount` for a single balance - either values that one account and states it once, "
+                            + "in `scope`. pp_get_instrument answers for an individual position.";
             case "pp_list_watchlists" -> "The instruments carried along with the lists are what makes this answer "
                             + "large, and one list is never split across pages: page the lists themselves with `limit` "
                             + "and `page.nextCursor`. `instrument` narrows to the lists holding one instrument.";
