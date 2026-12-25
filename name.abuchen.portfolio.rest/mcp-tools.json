@@ -1298,6 +1298,94 @@
       ]
     },
     {
+      "name": "pp_list_taxonomies",
+      "operationId": "listTaxonomies",
+      "method": "GET",
+      "pathTemplate": "/v1/files/{file}/taxonomies",
+      "description": "The taxonomies of a file: their class trees, the target weight of every class and the vehicles assigned to it. No other tool reaches this: pp_list_holdings says what a position is worth, never which class it belongs to, and pp_get_instrument states master data, never an assignment - so the shape of a portfolio was not answerable.\n\nThe answer has two parts. `items` are the taxonomies themselves - always all of them, each with its `classCount` - and `classes` is one flat list of every class, which is what `limit` and `cursor` page through, because a working file holds more classes than fit in one answer. Each class row names the `taxonomy` it belongs to, so a page reads on its own; `taxonomy=<id>` takes one tree instead of all.\n\nClasses arrive in the order the application shows them: a parent before its children, children by `rank`. Every class carries its `parent`, so a page alone is enough to rebuild the tree; `withPath=true` adds the whole `path` of ids from the root, a uuid for every step, and is off by default. **Every ratio is a fraction** - `0.6` is the 60 % the application shows. Two of them mean different things: a class's `targetWeight` is what rebalancing aims at (a class the application creates starts at a whole - `1` - so a weight of `1` marks a fresh class, not a decided one), while an `assignments[].weight` is the factor that class applies to one vehicle's value - `1` counts it in full, `0.6` at 60 % - which is not the slice the class's pie chart draws, since that follows from the value times the factor. A target weight travels exactly as the file stores it: it can exceed a whole, the levels of one tree can sum to far more than a hundred percent, and a negative one can only come from an older version of the application whose dialog still accepted a minus - the current dialog does not. Nothing here is clamped or corrected, because those are the numbers the application itself displays. A taxonomy covers only what is assigned to it: the application's view ends with a row `Ohne Klassifizierung` - unclassified - for the vehicles belonging to no class of that taxonomy, and that row is not a class. It is neither in `items` nor in `classes`, and no `assignedCount` says how much of the file is missing from the tree; the remainder is what is left of pp_list_holdings once the assignments of the taxonomy are subtracted. A file with no taxonomies answers with empty lists. Assignments are off by default, because one class of a working file holds several hundred vehicles: `assignedCount` states the size either way, and `withAssignments=true` is worth sending together with `class` or `limit` - seven classes of a real file carried 838 vehicles between them, which is more than one answer carries. Narrowed to one class and asked for its vehicles, the page moves from the classes to those vehicles: `classes` then holds that one class whole, its `assignedCount` the total in all, while `assignments` is the paged list - in the order of the application's table, with `rank` naming that place on every row, continued with `page.nextCursor` like every other page here. A cursor of the class list is no cursor of the vehicles, and is refused rather than obeyed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "taxonomy": {
+            "type": "string",
+            "description": "Read one taxonomy instead of all of them, as its `id` from `items`. Unknown here is reported as invalid-value."
+          },
+          "class": {
+            "type": "string",
+            "description": "Read one class instead of a whole tree, as its `id`. The way to ask for the vehicles of a single class: together with withAssignments=true this answers that class and all of its vehicles, instead of paging every other class to reach it. A class id is unique within a taxonomy only - without `taxonomy` the id is searched in all of them, and one that several define is refused. Only the class itself comes back, never its subclasses."
+          },
+          "withAssignments": {
+            "type": "boolean",
+            "description": "Whether each class carries the vehicles assigned to it. Off by default: one class of a working file holds several hundred, which is more than one answer holds - `assignedCount` states it either way. Send it together with `class` to read one class and all of its vehicles, or with `limit` to keep the classes few: seven classes of a real file carried 838 vehicles between them."
+          },
+          "withPath": {
+            "type": "boolean",
+            "description": "Whether each class also carries the `path` of ids from the root down to it. Off by default: `parent` already links every class to the one above, and a page is enough to walk the tree, while the path costs one uuid per step - in a working file about half of the whole class list."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Where a page of classes continues: `page.nextCursor` of the page before, or a class row's own `cursor`. Only good for the same list, with the same `taxonomy`."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "At most this many classes; omit it for as many as fit in one answer."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "taxonomy",
+          "where": "query",
+          "wire": "taxonomy"
+        },
+        {
+          "arg": "class",
+          "where": "query",
+          "wire": "class"
+        },
+        {
+          "arg": "withAssignments",
+          "where": "query",
+          "wire": "withAssignments"
+        },
+        {
+          "arg": "withPath",
+          "where": "query",
+          "wire": "withPath"
+        },
+        {
+          "arg": "cursor",
+          "where": "query",
+          "wire": "cursor"
+        },
+        {
+          "arg": "limit",
+          "where": "query",
+          "wire": "limit"
+        }
+      ]
+    },
+    {
       "name": "pp_get_overall_performance",
       "operationId": "getPerformance",
       "method": "GET",

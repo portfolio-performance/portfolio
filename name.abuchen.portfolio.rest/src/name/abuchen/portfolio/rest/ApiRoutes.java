@@ -48,6 +48,7 @@ import name.abuchen.portfolio.rest.internal.Request;
 import name.abuchen.portfolio.rest.internal.Response;
 import name.abuchen.portfolio.rest.internal.Router;
 import name.abuchen.portfolio.rest.internal.SecuritiesHandler;
+import name.abuchen.portfolio.rest.internal.TaxonomiesHandler;
 import name.abuchen.portfolio.rest.internal.TradesHandler;
 import name.abuchen.portfolio.rest.internal.TransactionsHandler;
 import name.abuchen.portfolio.rest.internal.VersionHandler;
@@ -512,6 +513,16 @@ public final class ApiRoutes
                                         req.queryParam("investmentAccount"), req.queryParam("cashAccount"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("cursor"), req.queryParam("limit")))), //$NON-NLS-1$ //$NON-NLS-2$
                         "date", "reportingCurrency", "investmentAccount", "cashAccount", "cursor", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$
+
+        // how the file classifies its vehicles: the trees, their target weights
+        // and their direct assignments - the shape of a portfolio, which no other
+        // read of this API states
+        router.add("GET", "/v1/files/{file}/taxonomies", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+                        (client, req) -> TaxonomiesHandler.list(client, req.queryParam("taxonomy"), //$NON-NLS-1$
+                                        req.queryParam("class"), req.queryParam("withAssignments"), //$NON-NLS-1$ //$NON-NLS-2$
+                                        req.queryParam("withPath"), req.queryParam("cursor"), //$NON-NLS-1$ //$NON-NLS-2$
+                                        req.queryParam("limit"))), //$NON-NLS-1$
+                        "taxonomy", "class", "withAssignments", "withPath", "cursor", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$
 
         router.add("GET", "/v1/files/{file}/transactions", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
                         (client, req) -> TransactionsHandler.list(client, req.queryParam("from"), //$NON-NLS-1$

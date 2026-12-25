@@ -99,12 +99,30 @@ public record Paging(boolean given, String scope, String after, Integer limit)
          */
         PRICES("p", Pattern.compile("\\d{4}-\\d{2}-\\d{2}")), //$NON-NLS-1$
         /**
+         * taxonomy id | the ranks from the root down, three digits per level |
+         * class id. The rank path is what puts a page back into the order the
+         * application shows: sorted by it, every class follows its parent and
+         * its own subtree stays together. A class keeps its key while it keeps
+         * its place; reordering a branch moves it, as it moves on screen.
+         */
+        CLASSES("c", Pattern.compile("[^|]+\\|\\d{3}(\\}\\d{3})*\\|[^|]+")), //$NON-NLS-1$
+
+        /**
          * A booking, keyed by the day and the time it was recorded and by its
          * uuid. Day and time are fixed width, so the text order of the keys is
          * the order of the bookings; the uuid of a booking never repeats, and
          * the two sides of a transfer are two bookings with two uuids.
          */
         TRANSACTIONS("x", Pattern.compile("\\d{4}-\\d{2}-\\d{2}\\|\\d{2}:\\d{2}:\\d{2}\\|[^|]+")), //$NON-NLS-1$
+
+        /**
+         * the rank an assignment holds within its class, then the uuid of the
+         * vehicle. Sorted by it, a page of a class's vehicles reads in the order
+         * of the application's table rather than by identifier - and the uuid
+         * behind the rank, because a rank is only unique among the vehicles of
+         * one class and never names a row of the file.
+         */
+        VEHICLES("v", Pattern.compile("\\d{3}\\|" + UUIDS)), //$NON-NLS-1$
 
         /**
          * the place a watchlist holds in the file, then its name. A watchlist is

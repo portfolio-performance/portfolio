@@ -89,8 +89,8 @@ public class McpToolsDriftTest
     @Test
     public void testTheToolsAreServed()
     {
-        assertThat(McpTools.all(), hasSize(28));
-        assertThat(McpTools.listPayload().size(), is(28));
+        assertThat(McpTools.all(), hasSize(29));
+        assertThat(McpTools.listPayload().size(), is(29));
     }
     @Test
     public void testEveryToolPointsAtARealRoute()

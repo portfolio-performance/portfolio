@@ -255,6 +255,8 @@ tags:
     description: Named baskets of instruments a file keeps an eye on
   - name: Holdings
     description: The statement of assets — every holding valued at a date
+  - name: Taxonomies
+    description: How a file classifies its vehicles, with target weights and assignments
   - name: Performance
     description: Return and value-change of the file over an interval
   - name: Trades
@@ -2268,6 +2270,299 @@ paths:
                         name: Broker Cash
                         valuation: { value: 500, currency: EUR }
                         weight: 0.3125
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /v1/files/{file}/taxonomies:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: listTaxonomies
+      tags: [Taxonomies]
+      summary: The file's taxonomies, with their classes, weights and assignments
+      description: |
+        Two shapes in one answer. `items` are the taxonomies themselves - always
+        all of them, each with its `classCount`. `classes` is one flat list of the
+        classes, in the order the application shows them (`rank`, a parent before
+        its children), each with its `parent`, the `targetWeight` rebalancing
+        aims at, and how many vehicles are assigned to it. No other read of this
+        API states a classification - a holding states a value, an instrument
+        states master data.
+
+        `classes` is what `limit` and `cursor` page through, and `taxonomy` narrows
+        the answer to one tree: a working file has more classes than fit in one
+        response, and one class of a real file holds several hundred vehicles.
+        Those vehicles are off by default; `withAssignments=true` brings them,
+        together with a `limit` for the classes.
+
+        **Every ratio is a fraction** - `0.6` is the 60 % the application shows -
+        the same rule as a holding's `weight`. Two of those ratios mean different
+        things: a class's `targetWeight` is what rebalancing aims at for the
+        class, while an `assignments[].weight` is the factor that class applies to
+        one vehicle's value - `1` in full - which is not the slice the class's pie
+        chart draws, since that follows from value times factor. A class the
+        application creates starts at a whole (`1`), so a `targetWeight` of `1`
+        marks a fresh class rather than a decided one. The value travels
+        exactly as the file stores it: it can
+        exceed a whole, the levels of one tree can sum to far more than a
+        hundred percent, and a negative one can only come from an older version
+        of the application whose dialog still accepted a minus - the current
+        dialog does not. Nothing is clamped or corrected here, because those
+        are the numbers the application itself displays. A taxonomy covers only
+        what is assigned to it: the application's view ends with a row `Ohne
+        Klassifizierung` - unclassified - for the vehicles belonging to no class
+        of that taxonomy, and that row is not a class. It is neither in `items`
+        nor in `classes`, and no `assignedCount` says how much of the file is
+        missing from the tree; the remainder is what is left of pp_list_holdings
+        once the taxonomy's assignments are subtracted. A file with no taxonomies
+        answers with empty lists.
+      parameters:
+        - name: taxonomy
+          in: query
+          required: false
+          description: |
+            Read one taxonomy instead of all of them, as its `id` from `items`. An
+            id this file does not have is reported as `invalid-value`.
+          schema:
+            type: string
+        - name: class
+          in: query
+          required: false
+          description: |
+            Read one class instead of a whole tree, as its `id`. The way to ask for
+            the vehicles of a single class: together with `withAssignments=true` it
+            answers that class and its vehicles, instead of paging through every
+            other class until that one arrives. A class id is unique within a
+            taxonomy only - without `taxonomy` the id is looked for in all of them,
+            and one several taxonomies define is refused. Only the class itself is
+            returned, never its subclasses.
+          schema:
+            type: string
+        - name: withAssignments
+          in: query
+          required: false
+          description: |
+            Whether every class carries the vehicles assigned to it. Off by
+            default: one class of a working file holds several hundred, which is
+            more than one page holds - `assignedCount` states the size either way.
+            Send it together with `limit`: seven classes of a real file carried
+            838 vehicles between them.
+
+            Narrowed to one class with `class` and asked for its vehicles, the
+            page moves from the classes to those vehicles: `classes` then holds
+            that one class whole - its `assignedCount` the total in all - while
+            `assignments` is the paged list, in the order of the application's
+            table, every row carrying a `cursor` and `page.nextCursor` naming
+            where to continue. A cursor of the class list is no cursor of the
+            vehicles and is refused rather than obeyed.
+          schema:
+            type: boolean
+            default: false
+        - name: withPath
+          in: query
+          required: false
+          description: |
+            Whether every class also carries the `path` of ids from the root down
+            to it. Off by default: `parent` already links each class to the one
+            above, and a page of classes is enough to walk the tree, while the
+            path costs one uuid per step - in a working file about half of the
+            whole class list.
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Every taxonomy of the file
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, classes]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, classCount]
+                      properties:
+                        id:
+                          type: string
+                          description: |
+                            The taxonomy's id - what the application lists it
+                            under, and the id a write addresses it by.
+                        name:
+                          type: string
+                          description: The taxonomy's name.
+                        source:
+                          type: string
+                          description: |
+                            Where the taxonomy came from, when it was imported
+                            from a template. Absent for a local one.
+                        dimensions:
+                          type: array
+                          items:
+                            type: string
+                          description: |
+                            The rebalancing dimensions it defines, when it
+                            defines any.
+                        classCount:
+                          type: integer
+                          description: |
+                            How many classes the tree holds - the length of
+                            `classes`, stated so a caller sees the size of what
+                            it was given.
+                  classes:
+                    type: array
+                    description: |
+                      The classes of every taxonomy the request covers, in one
+                      flat list: a parent before its children, children by `rank`
+                      and then by name - the order the application shows. This is
+                      what `limit` and `cursor` page through, because a working
+                      file holds more classes than fit in one answer; one class of
+                      a real file holds several hundred vehicles. `page` appears
+                      only when paging was asked for, and then every row carries
+                      its own `cursor`.
+                    items:
+                      type: object
+                      required: [taxonomy, id, name, rank, targetWeight, assignedCount]
+                      properties:
+                        taxonomy:
+                          type: string
+                          description: |
+                            The id of the taxonomy this class belongs to, so that
+                            a page of classes can be read without the headers.
+                        id:
+                          type: string
+                          description: The class id, unique within its taxonomy.
+                        name:
+                          type: string
+                          description: The class name as the application shows it.
+                        parent:
+                          type: string
+                          description: |
+                            The id of the class above. Absent on the root class,
+                            which carries the taxonomy's own id.
+                        path:
+                          type: array
+                          items:
+                            type: string
+                          description: |
+                            The ids from the root down to this class. Only present
+                            when `withPath=true`: `parent` already links each class
+                            to the one above, so a page of classes is enough to
+                            rebuild the tree.
+                        rank:
+                          type: integer
+                          description: The position among its siblings.
+                        targetWeight:
+                          type: number
+                          description: |
+                            What rebalancing aims at for this class, as a fraction
+                            (0.6 = 60 %). A new class of the application starts at
+                            a whole (1 = 100 %).
+                        note:
+                          type: string
+                          description: The class note, when set.
+                        assignedCount:
+                          type: integer
+                          description: |
+                            How many vehicles are assigned to this class - stated
+                            whether or not `withAssignments` was sent, so the shape
+                            of a tree is cheap to read.
+                        assignments:
+                          type: array
+                          description: |
+                            The vehicles assigned directly to this class. Present
+                            only when `withAssignments=true` and the class has any.
+                          items:
+                            type: object
+                            required: [uuid, name, type, weight]
+                            properties:
+                              uuid:
+                                type: string
+                                description: The vehicle's uuid, as pp_list_instruments gives it.
+                              name:
+                                type: string
+                                description: The vehicle's name.
+                              type:
+                                type: string
+                                description: |
+                                  Which kind of vehicle: `instrument` or
+                                  `cash-account`. `vehicle` is the fallback for a
+                                  kind this API does not name yet.
+                              rank:
+                                type: integer
+                                description: |
+                                  The place within the class, from 0 - the order
+                                  the application's table shows, and the order a
+                                  page of one class's vehicles continues in.
+                              weight:
+                                type: number
+                                description: |
+                                  The factor this class applies to the vehicle's
+                                  value, as a fraction: `1` counts it in full,
+                                  `0.6` at 60 %. Not a target - and not the slice
+                                  the class's pie chart draws, which follows from
+                                  the value times this factor.
+                              cursor:
+                                type: string
+                                description: |
+                                  Present when one class's vehicles are paged: send
+                                  it, or `page.nextCursor`, as `cursor` to continue
+                                  after this vehicle.
+                        cursor:
+                          type: string
+                          description: |
+                            Present when paging: send it, or `page.nextCursor`, as
+                            `cursor` to continue after this class.
+                  page:
+                    $ref: "#/components/schemas/Page"
+              examples:
+                default:
+                  value:
+                    items:
+                      - id: asset_classes
+                        name: Asset Classes
+                        classCount: 3
+                    classes:
+                      - taxonomy: asset_classes
+                        id: asset_classes
+                        name: Asset Classes
+                        path: [asset_classes]
+                        rank: 0
+                        targetWeight: 1
+                        assignedCount: 0
+                      - taxonomy: asset_classes
+                        id: equity
+                        name: Equities
+                        parent: asset_classes
+                        path: [asset_classes, equity]
+                        rank: 0
+                        targetWeight: 0.6
+                        assignedCount: 1
+                      - taxonomy: asset_classes
+                        id: bonds
+                        name: Bonds
+                        parent: asset_classes
+                        path: [asset_classes, bonds]
+                        rank: 1
+                        targetWeight: 0.4
+                        assignedCount: 0
+
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":

@@ -1154,6 +1154,11 @@ public final class McpEnvelope
                             + "carries a handful of figures whatever is asked for: page the rows with `cursor` set to "
                             + "`page.nextCursor`, shorten the interval, or use "
                             + "pp_get_instrument_performance for one instrument at a time.";
+            case "pp_list_taxonomies" -> "This file has more classes than fit in one answer. The taxonomy headers in "
+                            + "`items` are always whole - read them, then page the classes with `limit` and "
+                            + "`page.nextCursor`, narrow to one tree with `taxonomy`, or to one class with `class`. "
+                            + "`withAssignments` is off by default and is the option that can make a single class "
+                            + "enormous: send it together with `class` to get that one class and all of its vehicles.";
             case "pp_list_instrument_prices" -> "A price history is longer than one answer can carry. Ask for a window: "
                             + "`from` and `to` bound the series and `limit` how much of it comes back; `firstDate` and "
                             + "`lastDate` say what span is actually there, and `count` how many prices it holds.";
