@@ -77,6 +77,98 @@ public class PatchSecurityTest
         assertThat(dirty.get(), is(true));
     }
 
+    /**
+     * The application's ISIN column refuses what fails the check digit; the API
+     * used to store it anyway. The whole patch fails, as for any other field.
+     */
+    @Test
+    public void testAnInvalidIsinIsRejectedAndNothingIsApplied()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+        security.setName("Old");
+        security.setIsin("DE0005557508");
+
+        try
+        {
+            SecuritiesHandler.patch(client, security.getUUID(), json("{\"name\":\"New\",\"isin\":\"KEINE-ISIN\"}"));
+            Assert.fail("expected ApiException");
+        }
+        catch (ApiException e)
+        {
+            assertThat(e.getStatus(), is(422));
+            assertThat(e.getErrors().size(), is(1));
+            assertThat(e.getErrors().get(0).field(), is("isin"));
+            assertThat(e.getErrors().get(0).code(), is("invalid-isin"));
+            assertThat(security.getName(), is("Old"));
+            assertThat(security.getIsin(), is("DE0005557508"));
+        }
+
+        // a wrong check digit fails the same way
+        try
+        {
+            SecuritiesHandler.patch(client, security.getUUID(), json("{\"isin\":\"DE0005557509\"}"));
+            Assert.fail("expected ApiException");
+        }
+        catch (ApiException e)
+        {
+            assertThat(e.getErrors().get(0).code(), is("invalid-isin"));
+        }
+    }
+
+    /** surrounding whitespace is ignored and a blank ISIN clears it, as in the ISIN column */
+    @Test
+    public void testIsinIsTrimmedAndBlankClearsIt()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+
+        SecuritiesHandler.patch(client, security.getUUID(), json("{\"isin\":\"  IE00BK1PV551 \"}"));
+        assertThat(security.getIsin(), is("IE00BK1PV551"));
+
+        var restated = SecuritiesHandler.patch(client, security.getUUID(), json("{\"isin\":\"IE00BK1PV551 \"}"));
+        assertThat(restated.changes().isEmpty(), is(true));
+
+        SecuritiesHandler.patch(client, security.getUUID(), json("{\"isin\":\"   \"}"));
+        assertThat(security.getIsin(), nullValue());
+    }
+
+    /**
+     * The IB Flex importer stores identifiers that are no ISIN. Sending one back
+     * unchanged must not block the rest of the patch.
+     */
+    @Test
+    public void testAStoredInvalidIsinMayBeSentBackUnchanged()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+        security.setName("Old");
+        security.setIsin("XXXXXCAD");
+
+        var result = SecuritiesHandler.patch(client, security.getUUID(),
+                        json("{\"name\":\"New\",\"isin\":\"XXXXXCAD\"}"));
+
+        assertThat(security.getName(), is("New"));
+        assertThat(security.getIsin(), is("XXXXXCAD"));
+        assertThat(result.changes().size(), is(1));
+        assertThat(result.changes().get(0).field(), is("name"));
+    }
+
+    /** the ISIN column stores an empty string when the user clears the cell */
+    @Test
+    public void testClearingAnEmptyIsinIsNoChange()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+
+        for (var value : new String[] { "\"\"", "null" })
+        {
+            security.setIsin("");
+            var result = SecuritiesHandler.patch(client, security.getUUID(), json("{\"isin\":" + value + "}"));
+            assertThat(result.changes().isEmpty(), is(true));
+        }
+    }
+
     @Test
     public void testAllViolationsReportedAtOnceAndModelUnchanged()
     {
