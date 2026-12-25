@@ -127,10 +127,9 @@ info:
 
     ## Methods
 
-    A path serves only the methods listed for it in this document; the only
-    `POST` endpoint is the pairing request — v1 has **no create endpoints for
-    portfolio data**. Calling any method that a path does not list returns
-    `405 method-not-allowed`.
+    A path serves only the methods listed for it in this document. Everything v1
+    can bring into being has a `POST` of its own. Calling any method that a path
+    does not list returns `405 method-not-allowed`.
 
     ## Query parameters
 
@@ -1245,6 +1244,269 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createWatchlist
+      tags: [Watchlists]
+      summary: Add a watchlist to the file
+      description: |
+        A new named basket, optionally already holding instruments.
+
+        A watchlist has no identifier, so its name is both its address and its
+        only guarantee: a name the file already uses is refused as `409` with the
+        reason `name-taken`, because once two lists share a name nothing this API
+        returns could tell them apart. Names are compared exactly after the
+        spaces around them are gone; case is not folded. The model itself does
+        not forbid a duplicate - a file can arrive with one from an older
+        application or a hand edit - this operation simply declines to add one.
+
+        `name` is in the body rather than the path for the same reason a list has
+        no uuid: a name is free text, free text can hold a slash, and a path
+        segment cannot be asked to survive one.
+
+        The user is asked before anything is added, naming the list: a refusal is
+        `403 write-declined`, silence for two minutes is `423 write-unanswered`,
+        and while another change is being answered this is `429 write-pending`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  description: |
+                    What the list is to be called, as the navigation will show
+                    it. Blank or missing is a `400` on this field.
+                instruments:
+                  type: array
+                  description: |
+                    Instruments the list should hold, by `uuid`. Any uuid the
+                    file does not have refuses the whole request - a caller that
+                    meant to add two and quietly got one would never hear of it.
+                    Omit it to create an empty list.
+                  items:
+                    type: string
+      responses:
+        "201":
+          description: |
+            The list as it now stands. `hasIdentifier: false` says what no other
+            answer of this API has to say: there is no uuid to remember, and the
+            name returned is the way to address this list from now on.
+          headers:
+            X-Portfolio-Changed:
+              description: |
+                Always `true` here: a list that did not exist before is a change,
+                so the file now has unsaved changes. Nothing was written to disk.
+              schema:
+                type: string
+                enum: ["true"]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistChange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: updateWatchlist
+      tags: [Watchlists]
+      summary: Put instruments into a watchlist and take others out
+      description: |
+        Both directions in one request, so that putting an instrument into a
+        list and taking another out of it costs one call instead of two - and
+        so that the surface does not grow an operation per direction. One call
+        changes one list: moving an instrument between two lists is two calls,
+        one to each.
+
+        The list is named in the body, not addressed by uuid, because it has no
+        uuid; a name the file does not have is refused as `409` with the reason
+        `no-such-watchlist`, and the refusal names the lists the file does have.
+        A name two lists share - a hand-edited file can hold such a pair - is
+        refused as `409 ambiguous-watchlist` rather than resolved to one of them.
+        The same uuid under both `add` and `remove` is refused as well.
+
+        At least one of `add` or `remove` must be given. A uuid the file does not
+        have refuses the whole request. A uuid under `remove` that the list does
+        not hold is **not** an error: the state asked for already holds, so it is
+        reported under `notHeld` and the request stays safe to send twice. Adding
+        what the list already holds changes nothing, as the model keeps a list
+        free of duplicates - and `changed: false` says so plainly.
+
+        The user is asked before anything moves, naming the list: `403
+        write-declined`, `423 write-unanswered`, `429 write-pending`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  description: |
+                    Which list to change, spelled as `/watchlists` names it.
+                add:
+                  type: array
+                  description: |
+                    Instruments to put in, by `uuid`. One already in the list is
+                    left alone.
+                  items:
+                    type: string
+                remove:
+                  type: array
+                  description: |
+                    Instruments to take out, by `uuid`. Only the selection goes:
+                    the instrument itself stays in the file.
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: |
+            The list as it now stands, with the counts around the change. Absent
+            instruments of `remove` are listed under `notHeld` when there were
+            any; a request that changed nothing says `changed: false` and leaves
+            the file as it was, unsaved changes included.
+          headers:
+            X-Portfolio-Changed:
+              description: |
+                Whether this call changed the model: `true` when it did and the
+                file then has unsaved changes, `false` when the list already held
+                exactly this selection. It repeats the body's `changed`. Earlier
+                edits may still be unsaved after a `false`.
+              schema:
+                type: string
+                enum: ["true", "false"]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistChange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+    delete:
+      operationId: deleteWatchlist
+      tags: [Watchlists]
+      summary: Take a watchlist out of the file
+      description: |
+        The list is named in the body as it is for creating and changing one -
+        a list has no uuid, its name is the only address, and free text can hold
+        a slash a path segment cannot survive.
+
+        A name the file does not have is refused as `409 no-such-watchlist`,
+        a name two lists share as `409 ambiguous-watchlist`,
+        naming the lists the file does have: sending this twice fails the second
+        time, and there is no undo - making the list again with `POST` under the
+        very name and with the very instruments is the way back.
+
+        What was watched stays: a watchlist only points at instruments. Removing
+        a list takes away a selection, never a security, and changes nothing
+        about the holdings, the bookings, or the other lists the same names
+        appear in.
+
+        The user is asked before the list goes, naming it: `403
+        write-declined`, `423 write-unanswered`, `429 write-pending`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  description: |
+                    Which list to remove, spelled as `GET /v1/files/{file}/watchlists`
+                    names it.
+      responses:
+        "200":
+          description: |
+            The list as it last stood - its name, and how many instruments it
+            held - with `deleted: true`. The instruments themselves are in the
+            file as they were.
+          headers:
+            X-Portfolio-Changed:
+              description: |
+                Always `true`: a list that was there and is not now is a change,
+                and the file then has unsaved changes.
+              schema:
+                type: string
+                enum: ["true"]
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  deleted:
+                    type: boolean
+                  hasIdentifier:
+                    type: boolean
+                  instrumentCountBefore:
+                    type: integer
+                  created:
+                    type: boolean
+                  added:
+                    type: integer
+                  removed:
+                    type: integer
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /v1/files/{file}/investment-plans:
     parameters:
       - $ref: "#/components/parameters/File"
@@ -3854,6 +4116,67 @@ components:
             or later: nothing could be measured, and the 1.0 contract keeps this
             field non-null — the `null` ratios next to it say so.
 
+    WatchlistChange:
+      type: object
+      description: |
+        One watchlist after a change to it. The counts around the change are here
+        rather than only in its absence, because a caller that asked for two names
+        to be added wants to read, without a second call, how full the list is now.
+      required: [name, created, hasIdentifier, instrumentCount, added, removed]
+      properties:
+        name:
+          type: string
+          description: |
+            The list's name — its only address. Nothing else in this API can refer
+            to a watchlist, and no uuid of it exists to remember.
+        created:
+          type: boolean
+          description: |
+            Whether this call brought the list into being. `false` on an update.
+        hasIdentifier:
+          type: boolean
+          description: |
+            Always `false`, and stated because every other entity of a file carries
+            a `uuid`: the name above is the whole address of this one.
+        instrumentCount:
+          type: integer
+          description: The instruments the list holds now.
+        added:
+          type: integer
+          description: |
+            How many of the instruments asked for the call put in. Fewer than the
+            number named means some were already there, which is not an error.
+        removed:
+          type: integer
+          description: |
+            How many of the instruments asked for the call took out. Fewer than the
+            number named means they were not in the list; see `notHeld`.
+        changed:
+          type: boolean
+          description: |
+            On an update: whether anything moved. `false` leaves the file exactly as
+            it was, unsaved changes included.
+        instrumentCountBefore:
+          type: integer
+          description: How full the list was before the update.
+        instrumentCountAfter:
+          type: integer
+          description: How full it is after the update.
+        watchlistsBefore:
+          type: integer
+          description: How many lists the file had before this one was created.
+        watchlistsAfter:
+          type: integer
+          description: How many lists the file has now.
+        notHeld:
+          type: array
+          description: |
+            On an update, and only when there were any: the instruments `remove`
+            named that the list did not hold. Asked-for state that already held,
+            reported rather than refused.
+          items:
+            $ref: "#/components/schemas/InstrumentReference"
+
     FieldError:
       type: object
       description: One field-level violation within a `Problem`.
@@ -3909,7 +4232,10 @@ components:
             *does* exist, and that the three
             **409** kinds each call for a different response:
             `file-not-open` (a human must open the file), `ambiguous-alias` (retry
-            with the `id`), `delete-blocked` (give up — the instrument is referenced).
+            with the `id`), `delete-blocked` (give up — the instrument is referenced),
+            and the three of a watchlist: `name-taken` (that name exists and could not
+            be addressed twice), `no-such-watchlist` (no list of that name) or
+            `ambiguous-watchlist` (two lists share the name - rename one in the app).
             `method-not-allowed` (405) is returned for any method a path does not
             list.
 
@@ -4024,9 +4350,12 @@ components:
       description: |
         The addressed file or entity cannot serve the request in its current state:
         `file-not-open` (enabled but not open — a human must open it),
-        `ambiguous-alias` (the alias matches several records — use the `id`), or, on
-        delete, `delete-blocked` (the instrument is referenced by transactions or
-        plans).
+        `ambiguous-alias` (the alias matches several records — use the `id`), on
+        delete `delete-blocked` (the instrument is referenced by transactions or
+        plans), and for a watchlist `name-taken` (a list of that name exists and a
+        second one could not be addressed), `no-such-watchlist` (no list of that
+        name; the violation lists the names the file does have) or
+        `ambiguous-watchlist` (two lists of the file share that name).
       content:
         application/problem+json:
           schema:

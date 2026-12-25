@@ -34,9 +34,13 @@ public class Messages extends NLS
     public static String ApiWriteDialogTitle;
     public static String ApiWriteDialogWhat;
     public static String ApiWriteDialogWhere;
+    public static String ApiWriteOpCreateWatchlist;
     public static String ApiWriteOpDelete;
+    public static String ApiWriteOpDeleteWatchlist;
     public static String ApiWriteOpUpdate;
+    public static String ApiWriteOpUpdateWatchlist;
     public static String ApiWriteTypeInstrument;
+    public static String ApiWriteTypeWatchlist;
     public static String AttributeSettings;
     public static String AttributeSettings_LimitPrice_ColorSettings;
     public static String AttributeSettings_LimitPrice_ColorSettings_LimitExceededNegatively;

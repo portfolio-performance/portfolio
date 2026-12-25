@@ -1,5 +1,7 @@
 package name.abuchen.portfolio.rest.internal;
 
+import java.util.List;
+
 /**
  * The values a write would set, spelled for the detail line of the approval
  * prompt. A prompt that names only what is changed - "the target weight of
@@ -12,6 +14,9 @@ package name.abuchen.portfolio.rest.internal;
  */
 public final class ApprovalDetail
 {
+    /** how many names a list shows before it only counts the rest */
+    static final int MAX_NAMES = 5;
+
     private static final String ARROW = " \u2192 "; //$NON-NLS-1$
     private static final String NOTHING = "\u2013"; //$NON-NLS-1$
 
@@ -35,6 +40,15 @@ public final class ApprovalDetail
     public static String fieldChange(String name, String from, String to)
     {
         return name + ": " + quoted(from) + ARROW + quoted(to); //$NON-NLS-1$
+    }
+
+    /** the first few names and how many more there are */
+    public static String names(List<String> names)
+    {
+        if (names.size() <= MAX_NAMES)
+            return String.join(", ", names); //$NON-NLS-1$
+
+        return String.join(", ", names.subList(0, MAX_NAMES)) + " +" + (names.size() - MAX_NAMES); //$NON-NLS-1$ //$NON-NLS-2$
     }
 
     /** parts joined into the one line the prompt has, leaving out the empty ones */

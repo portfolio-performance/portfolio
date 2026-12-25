@@ -712,6 +712,168 @@
       ]
     },
     {
+      "name": "pp_create_watchlist",
+      "operationId": "createWatchlist",
+      "method": "POST",
+      "pathTemplate": "/v1/files/{file}/watchlists",
+      "description": "Adds a watchlist to the file, optionally already holding instruments.\n\nA watchlist has **no identifier**: its name is the only way to address it, and no uuid anywhere in the file points at one. That answers a question here that no other object of the file asks. A name already in use is refused as `409 name-taken` rather than created, because once two lists share a name nothing this API returns can tell them apart - and a caller that lands there usually wanted an instrument *in* that list, which is pp_update_watchlist. Names are compared exactly once the spaces around them are gone, and not folded to one case - `Tech` and `tech` are two lists, and the second one is refused only against a list already named `tech`.\n\n`name` is required in practice even though a body property cannot be declared required: leave it out and the call comes back `400` naming the field. The name travels in the body rather than in the path for the same reason it has no uuid - a list name is free text, free text can hold a slash, and a path segment cannot be asked to survive one.\n\n`instruments` takes uuids as pp_list_instruments gives them. One that is not in the file refuses the whole request instead of adding the rest, because a caller that meant to add two names and got one would never hear of it. A list with no instruments is not a failure: that is what the application calls an empty watchlist, and pp_update_watchlist fills it.\n\nThe application asks the user before applying: `403 write-declined` (a no that stands), `423 write-unanswered` (nobody answered within two minutes - nothing changed, retry ok), `429 write-pending` (another change still awaits an answer). Reads are never asked about.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the list is to be called, as the navigation will show it. Required in practice: omitted, the call is refused with a 400 naming this field. Refused with `409 name-taken` if the file already has a list of that very name."
+          },
+          "instruments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Uuids of the instruments the list should hold, from pp_list_instruments. Omit it for an empty list. Any uuid the file does not have refuses the whole request."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "name",
+          "where": "body",
+          "wire": "name"
+        },
+        {
+          "arg": "instruments",
+          "where": "body",
+          "wire": "instruments"
+        }
+      ]
+    },
+    {
+      "name": "pp_update_watchlist",
+      "operationId": "updateWatchlist",
+      "method": "PATCH",
+      "pathTemplate": "/v1/files/{file}/watchlists",
+      "description": "Puts instruments into one watchlist and takes others out of it, both in one request - so moving a name from one list to another costs one call, and the surface does not grow a tool per direction.\n\n`name` says which list, and is required in practice although a body property cannot be declared required: omitted, the call comes back `400` naming the field. A list the file does not have is refused as `409 no-such-watchlist`, and the refusal names the lists the file does have. As everywhere a watchlist is addressed, the name is in the body and not the path: it is free text, and free text can hold a slash.\n\nGive at least one of `add` or `remove`. Both take uuids from pp_list_instruments, and a uuid the file does not have refuses the whole request rather than being skipped. Something listed under `remove` that the list does not hold is **not** an error - the state asked for already holds - and comes back under `notHeld`, which is what makes this request safe to send twice. Adding a name the list already holds does nothing at all, as the model keeps a list free of duplicates.\n\nThe application asks the user before applying: `403 write-declined` (a no that stands), `423 write-unanswered` (nobody answered within two minutes - nothing changed, retry ok), `429 write-pending` (another change still awaits an answer). Reads are never asked about.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "name": {
+            "type": "string",
+            "description": "Which list to change, spelled as pp_list_watchlists names it. Required in practice: omitted, the call is refused with a 400 naming this field."
+          },
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Uuids to put into the list, from pp_list_instruments. One already in the list is left as it is."
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Uuids to take out of the list. Only the selection goes: the instrument itself stays in the file. Uuids the list does not hold are reported under `notHeld` rather than refused."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "name",
+          "where": "body",
+          "wire": "name"
+        },
+        {
+          "arg": "add",
+          "where": "body",
+          "wire": "add"
+        },
+        {
+          "arg": "remove",
+          "where": "body",
+          "wire": "remove"
+        }
+      ]
+    },
+    {
+      "name": "pp_delete_watchlist",
+      "operationId": "deleteWatchlist",
+      "method": "DELETE",
+      "pathTemplate": "/v1/files/{file}/watchlists",
+      "description": "Takes one watchlist out of the file. `name` says which one, spelled exactly as pp_list_watchlists names it, and travels in the body as it does for creating and changing a list: a list has no uuid, its name is the only address, and free text can hold a slash a path segment cannot survive.\n\nA list the file does not have is refused as `409 no-such-watchlist`, and the refusal names the lists the file does have - so sending this twice fails the second time, and there is no undo. Making the list again with pp_create_watchlist, under the very name and with the very instruments, is the way back.\n\nWhat was watched stays: a watchlist only points at instruments, it does not hold them. Removing a list takes away a selection, never a security, and changes nothing about the holdings, the bookings, or the other lists the same names appear in.\n\nThe application asks the user before applying: `403 write-declined` (a no that stands), `423 write-unanswered` (nobody answered within two minutes - nothing changed, retry ok), `429 write-pending` (another change still awaits an answer). Reads are never asked about.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "name": {
+            "type": "string",
+            "description": "Which list to remove, spelled as pp_list_watchlists names it. Required in practice: omitted, the call is refused with a 400 naming this field."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "name",
+          "where": "body",
+          "wire": "name"
+        }
+      ]
+    },
+    {
       "name": "pp_list_investment_plans",
       "operationId": "listInvestmentPlans",
       "method": "GET",
