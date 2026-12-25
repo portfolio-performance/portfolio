@@ -51,7 +51,7 @@ public final class PerformanceHandler
         if (!errors.isEmpty())
             throw ApiException.badRequest(errors);
 
-        var conversions = new ConversionRecorder(factory);
+        var conversions = new ConversionRecorder(factory, today);
         var converter = conversions.wrap(new CurrencyConverterImpl(factory, currency));
         // the engines cap at a today they read themselves; capped here, no figure
         // can pass timeWeightedUntil when the request crosses midnight

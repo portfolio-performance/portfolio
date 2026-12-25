@@ -53,7 +53,7 @@ public final class InstrumentPerformanceHandler
                     String metricsParam)
     {
         var today = LocalDate.now();
-        var conversions = new ConversionRecorder(factory);
+        var conversions = new ConversionRecorder(factory, today);
         var report = list(client, converters(factory, conversions), today, openingDateParam, closingDateParam,
                         currencyParam, costMethodParam, taxesAndFeesParam, metricsParam).getAsJsonObject();
         FxWarnings.attach(report, conversions);
@@ -91,7 +91,7 @@ public final class InstrumentPerformanceHandler
                     String taxesAndFeesParam, String metricsParam)
     {
         var today = LocalDate.now();
-        var conversions = new ConversionRecorder(factory);
+        var conversions = new ConversionRecorder(factory, today);
         var report = get(client, converters(factory, conversions), today, uuid, openingDateParam,
                         closingDateParam, currencyParam, costMethodParam, taxesAndFeesParam, metricsParam)
                                         .getAsJsonObject();
