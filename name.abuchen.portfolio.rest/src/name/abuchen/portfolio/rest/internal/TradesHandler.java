@@ -105,7 +105,7 @@ public final class TradesHandler
         // records what computing the trades converted at 1:1 - for every trade of these
         // instruments, including those a status filter leaves out of the answer,
         // because the collector has to match all of them
-        var conversions = new ConversionRecorder(factory);
+        var conversions = new ConversionRecorder(factory, params.valuationDate());
         var converter = conversions.wrap(new CurrencyConverterImpl(factory, params.currency()));
 
         // moving-average costs share one snapshot cache per request
@@ -165,8 +165,8 @@ public final class TradesHandler
 
         // a trade's moving-average cost is computed as it is rendered and may
         // convert its fees on the way: a trade the filters leave out is
-        // computed too, so that fxWarnings covers every trade matched, as
-        // it says - the result is not part of the answer
+        // computed too, so that fxWarnings and fxStaleRates cover every trade
+        // matched, as they say - the result is not part of the answer
         for (var trade : collected.left())
             EntityJson.toJson(trade, params);
 

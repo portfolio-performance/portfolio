@@ -815,7 +815,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [date, reportingCurrency, totalAssets, fxWarnings, items]
+                required: [date, reportingCurrency, totalAssets, fxWarnings, fxStaleRates, items]
                 properties:
                   date:
                     type: string
@@ -833,6 +833,8 @@ paths:
                     $ref: "#/components/schemas/MonetaryValue"
                   fxWarnings:
                     $ref: "#/components/schemas/FxWarnings"
+                  fxStaleRates:
+                    $ref: "#/components/schemas/FxStaleRates"
                   items:
                     type: array
                     items:
@@ -844,6 +846,7 @@ paths:
                     reportingCurrency: EUR
                     totalAssets: { value: 1600, currency: EUR }
                     fxWarnings: []
+                    fxStaleRates: []
                     items:
                       - type: instrument
                         uuid: 8a1e0c4b-2f5d-4e6a-b1c3-7d9f0a2e4c68
@@ -985,6 +988,7 @@ paths:
                       netDeposits: { value: 5000, currency: EUR }
                       closingValue: { value: 111390, currency: EUR }
                     fxWarnings: []
+                    fxStaleRates: []
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1074,6 +1078,7 @@ paths:
                     metrics:
                       [valuation, gains, income, expenses, moneyWeighted, timeWeighted, risk]
                     fxWarnings: []
+                    fxStaleRates: []
                     items:
                       - uuid: 5c1a0b7e-3d4f-4a2b-9c8e-1f0a2b3c4d5e
                         name: iShares Core MSCI World
@@ -1139,6 +1144,14 @@ paths:
 
         Note that `reportingCurrency` and `currencyCode` sit next to each other
         here and mean different things — see `MonetaryValue.currency`.
+
+        `fxWarnings` and `fxStaleRates` cover the conversions behind this
+        instrument's figures and those made while the file's shared calculation
+        is built, so they can name a pair that only another instrument was
+        converted with. Figures of other instruments are not computed for this
+        response, and conversions only they need are not covered: an empty list
+        says nothing fell back or used a stale rate for this instrument, not
+        for the file - the collection covers the file.
       parameters:
         - $ref: "#/components/parameters/OpeningDate"
         - $ref: "#/components/parameters/ClosingDate"
@@ -1173,6 +1186,7 @@ paths:
                       - currency: ARS
                         reportingCurrency: EUR
                         reason: no-series
+                    fxStaleRates: []
                     uuid: 5c1a0b7e-3d4f-4a2b-9c8e-1f0a2b3c4d5e
                     name: iShares Core MSCI World
                     currencyCode: USD
@@ -1264,6 +1278,7 @@ paths:
                     valuationDate: "2026-08-27"
                     status: [open, closed]
                     fxWarnings: []
+                    fxStaleRates: []
                     warnings: []
                     items:
                       - status: closed
@@ -1368,6 +1383,7 @@ paths:
                     valuationDate: "2026-08-27"
                     status: [open, closed]
                     fxWarnings: []
+                    fxStaleRates: []
                     warnings: []
                     items:
                       - status: closed
@@ -1616,6 +1632,7 @@ components:
           valuationDate,
           status,
           fxWarnings,
+          fxStaleRates,
           warnings,
           items,
         ]
@@ -1651,6 +1668,16 @@ components:
             enum: [open, closed]
         fxWarnings:
           $ref: "#/components/schemas/FxWarnings"
+          description: |
+            As on every report - here for every trade the collector matched for
+            the instruments of the request, also one that `status` leaves out
+            of `items`: the collector matches all of an instrument's trades, and
+            a conversion cannot be traced back to one of them.
+        fxStaleRates:
+          $ref: "#/components/schemas/FxStaleRates"
+          description: |
+            Like `fxWarnings`, for every trade matched, also one that `status`
+            leaves out of `items`.
         warnings:
           type: array
           description: |
@@ -2154,6 +2181,47 @@ components:
       items:
         $ref: "#/components/schemas/FxWarning"
 
+    FxStaleRates:
+      type: array
+      description: |
+        Every currency pair this report converted at a rate more than seven
+        days older than the date it converted at (or than today, for a later
+        date) — a series that stopped being published goes on answering with
+        its last rate, and the currency effect of those amounts is then frozen
+        at it rather than measured. A stale conversion is not 1:1, so it is
+        no `fxWarnings` entry itself; the same pair can still be one for
+        another conversion that fell back. Always present, empty when every
+        rate used was recent.
+      items:
+        $ref: "#/components/schemas/FxStaleRate"
+
+    FxStaleRate:
+      type: object
+      required: [currency, reportingCurrency, rateDate, daysOld]
+      properties:
+        currency:
+          type: string
+          description: The currency the amounts were natively in.
+        reportingCurrency:
+          type: string
+          description: |
+            The currency they were converted into: the report's reporting
+            currency, or an instrument's own currency for its local figures.
+        rateDate:
+          type: string
+          format: date
+          description: |
+            The date of the oldest rate a stale conversion of this pair used;
+            a conversion at a rate that was recent for its date does not count,
+            however old that date. For a pair reached through a third currency
+            (USD to CHF through EUR), the oldest of its steps.
+        daysOld:
+          type: integer
+          description: |
+            How many days a rate was older than the date it converted at — the
+            largest gap the stale conversions of this pair met, not necessarily
+            that of the conversion at `rateDate`.
+
     Holding:
       type: object
       description: |
@@ -2254,6 +2322,7 @@ components:
         - irr
         - breakdown
         - fxWarnings
+        - fxStaleRates
       properties:
         openingDate:
           type: string
@@ -2308,6 +2377,8 @@ components:
           $ref: "#/components/schemas/PerformanceBreakdown"
         fxWarnings:
           $ref: "#/components/schemas/FxWarnings"
+        fxStaleRates:
+          $ref: "#/components/schemas/FxStaleRates"
 
     PerformanceBreakdown:
       type: object
@@ -2383,6 +2454,7 @@ components:
         - taxesAndFees
         - metrics
         - fxWarnings
+        - fxStaleRates
       properties:
         openingDate:
           type: string
@@ -2430,6 +2502,8 @@ components:
               [valuation, gains, income, expenses, moneyWeighted, timeWeighted, risk]
         fxWarnings:
           $ref: "#/components/schemas/FxWarnings"
+        fxStaleRates:
+          $ref: "#/components/schemas/FxStaleRates"
 
     InstrumentPerformance:
       type: object

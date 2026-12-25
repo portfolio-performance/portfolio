@@ -36,7 +36,7 @@ public class ConversionRecorderTest
 
     private static ConversionRecorder recorder(Client client)
     {
-        return new ConversionRecorder(new ExchangeRateProviderFactory(client));
+        return new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.now());
     }
 
     private static CurrencyConverter converter(ConversionRecorder conversions, Client client, String term)
@@ -227,6 +227,177 @@ public class ConversionRecorderTest
     }
 
     /** an exchange-rate security ARS/EUR, without prices */
+    /**
+     * A series that stopped answering with new rates is used with its last
+     * one: recorded as stale with the largest gap met, not as a fallback.
+     */
+    @Test
+    public void testAConversionAtAnOldRateIsRecordedAsStale()
+    {
+        var client = new Client();
+        var rates = rates();
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 2), Values.Quote.factorize(965)));
+        client.addSecurity(rates);
+        var conversions = new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.of(2026, 10, 28));
+
+        var converter = converter(conversions, client, CurrencyUnit.EUR);
+        converter.convert(LocalDate.of(2026, 3, 1), Money.of("ARS", Values.Amount.factorize(10)));
+        converter.convert(LocalDate.of(2026, 7, 30), Money.of("ARS", Values.Amount.factorize(10)));
+        converter.convert(LocalDate.of(2026, 5, 1), Money.of("ARS", Values.Amount.factorize(10)));
+
+        assertThat(conversions.fallbacks(), is(empty()));
+        assertThat(conversions.staleRates(),
+                        contains(new FxWarnings.StaleRate("ARS", "EUR", "2026-01-02", 209)));
+    }
+
+    /** a pair that fell back on one date and converted at a stale rate on another is listed in both */
+    @Test
+    public void testAPairThatFellBackCanStillBeStale()
+    {
+        var client = new Client();
+        var rates = rates();
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 2), Values.Quote.factorize(965)));
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 7, 15), 0));
+        client.addSecurity(rates);
+        var conversions = new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.of(2026, 10, 28));
+
+        var converter = converter(conversions, client, CurrencyUnit.EUR);
+        converter.convert(LocalDate.of(2026, 7, 20), Money.of("ARS", Values.Amount.factorize(10)));
+        converter.convert(LocalDate.of(2026, 3, 1), Money.of("ARS", Values.Amount.factorize(10)));
+
+        assertThat(conversions.fallbacks(), contains(new FxWarnings.Warning("ARS", "EUR", "no-rate")));
+        assertThat(conversions.staleRates(), contains(new FxWarnings.StaleRate("ARS", "EUR", "2026-01-02", 58)));
+    }
+
+    /**
+     * Reported in review: two stale conversions of one pair, the older rate
+     * with the smaller gap. The pair names the oldest rate it used and the
+     * largest gap it met, as the schema says, though no single conversion had
+     * both.
+     */
+    @Test
+    public void testAStalePairNamesItsOldestRateAndItsLargestGap()
+    {
+        var client = new Client();
+        var rates = rates();
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 2), Values.Quote.factorize(965)));
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 6, 1), Values.Quote.factorize(1100)));
+        client.addSecurity(rates);
+        var conversions = new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.of(2026, 10, 28));
+
+        var converter = converter(conversions, client, CurrencyUnit.EUR);
+        converter.convert(LocalDate.of(2026, 3, 1), Money.of("ARS", Values.Amount.factorize(10))); // 58 days
+        converter.convert(LocalDate.of(2026, 10, 1), Money.of("ARS", Values.Amount.factorize(10))); // 122 days
+
+        assertThat(conversions.staleRates(), contains(new FxWarnings.StaleRate("ARS", "EUR", "2026-01-02", 122)));
+    }
+
+    /**
+     * Reported in review: only stale conversions describe the pair. An older
+     * rate that was recent for its own date is no finding, so it does not
+     * become the pair's {@code rateDate}.
+     */
+    @Test
+    public void testAnOlderRecentRateIsNotTheStaleRateDate()
+    {
+        var client = new Client();
+        var rates = rates();
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 2), Values.Quote.factorize(965)));
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 6, 1), Values.Quote.factorize(1100)));
+        client.addSecurity(rates);
+        var conversions = new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.of(2026, 10, 28));
+
+        var converter = converter(conversions, client, CurrencyUnit.EUR);
+        converter.convert(LocalDate.of(2026, 1, 5), Money.of("ARS", Values.Amount.factorize(10))); // 3 days
+        converter.convert(LocalDate.of(2026, 10, 1), Money.of("ARS", Values.Amount.factorize(10))); // 122 days
+
+        assertThat(conversions.staleRates(), contains(new FxWarnings.StaleRate("ARS", "EUR", "2026-06-01", 122)));
+    }
+
+    /** a week-old rate is a weekend with holidays, not a stale one */
+    @Test
+    public void testARecentRateIsNotStale()
+    {
+        var client = new Client();
+        var rates = rates();
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 2), Values.Quote.factorize(965)));
+        client.addSecurity(rates);
+        var conversions = new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.of(2026, 10, 28));
+
+        converter(conversions, client, CurrencyUnit.EUR).convert(LocalDate.of(2026, 1, 9),
+                        Money.of("ARS", Values.Amount.factorize(10)));
+
+        assertThat(conversions.staleRates(), is(empty()));
+    }
+
+    /** no rate can be younger than today's: a later date is measured from today */
+    @Test
+    public void testAFutureDateIsMeasuredFromToday()
+    {
+        var client = new Client();
+        var rates = rates();
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 2), Values.Quote.factorize(965)));
+        client.addSecurity(rates);
+
+        var fresh = new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.of(2026, 1, 5));
+        converter(fresh, client, CurrencyUnit.EUR).convert(LocalDate.of(2030, 12, 31),
+                        Money.of("ARS", Values.Amount.factorize(10)));
+        assertThat(fresh.staleRates(), is(empty()));
+
+        var old = new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.of(2026, 2, 2));
+        converter(old, client, CurrencyUnit.EUR).convert(LocalDate.of(2030, 12, 31),
+                        Money.of("ARS", Values.Amount.factorize(10)));
+        assertThat(old.staleRates(), contains(new FxWarnings.StaleRate("ARS", "EUR", "2026-01-02", 31)));
+    }
+
+    /**
+     * A pair reached through a third currency is a chain, and the chain dates
+     * its rate with the date asked for: an old step must still be found. ARS
+     * reaches BBD through EUR - ARS/EUR stopped on 2026-01-02, EUR/BBD is
+     * current.
+     */
+    @Test
+    public void testAnOldStepOfAChainIsRecordedAsStale()
+    {
+        var client = new Client();
+        var rates = rates();
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 1, 2), Values.Quote.factorize(965)));
+        client.addSecurity(rates);
+        var bbd = new Security("EUR/BBD", CurrencyUnit.EUR);
+        bbd.setTargetCurrencyCode("BBD");
+        bbd.addPrice(new SecurityPrice(LocalDate.of(2026, 7, 29), Values.Quote.factorize(2.2)));
+        client.addSecurity(bbd);
+        var conversions = new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.of(2026, 10, 28));
+
+        converter(conversions, client, "BBD").convert(LocalDate.of(2026, 7, 30),
+                        Money.of("ARS", Values.Amount.factorize(10)));
+
+        assertThat(conversions.fallbacks(), is(empty()));
+        assertThat(conversions.staleRates(),
+                        contains(new FxWarnings.StaleRate("ARS", "BBD", "2026-01-02", 209)));
+    }
+
+    /** a chain whose steps are all current is not stale */
+    @Test
+    public void testAChainOfCurrentStepsIsNotStale()
+    {
+        var client = new Client();
+        var rates = rates();
+        rates.addPrice(new SecurityPrice(LocalDate.of(2026, 7, 28), Values.Quote.factorize(965)));
+        client.addSecurity(rates);
+        var bbd = new Security("EUR/BBD", CurrencyUnit.EUR);
+        bbd.setTargetCurrencyCode("BBD");
+        bbd.addPrice(new SecurityPrice(LocalDate.of(2026, 7, 29), Values.Quote.factorize(2.2)));
+        client.addSecurity(bbd);
+        var conversions = new ConversionRecorder(new ExchangeRateProviderFactory(client), LocalDate.of(2026, 10, 28));
+
+        converter(conversions, client, "BBD").convert(LocalDate.of(2026, 7, 30),
+                        Money.of("ARS", Values.Amount.factorize(10)));
+
+        assertThat(conversions.fallbacks(), is(empty()));
+        assertThat(conversions.staleRates(), is(empty()));
+    }
+
     private static Security rates()
     {
         var rates = new Security("ARS/EUR", "ARS");

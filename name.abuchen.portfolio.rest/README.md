@@ -287,6 +287,14 @@ with transactions dated after it — a savings plan booked ahead — carries
 `transactionsAfterValuationDate`: its shares and values are those after the last of them, not the
 position held today, which `GET .../holdings` gives.
 
+**An old exchange rate is named.** Every computed report carries `fxStaleRates` beside `fxWarnings`:
+the pairs it converted at a rate more than seven days older than the conversion date (or than today,
+for a later date), with the oldest `rateDate` and the largest `daysOld` of those stale conversions
+— for a pair reached through a third currency (USD to CHF through EUR), the oldest of its steps. A series that stopped being published
+goes on answering with its last rate, and the currency effect is then frozen rather than measured.
+It is a real rate, not a 1:1 fallback, so that conversion is no `fxWarnings` entry; the same pair
+still is one when another of its conversions fell back.
+
 ## Query parameters are strict
 
 An endpoint accepts only the query parameters documented for it, and one that documents none accepts
