@@ -57,6 +57,16 @@ becomes a later thin adapter over the same service layer. The individual decisio
   dialogs such as `EditSecurityDialog` hold a stale copy of the entity that is written back wholesale
   on OK, and `syncExec` runnables *do* execute during a modal event loop — so an API write landing
   mid-dialog would be silently clobbered. Reads stay allowed.
+- **The connection has deadlines of its own.** Receiving a request and sending its response are each bounded by a 30 s watchdog against clients
+  that stall; the request head, which the JDK reads before any of this code runs, by its own
+  `sun.net.httpserver.maxReqTime` of 60 s, set before the first server of the process starts. At most 12 requests are served at
+  once, and one over the bound is refused (503 `server-busy`) without its body being
+  kept, so no local process can make the application buffer an arbitrary number of request bodies;
+  at most 16 such refusals run at once, and a connection beyond them is closed unanswered.
+  Every body is read - or read past - before any answer goes out: the JDK drains an unread body only
+  after the response headers, where the watchdog can no longer close a connection that stalls. A
+  body that does not end within 1 MiB past the limit is not read further: that connection is closed
+  without an answer, as a 413 written over unread bytes may be lost to a TCP reset anyway.
 - **The API vocabulary is deliberately more general than the model** (`Security` → *instrument*,
   `Portfolio` → *investment account*), because the contract cannot be renamed once clients exist.
   Java class names keep the model's vocabulary; the mapping and its rationale are in the README.
@@ -89,8 +99,9 @@ becomes a later thin adapter over the same service layer. The individual decisio
   compatibility burden.
 - *OAuth device-code flow for pairing*: rejected as the wrong weight for a loopback-only,
   single-user application; a poll-based request/approve resource achieves the same UX.
-- *Long-polling the pairing status*: rejected; the server runs a deliberately tiny thread pool and
-  one parked pairing request would consume half of it. Short polling every 1–2 s is cheap locally.
+- *Long-polling the pairing status*: rejected; a parked pairing request would hold one of the few
+  requests the server serves at once (12 by default) for as long as it waits. Short polling every
+  1–2 s is cheap locally.
 - *Per-client file scoping in the pairing grant*: rejected for now. The grant is authentication
   only; which files are visible stays governed by the existing per-file opt-in, keeping one
   authorization concept instead of a client × file matrix.

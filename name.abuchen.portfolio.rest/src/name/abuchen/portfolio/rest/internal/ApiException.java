@@ -122,6 +122,16 @@ public class ApiException extends RuntimeException
                         List.of(), Map.of("Retry-After", "5")); //$NON-NLS-1$ //$NON-NLS-2$
     }
 
+    /**
+     * More requests are in flight than the server serves at once. Refused without
+     * keeping the body, which is what keeps the bound cheap to enforce.
+     */
+    public static ApiException serverBusy()
+    {
+        return new ApiException(503, "server-busy", "Too many requests in progress, retry shortly", null, //$NON-NLS-1$ //$NON-NLS-2$
+                        List.of(), Map.of("Retry-After", "1")); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
     public int getStatus()
     {
         return status;
