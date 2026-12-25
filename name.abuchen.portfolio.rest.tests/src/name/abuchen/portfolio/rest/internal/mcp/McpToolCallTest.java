@@ -311,39 +311,127 @@ public class McpToolCallTest
             assertThat(name, isError(call(name, "{}")), is(true));
     }
 
-    /** an unmarked truncation is read as a complete answer */
+    /**
+     * A list too large for one result is sent as its first page, not cut: as
+     * many whole instruments as fit, a page that says how to go on, and the
+     * cursor of the next page named before the items - so the rest is one
+     * call away instead of lost. The rows carry no cursor of their own.
+     */
     @Test
-    public void testAnOversizedResultIsTruncatedWithAMarker()
+    public void testAnOversizedListComesBackAsItsFirstPage()
     {
         for (int ii = 0; ii < 200; ii++)
             new SecurityBuilder().addTo(client).setName("ACME " + ii + " " + "x".repeat(600));
 
-        var result = call("pp_list_instruments", "{\"file\":\"sample\"}");
+        var result = text(call("pp_list_instruments", "{\"file\":\"sample\"}"));
 
-        // the guidance is reserved before the payload is cut, so the result uses
-        // at most the allowance rather than filling it exactly
-        assertThat(text(result).length(), is(lessThanOrEqualTo(McpEndpoint.MAX_RESULT_CHARS)));
-        assertThat(text(result), containsString("TRUNCATED"));
-        assertThat(text(result), containsString("ask a narrower question"));
+        assertThat(result.length(), is(lessThanOrEqualTo(McpEndpoint.MAX_RESULT_CHARS)));
+        assertThat(result, not(containsString("TRUNCATED")));
+        assertThat(result, containsString("**One page of a list of " + client.getSecurities().size() + ".**"));
+        assertThat(result, containsString("`query` is quicker than paging"));
+
+        var body = body(result);
+        var page = body.getAsJsonObject("page");
+        var columns = body.getAsJsonObject("items").getAsJsonArray("columns");
+        assertThat(page.get("total").getAsInt(), is(client.getSecurities().size()));
+        var next = page.get("nextCursor").getAsString();
+        assertThat(result, containsString("`cursor: \"" + next + "\"`"));
+        assertThat(columns.asList().contains(new JsonPrimitive("cursor")), is(false));
+        // the guidance comes before the items, where a reader still sees it
+        assertThat(result.indexOf("One page of"), is(lessThan(result.indexOf("\"rows\""))));
+    }
+
+    /** following nextCursor walks the whole list, each instrument exactly once and in the order of its uuid */
+    @Test
+    public void testThePagesOfAListFitTogether()
+    {
+        for (int ii = 0; ii < 200; ii++)
+            new SecurityBuilder().addTo(client).setName("ACME " + ii + " " + "x".repeat(600));
+
+        var seen = new java.util.ArrayList<String>();
+        String next = null;
+        var calls = 0;
+        do
+        {
+            // a walk that needs more calls than there are items is looping: one
+            // page always holds at least one row, whatever the cap in force
+            assertThat("the pages must end", ++calls, is(lessThan(client.getSecurities().size() + 2)));
+            var arguments = next == null ? "{\"file\":\"sample\"}"
+                            : "{\"file\":\"sample\",\"cursor\":\"" + next + "\"}";
+            var body = body(text(call("pp_list_instruments", arguments)));
+            var columns = body.getAsJsonObject("items").getAsJsonArray("columns");
+            var uuid = columns.asList().indexOf(new JsonPrimitive("uuid"));
+            for (var row : body.getAsJsonObject("items").getAsJsonArray("rows"))
+                seen.add(row.getAsJsonArray().get(uuid).getAsString());
+            var cursor = body.getAsJsonObject("page").get("nextCursor");
+            next = cursor.isJsonNull() ? null : cursor.getAsString();
+        }
+        while (next != null);
+
+        assertThat(calls, is(greaterThan(1)));
+        assertThat(seen, is(client.getSecurities().stream().map(Security::getUUID).sorted().toList()));
+    }
+
+    /** a page the caller asked for says where the next one continues, even when it fits */
+    @Test
+    public void testARequestedPageNamesTheNextCursor()
+    {
+        for (int ii = 0; ii < 5; ii++)
+            new SecurityBuilder().addTo(client).setName("ACME " + ii);
+
+        var result = text(call("pp_list_instruments", "{\"file\":\"sample\",\"limit\":2}"));
+
+        assertThat(result, containsString("This is one page of `page.total` items"));
+        var page = body(result).getAsJsonObject("page");
+        assertThat(page.get("limit").getAsInt(), is(2));
+        assertThat(page.get("nextCursor").isJsonNull(), is(false));
+    }
+
+    /** a limit or a cursor of the wrong shape is refused */
+    @Test
+    public void testAPagingArgumentOfTheWrongShapeIsRefused()
+    {
+        var fraction = call("pp_list_instruments", "{\"file\":\"sample\",\"limit\":2.5}");
+        assertThat(isError(fraction), is(true));
+        assertThat(text(fraction), containsString("`limit` must be `integer`"));
+
+        var foreign = call("pp_list_trades", "{\"file\":\"sample\",\"cursor\":\"not-a-cursor\"}");
+        assertThat(isError(foreign), is(true));
+        assertThat(text(foreign), containsString("cursor"));
     }
 
     /**
-     * The advice is the part that tells a model to ask smaller, so it has to
-     * survive the cut. Appending it after the cap put it past the limit where
-     * nothing reads it, and the marker alone only says the answer was cut.
+     * An unmarked truncation is read as a complete answer. A list that cannot
+     * be paged - the holdings - is still cut after a whole item, and says so,
+     * with the advice surviving the cut.
      */
     @Test
-    public void testTheOversizeAdviceSurvivesTheCut()
+    public void testAnOversizedResultThatCannotBePagedIsTruncatedWithAMarker()
     {
-        for (int ii = 0; ii < 200; ii++)
-            new SecurityBuilder().addTo(client).setName("ACME " + ii + " " + "x".repeat(600));
+        var tool = McpTools.byName("pp_list_holdings").orElseThrow();
 
-        var instruments = text(call("pp_list_instruments", "{\"file\":\"sample\"}"));
+        var items = new JsonArray();
+        for (int ii = 0; ii < 300; ii++)
+        {
+            var holding = new JsonObject();
+            holding.addProperty("type", "instrument");
+            holding.addProperty("name", "ACME " + ii + " " + "x".repeat(600));
+            holding.addProperty("weight", 0.001);
+            items.add(holding);
+        }
+        var payload = new JsonObject();
+        payload.addProperty("date", "2024-12-31");
+        payload.add("items", items);
 
-        assertThat(instruments.length(), is(lessThanOrEqualTo(McpEndpoint.MAX_RESULT_CHARS)));
-        assertThat(instruments, containsString("pp_get_instrument"));
-        assertThat(instruments, containsString("again with `query`"));
-        assertThat(instruments, containsString("TRUNCATED"));
+        var fitted = McpEndpoint.fit(tool, JsonParser.parseString("{\"file\":\"sample\"}").getAsJsonObject(),
+                        payload, McpEndpoint.MAX_RESULT_CHARS);
+
+        // the guidance is reserved before the payload is cut, so the result uses
+        // at most the allowance rather than filling it exactly
+        assertThat(fitted.length(), is(lessThanOrEqualTo(McpEndpoint.MAX_RESULT_CHARS)));
+        assertThat(fitted, containsString("TRUNCATED"));
+        assertThat(fitted, containsString("ask a narrower question"));
+        assertThat(fitted, containsString("more positions than fit in one answer"));
     }
 
     /**
@@ -483,8 +571,11 @@ public class McpToolCallTest
     {
         var account = new AccountBuilder().addTo(client);
         // in a table the names dominate, and narrowing cannot shorten them: many
-        // instruments with short names are what makes the groups count
-        for (int ii = 0; ii < 1000; ii++)
+        // instruments with short names are what makes the groups count. The count
+        // is calibrated against the cap in force - 1,000 of them rendered narrowed
+        // run to 76,549 characters, far past 10,000 - so that the full report no
+        // longer fits while the narrowed one still does.
+        for (int ii = 0; ii < 90; ii++)
         {
             var traded = new SecurityBuilder().addPrice("2024-06-01", Values.Quote.factorize(1000)).addTo(client);
             traded.setName("ACME " + ii);
@@ -613,6 +704,13 @@ public class McpToolCallTest
     private static boolean isError(JsonObject result)
     {
         return result.has("isError") && result.get("isError").getAsBoolean();
+    }
+
+    /** the JSON a result carries after its guidance */
+    private static JsonObject body(String text)
+    {
+        var start = text.startsWith("{") ? 0 : text.indexOf("\n\n{\"") + 2;
+        return JsonParser.parseString(text.substring(start)).getAsJsonObject();
     }
 
     private static String text(JsonObject result)
