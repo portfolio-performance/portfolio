@@ -747,6 +747,13 @@ public class UiDeadlineHonestyTest
             {
                 // not asked for here
             }
+
+            @Override
+            public void requestModelWriteApproval(name.abuchen.portfolio.rest.spi.WriteConfirmation request)
+            {
+                // not asked for here
+                request.allowOnce();
+            }
         };
 
         // the bound is process-wide: tasks another test left queued would take places
