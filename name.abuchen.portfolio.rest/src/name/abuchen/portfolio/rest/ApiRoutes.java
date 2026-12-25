@@ -347,9 +347,12 @@ public final class ApiRoutes
                         }));
         router.add("DELETE", "/v1/files/{file}/instruments/{uuid}", write(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
                         (file, req) -> {
+                            // read in the task that removes it, so that it is the
+                            // record that is gone: the MCP result describes it
+                            var removed = SecuritiesHandler.get(file.getClient(), req.pathParam("uuid")); //$NON-NLS-1$
                             var name = SecuritiesHandler.delete(file.getClient(), req.pathParam("uuid")); //$NON-NLS-1$
                             InstrumentChangeLog.recordDeletion(file.getLabel(), name);
-                            return Response.noContent();
+                            return Response.noContent().withInProcess(removed);
                         }));
 
         router.add("GET", "/v1/files/{file}/cash-accounts", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
