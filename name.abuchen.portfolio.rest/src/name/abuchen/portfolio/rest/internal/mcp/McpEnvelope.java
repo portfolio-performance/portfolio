@@ -315,6 +315,13 @@ public final class McpEnvelope
         if (compacted.tabulated())
             notes.add("`items` is a table: each row holds its values in the order of `columns`.");
 
+        if (compacted.moreColumn())
+        {
+            // the fields only a few rows have: named per row, not per column
+            notes.add("`more` holds the fields only a few rows have, by column name; `null` there means the row has "
+                            + "none of them.");
+        }
+
         // only what the payload has: the column sentence where a table has
         // such a column, not on a single report that has none
         var currencyColumn = compacted.currencyColumn()
