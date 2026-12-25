@@ -120,9 +120,9 @@ info:
     `-0.000000000002438937940496544`.
 
     A rate the model cannot define for the interval is `null`, never `0` — handle
-    it rather than assuming a number. A **weight** is not a rate and is not
-    rounded: a dust holding is a legitimately tiny fraction of a portfolio, where
-    a rate that small is only ever noise.
+    it rather than assuming a number. A **weight** is not a rate, but it is
+    served at the same 8 decimal places: 1e-8 is a millionth of a percent, and a
+    holding below that still carries its exact `valuation`.
 
     ## Methods
 
@@ -2037,7 +2037,14 @@ components:
           description: The holding's value in the reporting currency.
         weight:
           type: number
-          description: The holding's fraction (0–1) of total assets — not a percentage.
+          description: |
+            The holding's fraction of total assets — not a percentage. A cash
+            account can hold a negative balance (a loan, a credit card). As long
+            as total assets are positive, its weight is then negative and the
+            others are divided by the smaller net total, so a weight can exceed
+            1; negative total assets reverse the signs. Rounded to 8 decimal
+            places, so the weights add up to 1 within that rounding, unless total
+            assets are zero - then every weight is 0.
         localValuation:
           allOf:
             - $ref: "#/components/schemas/MonetaryValue"
