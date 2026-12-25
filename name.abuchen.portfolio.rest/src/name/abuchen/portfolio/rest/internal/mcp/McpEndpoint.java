@@ -38,8 +38,8 @@ import name.abuchen.portfolio.rest.internal.Router;
 import name.abuchen.portfolio.rest.internal.VersionHandler;
 
 /**
- * The Model Context Protocol front door: {@code POST /mcp}, serving the
- * sixteen tools of {@code mcp-tools.json} over Streamable HTTP, and
+ * The Model Context Protocol front door: {@code POST /mcp}, serving the tools
+ * of {@code mcp-tools.json} over Streamable HTTP, and
  * {@code DELETE /mcp} to end a session.
  * <p/>
  * <b>A tool call is answered as a stream</b> when the client accepts

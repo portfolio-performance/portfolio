@@ -315,13 +315,22 @@ public final class McpEnvelope
         var notes = new ArrayList<String>();
 
         if (compacted.tabulated())
-            notes.add("`items` is a table: each row holds its values in the order of `columns`.");
+        {
+            var tables = compacted.tables();
+            var named = tables.size() == 1 ? "`" + tables.get(0) + "` is a table"
+                            : "`" + String.join("`, `", tables.subList(0, tables.size() - 1)) + "` and `"
+                                            + tables.get(tables.size() - 1) + "` are tables";
+            notes.add(named + ": each row holds its values in the order of `columns`.");
+        }
+
+        // the payload a model actually reads: tables, and the page beside them
+        var body = compacted.payload() != null && compacted.payload().isJsonObject()
+                        ? compacted.payload().getAsJsonObject()
+                        : null;
 
         // a page the caller asked for says where the next one starts; one that
         // was paged to fit says so in its own guidance, before this
-        var page = compacted.payload() != null && compacted.payload().isJsonObject()
-                        ? compacted.payload().getAsJsonObject().get("page")
-                        : null;
+        var page = body != null ? body.get("page") : null;
         var next = page != null && page.isJsonObject() ? page.getAsJsonObject().get("nextCursor") : null;
         if (next != null && !next.isJsonNull() && (advice == null || advice.isEmpty()))
         {
@@ -817,12 +826,15 @@ public final class McpEnvelope
             return null;
 
         var report = payload.getAsJsonObject();
-        var items = report.get("items");
-        if (items == null || !items.isJsonArray() || items.getAsJsonArray().size() < 2)
+
+        // the array the page is cut from is the one whose items carry a cursor;
+        // its name cannot be assumed, see pagedKey
+        var paged = pagedKey(report);
+        if (paged == null)
             return null;
 
-        var all = items.getAsJsonArray();
-        if (cursorOf(all.get(0)) == null)
+        var all = report.get(paged).getAsJsonArray();
+        if (all.size() < 2)
             return null;
 
         var total = intOf(report.get("page"), "total", all.size());
@@ -835,7 +847,7 @@ public final class McpEnvelope
         while (low <= high)
         {
             var count = (low + high) >>> 1;
-            var rendered = renderPage(tool, arguments, report, all, count, total, changed);
+            var rendered = renderPage(tool, arguments, report, paged, all, count, total, changed);
             if (rendered.length() <= maxChars)
             {
                 best = rendered;
@@ -849,8 +861,30 @@ public final class McpEnvelope
         return best;
     }
 
-    private static String renderPage(McpTool tool, JsonObject arguments, JsonObject report, JsonArray all, int count,
-                    int total, Boolean changed)
+    /**
+     * The name of the array a page is cut from: the one whose items carry the
+     * cursor that paging wrote. A plain list calls it {@code items}; a report
+     * can keep headers in {@code items}, which are never paged, and page an array
+     * of another name beside them - so which one is paged is told by the
+     * cursors and not by the name. Null when nothing carries a cursor, which
+     * leaves the answer to be cut.
+     */
+    private static String pagedKey(JsonObject report)
+    {
+        for (var entry : report.entrySet())
+        {
+            if (!entry.getValue().isJsonArray())
+                continue;
+
+            var array = entry.getValue().getAsJsonArray();
+            if (array.size() > 0 && cursorOf(array.get(0)) != null)
+                return entry.getKey();
+        }
+        return null;
+    }
+
+    private static String renderPage(McpTool tool, JsonObject arguments, JsonObject report, String paged,
+                    JsonArray all, int count, int total, Boolean changed)
     {
         var slice = new JsonArray();
         for (var ii = 0; ii < count; ii++)
@@ -858,18 +892,20 @@ public final class McpEnvelope
         var next = cursorOf(all.get(count - 1));
 
         // the page first, then the items: what the reader needs to ask for
-        // the rest must not sit behind them
-        var paged = new JsonObject();
+        // the rest must not sit behind them. Everything the response holds
+        // besides the paged array - headers, totals - stays
+        // whole: a page narrows one list, not the report around it.
+        var kept = new JsonObject();
         for (var entry : report.entrySet())
         {
-            if (!"items".equals(entry.getKey()) && !"page".equals(entry.getKey()))
-                paged.add(entry.getKey(), entry.getValue());
+            if (!paged.equals(entry.getKey()) && !"page".equals(entry.getKey()))
+                kept.add(entry.getKey(), entry.getValue());
         }
-        paged.add("page", Paging.describe(count, total, next));
-        paged.add("items", withoutCursors(slice));
+        kept.add("page", Paging.describe(count, total, next));
+        kept.add(paged, withoutCursors(slice));
 
-        return render(tool, arguments, paged, List.of(), pageAdvice(tool, count, total, next), Integer.MAX_VALUE,
-                        changed);
+        return render(tool, arguments, kept, List.of(), pageAdvice(tool, count, total, next),
+                        Integer.MAX_VALUE, changed);
     }
 
     /** what the reader of a page is told, before the items it holds */
@@ -926,16 +962,24 @@ public final class McpEnvelope
     }
 
     /** the payload with its items' cursors removed, as it is shown */
+    /**
+     * The payload with its items' cursors removed, as it is shown. Every array of
+     * the response is stripped, not just {@code items}: a report may page an
+     * array of its own, and a reader continues with {@code page.nextCursor}
+     * whichever list that is.
+     */
     public static JsonElement withoutItemCursors(JsonElement payload)
     {
-        if (payload == null || !payload.isJsonObject() || !payload.getAsJsonObject().has("items") //$NON-NLS-1$
-                        || !payload.getAsJsonObject().get("items").isJsonArray()) //$NON-NLS-1$
+        if (payload == null || !payload.isJsonObject())
             return payload;
+
         var copy = new JsonObject();
         for (var entry : payload.getAsJsonObject().entrySet())
-            copy.add(entry.getKey(), "items".equals(entry.getKey()) //$NON-NLS-1$
+        {
+            copy.add(entry.getKey(), entry.getValue().isJsonArray()
                             ? withoutCursors(entry.getValue().getAsJsonArray())
                             : entry.getValue());
+        }
         return copy;
     }
 

@@ -406,6 +406,30 @@ public class McpCompactTest
         return columns;
     }
 
+    /**
+     * A report that pages an array of its own: headers in {@code items} and
+     * classes beside them, for one. Both are lists - so
+     * both become tables, and the note has to name them rather than assume.
+     */
+    @Test
+    public void testEveryListOfObjectsBecomesATable()
+    {
+        var result = McpCompact.compact(TRADES, JsonParser
+                        .parseString("""
+                                        {"items":[{"id":"tax","name":"Asset Classes","classCount":2}],
+                                         "classes":[{"taxonomy":"tax","id":"tax","name":"Asset Classes","rank":0,"targetWeight":1},
+                                                    {"taxonomy":"tax","id":"equity","name":"Equities","rank":0,"targetWeight":0.6}],
+                                         "page":{"limit":2,"total":2,"nextCursor":null}}"""));
+
+        assertThat(result.tables(), is(List.of("items", "classes")));
+
+        var report = result.payload().getAsJsonObject();
+        assertThat(columns(report.getAsJsonObject("items")), is(List.of("id", "name", "classCount")));
+        assertThat(columns(report.getAsJsonObject("classes")), is(List.of("taxonomy", "id", "name", "rank",
+                        "targetWeight")));
+        assertThat(report.getAsJsonObject("classes").getAsJsonArray("rows").size(), is(2));
+    }
+
     private static JsonElement cell(JsonObject table, int row, String column)
     {
         JsonArray cells = table.getAsJsonArray("rows").get(row).getAsJsonArray();

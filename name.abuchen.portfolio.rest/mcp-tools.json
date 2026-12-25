@@ -1,6 +1,6 @@
 {
   "notice": {
-    "about": "Every word the MCP endpoint shows a model: the sixteen tool names, their descriptions, their argument descriptions and their annotations. Read by the /mcp endpoint in this bundle.",
+    "about": "Every word the MCP endpoint shows a model: the tool names, their descriptions, their argument descriptions and their annotations. Read by the /mcp endpoint in this bundle.",
     "stability": "Descriptions and inputSchema are published contract, not prose to tidy. Claude Desktop hashes a tool's description and parameters into the user's \"always allow\" grant, so revising wording silently revokes it. Change these words deliberately, in a release, on purpose.",
     "language": "English only, and excluded from translation. This text is read by a model, not by the user.",
     "fields": {
@@ -1013,7 +1013,7 @@
       "operationId": "listInstrumentTrades",
       "method": "GET",
       "pathTemplate": "/v1/files/{file}/instruments/{uuid}/trades",
-      "description": "The matched purchases and sales of a single instrument, computed and filtered exactly as pp_list_trades is but scoped to one `uuid`. Use it when the question is about one position rather than the whole file, and to keep a large file's trades down to an answerable size.\n\nAn instrument that has simply never been traded answers with an empty list rather than an error. As in the file-wide tool, a trade has no id and is recomputed on every call — identify one by the filter that produced it — and `direction` still decides which way the subtraction runs. `return` is the gain over the holding period; `irr` is compounded to a year, so a trade held for a few days can show an enormous `irr`, which is the annualization rather than a mistake, and one held a day or two often has none (`null`). `holdingPeriodDays` is share-weighted, and `note` is the note of the trade's last transaction.",
+      "description": "The matched purchases and sales of a single instrument, computed and filtered exactly as pp_list_trades is but scoped to one `uuid`. Use it when the question is about one position rather than the whole file, and to keep a large file's trades down to an answerable size. Paging is the same as there: what does not fit in one answer comes back as a page, `page` saying how many trades the position has in all and `page.nextCursor` where the next page continues.\n\nAn instrument that has simply never been traded answers with an empty list rather than an error. As in the file-wide tool, a trade has no id and is recomputed on every call — identify one by the filter that produced it — and `direction` still decides which way the subtraction runs. `return` is the gain over the holding period; `irr` is compounded to a year, so a trade held for a few days can show an enormous `irr`, which is the annualization rather than a mistake, and one held a day or two often has none (`null`). `holdingPeriodDays` is share-weighted, and `note` is the note of the trade's last transaction.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -68,8 +68,10 @@ carries an `Origin` header is rejected — a web page cannot reach this API, by 
 
 ## The MCP endpoint
 
-`POST /mcp` speaks the Model Context Protocol over Streamable HTTP, offering sixteen of the
-operations above as named tools. Point a client at `http://127.0.0.1:5712/mcp` and give it an
+`POST /mcp` speaks the Model Context Protocol over Streamable HTTP, offering a named tool for
+every operation above but a few deliberate absences — the version endpoint, the OpenAPI document
+and the pairing flow, which a model must neither pull into its context nor drive. Point a client
+at `http://127.0.0.1:5712/mcp` and give it an
 `Authorization: Bearer …` header — **Add client** assembles both, at the one moment the token
 exists. Same switch, same port, same tokens; there is nothing extra to install.
 
@@ -106,11 +108,11 @@ exists. Same switch, same port, same tokens; there is nothing extra to install.
   of 20 rows or more, the fields only one row in ten or fewer has move into one column `more` - an
   object per row, or `null`. Each result says in a line what applies to it, and only what applies:
   the `null` line only where a `null` is sent.
-- **A list too large for one result comes back as its first page.** The instruments and the trades
-  take `cursor` and `limit`; when the whole list does not fit, the result holds as many whole items
-  as do, a `page` (`limit`, `total`, `nextCursor`) and a line before the items naming the `cursor`
-  to ask for next. Over MCP the lists are always in the order paging uses — instruments by `uuid` —
-  so that any page can be continued. Any other result cut to fit ends after a whole row, and says so.
+- **A list too large for one result comes back as its first page.** When a list that takes `cursor` and
+  `limit` does not fit, the result holds as many whole items as do, a `page` (`limit`, `total`,
+  `nextCursor`) and a line before the items naming the `cursor` to ask for next. Over MCP such a list is
+  always in the order paging uses — instruments by `uuid`, for one — so that any page can be continued.
+  One item is never split. Any other result cut to fit ends after a whole row, and says so.
 - **One result holds at most 10,000 characters** — the floor, and what every measured client carries
   whole. A larger result is never cut: it comes back as a page with a cursor. A client measured
   roomier, such as Claude Desktop (cuts at 150,000), can raise the limit so fewer collections need
@@ -147,20 +149,21 @@ named by the `referenceCashAccount` field.
 
 All list responses are an envelope — `{"items": [...]}`, never a bare array — so that fields beside
 `items` can be added later without breaking clients. A list response is complete unless the caller
-asks for a page: `cursor` and `limit` on the instruments and the trades are opt-in, and only a
-response to them carries `page` — `limit` (or `null`), `total` and `nextCursor` (`null` on the last
-page) — and a `cursor` on every item. An empty `cursor` asks for the first page; a page continues
-after the key of the cursor it was given. Paged, a list is in an order of keys that an edit
-elsewhere does not change — instruments by `uuid`; trades by instrument, start, investment account,
-closing transaction and the shares, amount and id of the opening transaction — so an item added or
-removed between two pages does not shift the others: every item that stays in the list for the
-whole walk comes exactly once. An item added before the cursor comes only with a new walk from the
-first page, and a trade whose start, investment account or closing transaction changes gets a new
-key. Trades opened by transactions of the file are told apart by the id of that transaction, so
-removing one of several alike lots cannot hide the others from a cursor that has passed them. A
-cursor is good only for its own list — the same file, for one instrument's trades that
-instrument, and the same filters (`query`; `status`, `grouping`, `from`, `to`) — and is refused as
-`invalid-value` otherwise. REST never truncates.
+asks for a page: `cursor` and `limit` are opt-in on the lists that take them, and only a response to
+them carries `page` — `limit` (or `null`), `total` and `nextCursor` (`null` on the last page) — and a
+`cursor` on every item. An empty `cursor` asks for the first page; a page continues after the key of
+the cursor it was given. Paged, a list is in an order of keys that an edit elsewhere does not change
+— instruments by `uuid`; trades by instrument, start, investment account, closing transaction and the
+shares, amount and id of the opening transaction; for every other list the OpenAPI document says it —
+so an item added or removed between two pages does not shift the others: every item that stays in the
+list for the whole walk comes exactly once. An item added before the cursor comes only with a new walk
+from the first page, and an item whose key changes, such as a trade that is closed meanwhile, gets a
+new place. Trades opened by transactions of the file are told apart by the id of that transaction, so
+removing one of several alike lots cannot hide the others from a cursor that has passed them. A cursor
+is good only for its own list — the same file, for one instrument's trades that instrument, and the
+same parameters that decide which items the list holds, such as `query`, `from` and `to`; what only
+changes the figures, such as `reportingCurrency`, keeps it good — and is refused as `invalid-value`
+otherwise. REST never truncates.
 
 ### `GET /v1/files` — the files you may address
 

@@ -453,7 +453,9 @@ public class McpToolCallTest
         payload.addProperty("reportingCurrency", "EUR");
 
         var warnings = new JsonArray();
-        for (int ii = 0; ii < 1_200; ii++)
+        // far past the cap even as a compacted series of pairs, so the cut
+        // happens for sure and the advice is what survives it
+        for (int ii = 0; ii < 2_200; ii++)
         {
             var warning = new JsonObject();
             warning.addProperty("currency", "X" + ii);

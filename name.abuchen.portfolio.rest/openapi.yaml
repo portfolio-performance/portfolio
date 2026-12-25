@@ -24,15 +24,15 @@ info:
     ## The MCP endpoint
 
     The same server also answers `POST /mcp`, a Model Context Protocol endpoint
-    over Streamable HTTP that offers sixteen of the operations below as named
-    tools, for chat clients that cannot run a script. Same switch, same port,
+    over Streamable HTTP that offers the operations below to a chat client as
+    named tools, for clients that cannot run a script. Same switch, same port,
     same bearer tokens — point a client at `http://127.0.0.1:{port}/mcp` and give
     it an `Authorization: Bearer …` header.
 
     It sits deliberately **outside `/v1`**, because MCP negotiates its own version
     in its `initialize` handshake, and it is therefore **not** covered by the
     promise below. It is described by `mcp-tools.json` in the same bundle as this
-    document rather than here: one JSON-RPC endpoint is not sixteen REST
+    document rather than here: one JSON-RPC endpoint is not a list of REST
     operations, and pretending otherwise would make this document claim a
     contract it does not define. Nothing about it changes anything for a client
     of this document.
@@ -1649,10 +1649,10 @@ components:
         the `cursor` of any item of a page - the page then starts after that
         item. Empty for the first page. Opaque, and only good for the list it
         came from: the same file, for one instrument's trades that instrument,
-        and the same filters that decide which items the list holds (`query`;
-        `status`, `grouping`, `from`, `to`) - `invalid-value` otherwise, as for
-        a cursor this API did not write. Cost method, taxes and currency change
-        only the figures and keep a cursor good. With `cursor` or `limit` the
+        and the same parameters that decide which items the list holds, such as
+        `query`, `from` and `to` - `invalid-value` otherwise, as for a cursor
+        this API did not write. What only changes the figures, such as
+        `reportingCurrency`, keeps a cursor good. With `cursor` or `limit` the
         response carries `page`, and every item its `cursor`.
       schema:
         type: string
@@ -1822,17 +1822,21 @@ components:
         `cursor` or `limit`. A paged list is in an order of keys that an edit
         elsewhere in the file does not change: instruments by `uuid`; trades by
         instrument, start, investment account, closing transaction and the
-        shares, amount and id of the opening transaction. A page continues
+        shares, amount and id of the opening transaction; for every other list
+        its endpoint says it. A page continues
         after the key of its cursor, so an item added or removed between two
         pages does not shift the others: every item that stays in the list for
         the whole walk comes exactly once. An item added before the cursor comes
-        only with a new walk from the first page; a trade whose start,
-        investment account or closing transaction changes gets a new key, and
         may then come twice or not at all. Trades opened by transactions of the
+        only with a new walk from the first page; an item whose key changes, such
+        as a trade that is closed meanwhile, may then come twice or not at all.
+        Trades opened by transactions of the
         file are told apart by the id of that transaction, so removing one of
         several alike lots cannot hide the others from a cursor that has passed
-        them. For trades, `fxWarnings`, `fxStaleRates` and `warnings` describe
         the whole list, not only the page.
+        them. What a response states beside its items - `fxWarnings`,
+        `fxStaleRates` and `warnings` of the trades, for one - describes the whole
+        list and not only the page, unless the endpoint says otherwise.
       required: [limit, total, nextCursor]
       properties:
         limit:
@@ -2965,7 +2969,7 @@ components:
             `file-not-open` (a human must open the file), `ambiguous-alias` (retry
             with the `id`), `delete-blocked` (give up — the instrument is referenced).
             `method-not-allowed` (405) is returned for any method a path does not
-            list; v1 has no create endpoints.
+            list.
 
             **Open set:** new problem types may be added within v1. Treat an
             unknown `type` by its HTTP `status`.
