@@ -328,6 +328,20 @@ public final class McpEnvelope
                         ? compacted.payload().getAsJsonObject()
                         : null;
 
+        // a table that names its repeated uuids once speaks about them in
+        // `references`; worth saying before a model quotes one of the aliases
+        for (var name : compacted.tables())
+        {
+            var table = body != null ? body.get(name) : null;
+            if (table != null && table.isJsonObject() && table.getAsJsonObject().has("references")) //$NON-NLS-1$
+            {
+                notes.add("A cell like `#1` - or one entry inside a list cell - is an identifier spelled out once "
+                                + "under `references` of that table, because it returns on many rows: expand it "
+                                + "before using it as an argument, and never present the alias as a name.");
+                break;
+            }
+        }
+
         // a page the caller asked for says where the next one starts; one that
         // was paged to fit says so in its own guidance, before this
         var page = body != null ? body.get("page") : null;
