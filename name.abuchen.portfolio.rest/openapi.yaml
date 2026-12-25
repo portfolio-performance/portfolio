@@ -533,7 +533,7 @@ paths:
             gives. The value is compared to what this API reports for the
             instrument, in the form it reports it in: a number as a number
             (`amount=1234.50` finds what reads back as `1234.5`), a boolean as
-            `true` or `false`, a date as ISO-8601,
+            `true` or `false`, a date as ISO-8601, a limit price as `<=62.5`,
             text exactly and case-sensitively. An empty parameter asks for the
             instruments that hold no value for it at all.
             An id the file does not declare, an attribute of no instrument, and an
@@ -842,9 +842,9 @@ paths:
       description: |
         The user-defined and built-in attribute types that apply to an
         instrument. A client uses this to resolve an attribute id to its
-        display name and value `type`. Compound types (`limit-price`,
-        `bookmark`, `image`) are listed with `supported: false`; the API
-        does not read or write them in v1.
+        display name and value `type`. Of the compound types, `limit-price`
+        is a string (`<=62.5`), while `bookmark` and `image` are listed with
+        `supported: false`; the API does not read or write them in v1.
       responses:
         "200":
           description: The applicable attribute definitions.
@@ -3501,7 +3501,8 @@ components:
             A nested merge patch over the custom attributes, keyed by attribute
             id: a present value sets the attribute, an explicit `null` clears it,
             an absent id is left untouched. Values are typed JSON per the
-            attribute's `type` (see the attribute-types endpoint). Writing an
+            attribute's `type` (see the attribute-types endpoint). A
+            `limit-price` is the string `` `<=62.5` `` and reads back unchanged. Writing an
             unknown id, a non-applicable or compound-typed attribute, or a value
             of the wrong type is rejected with 422 `validation`.
           additionalProperties:
@@ -3532,8 +3533,9 @@ components:
             (ISO-8601), `amount`, `quote`, `shares`, `percent` (a fraction,
             e.g. 0.007 for 0.7%), `number` (an unscaled decimal; where the
             desktop reads such an attribute as a percentage — the expected
-            dividends column — 5 means 5%). Compound — `limit-price`,
-            `bookmark`, `image` — appear with `supported: false`.
+            dividends column — 5 means 5%). Of the compound types, `limit-price`
+            is the string `` `<=62.5` `` — operator `<`, `<=`, `>`, `>=` and a dot-decimal
+            price; `bookmark` and `image` appear with `supported: false`.
 
             **Open set:** new types may be added within v1, as the application
             gains them. Treat an unknown type as `supported: false`.
