@@ -1380,7 +1380,12 @@ paths:
         Every holding — instrument positions and cash account balances uniformly —
         valued at the given date in the reporting currency. Instrument positions
         with zero shares at the date are omitted; cash accounts always appear,
-        even with a zero balance. Items are sorted by name.
+        even with a zero balance. Unpaged, items are sorted by name; paged, they
+        are in the order of the vehicle's `uuid`, and a working file holds more
+        positions than one MCP answer carries — so a too large result travels as
+        pages rather than being cut. A cursor belongs to the file, the `date`
+        and the account the report was narrowed to; the `reportingCurrency`
+        changes the figures of the same rows and keeps a cursor good.
       parameters:
         - name: date
           in: query
@@ -1415,6 +1420,8 @@ paths:
             `investmentAccount`; cannot be combined with it.
           schema:
             type: string
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/ReportingCurrency"
       responses:
         "200":
@@ -1481,6 +1488,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Holding"
+                  page:
+                    $ref: "#/components/schemas/Page"
               examples:
                 default:
                   value:
@@ -2659,13 +2668,11 @@ components:
         after the key of its cursor, so an item added or removed between two
         pages does not shift the others: every item that stays in the list for
         the whole walk comes exactly once. An item added before the cursor comes
-        may then come twice or not at all. Trades opened by transactions of the
         only with a new walk from the first page; an item whose key changes, such
         as a trade that is closed meanwhile, may then come twice or not at all.
         Trades opened by transactions of the
         file are told apart by the id of that transaction, so removing one of
         several alike lots cannot hide the others from a cursor that has passed
-        the whole list, not only the page.
         them. What a response states beside its items - `fxWarnings`,
         `fxStaleRates` and `warnings` of the trades, for one - describes the whole
         list and not only the page, unless the endpoint says otherwise.
@@ -3322,6 +3329,11 @@ components:
           description: |
             The holding's value in its own currency, before conversion into the
             reporting currency. Present only when the two currencies differ.
+        cursor:
+          type: string
+          description: |
+            Present when the statement of assets is paged: send it, or
+            `page.nextCursor`, as `cursor` to continue after this holding.
 
     Performance:
       type: object

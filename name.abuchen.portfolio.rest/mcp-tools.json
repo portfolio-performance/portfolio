@@ -773,6 +773,15 @@
           "cashAccount": {
             "type": "string",
             "description": "Restrict the report to the balance of this one cash account, as its `uuid` from pp_list_cash_accounts. Cannot be combined with `investmentAccount`."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Where a page of positions continues: `page.nextCursor` of the page before, exactly as given. Omit it to start at the first. Only good for the same file, the same `date` and the same account narrowing; the `reportingCurrency` changes the figures of the same rows and keeps a cursor good."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "At most this many holdings. Omit it for as many as fit in one answer."
           }
         },
         "required": [
@@ -811,6 +820,16 @@
           "arg": "cashAccount",
           "where": "query",
           "wire": "cashAccount"
+        },
+        {
+          "arg": "cursor",
+          "where": "query",
+          "wire": "cursor"
+        },
+        {
+          "arg": "limit",
+          "where": "query",
+          "wire": "limit"
         }
       ]
     },

@@ -26,9 +26,9 @@ import com.google.gson.JsonObject;
  * client that never pages sees no change.
  * <p/>
  * A paged list is in an order of keys that an edit elsewhere does not change:
- * an instrument's uuid; a trade's instrument uuid, start, investment account,
- * closing transaction, and the shares, amount and id of its opening
- * transaction. Every item of a page carries its {@code cursor}, and
+ * an instrument's uuid; a holding's vehicle uuid; a trade's instrument uuid,
+ * start, investment account, closing transaction, and the shares, amount and id
+ * of its opening transaction. Every item of a page carries its {@code cursor}, and
  * {@code page.nextCursor} is the cursor of the page's last item - or
  * {@code null} on the last page. The next page holds the items after that key.
  * An item added or removed between two pages therefore does not shift the
@@ -74,6 +74,15 @@ public record Paging(boolean given, String scope, String after, Integer limit)
     {
         /** an instrument's uuid */
         INSTRUMENTS("i", Pattern.compile(UUIDS)), //$NON-NLS-1$
+        /**
+         * the uuid of the vehicle a row of the statement of assets is about: that
+         * report holds one row per vehicle, so the uuid names the row and nothing
+         * else. Paged, the rows come in the order of that uuid and not by name as
+         * the unpaged answer does - a name is the one thing of a vehicle an edit
+         * can change, and a row that moved between two pages would be read twice
+         * or not at all.
+         */
+        HOLDINGS("h", Pattern.compile(UUIDS)), //$NON-NLS-1$
         /**
          * instrument | start | investment account | closing transaction |
          * shares | currency and amount | id of the transaction that opens the

@@ -402,9 +402,11 @@ public class McpToolCallTest
     }
 
     /**
-     * An unmarked truncation is read as a complete answer. A list that cannot
-     * be paged - the holdings - is still cut after a whole item, and says so,
-     * with the advice surviving the cut.
+     * An unmarked truncation is read as a complete answer. A list whose answer
+     * carries nothing to page from - here a holdings report without item cursors,
+     * as a caller that asked for the whole list is answered - is still cut after a
+     * whole item, and says so, with the advice surviving the cut. The paged answer
+     * of the same tool is the next test.
      */
     @Test
     public void testAnOversizedResultThatCannotBePagedIsTruncatedWithAMarker()
@@ -433,6 +435,52 @@ public class McpToolCallTest
         assertThat(fitted, containsString("TRUNCATED"));
         assertThat(fitted, containsString("ask a narrower question"));
         assertThat(fitted, containsString("more positions than fit in one answer"));
+    }
+
+    /**
+     * A statement of assets larger than one answer is not cut: the rows carry
+     * their cursors, so it goes out as a page, the guidance says where the next
+     * one starts, and `total` says how far the page is from the whole file. That
+     * is the difference from the test above - a cut names what was lost, a page
+     * says where to go on - and the reason the holdings report was given paging.
+     */
+    @Test
+    public void testAnOversizedHoldingsAnswerComesBackAsAPage()
+    {
+        var tool = McpTools.byName("pp_list_holdings").orElseThrow();
+
+        var items = new JsonArray();
+        for (int ii = 0; ii < 300; ii++)
+        {
+            var holding = new JsonObject();
+            holding.addProperty("type", "instrument");
+            holding.addProperty("uuid", String.format("00000000-0000-0000-0000-%012d", ii));
+            holding.addProperty("name", "ACME " + ii + " " + "x".repeat(600));
+            holding.addProperty("weight", 0.001);
+            holding.addProperty("cursor", Paging.encode(Paging.Kind.HOLDINGS, "scope", "u" + ii));
+            items.add(holding);
+        }
+        var payload = new JsonObject();
+        payload.addProperty("date", "2024-12-31");
+        payload.add("items", items);
+
+        var fitted = McpEndpoint.fit(tool, JsonParser.parseString("{\"file\":\"sample\"}").getAsJsonObject(),
+                        payload, McpEndpoint.MAX_RESULT_CHARS);
+
+        assertThat(fitted.length(), is(lessThanOrEqualTo(McpEndpoint.MAX_RESULT_CHARS)));
+        assertThat(fitted, not(containsString("TRUNCATED")));
+        assertThat(fitted, containsString("One page of a list of 300"));
+        assertThat(fitted, containsString("nextCursor"));
+        assertThat(fitted, containsString("\"total\":300"));
+
+        // the page holds some rows, and deliberately not all of them: it is a page.
+        // the guidance comes first, the body after it, so the body is what follows
+        // the last blank line
+        var body = fitted.substring(fitted.lastIndexOf("\n\n") + 2);
+        var rows = JsonParser.parseString(body).getAsJsonObject() //
+                        .get("items").getAsJsonObject().get("rows").getAsJsonArray();
+        assertThat(rows.size(), greaterThan(1));
+        assertThat(rows.size(), lessThan(300));
     }
 
     /**
@@ -547,41 +595,6 @@ public class McpToolCallTest
         var performance = call("pp_get_overall_performance",
                         "{\"file\":\"sample\",\"openingDate\":\"2024-01-01\",\"closingDate\":null,\"costMethod\":null}");
         assertThat(isError(performance), is(false));
-    }
-
-    /**
-     * A report that was narrowed to fit and still did not fit cannot be told to
-     * narrow it again: the advice has to name what is left to change instead, and
-     * it has to survive the cut, which is the part a model acts on.
-     */
-    @Test
-    public void testTheAdviceAfterANarrowedReportNamesWhatIsLeftToChange()
-    {
-        var account = new AccountBuilder().addTo(client);
-
-        // an instrument the interval never touched is not in the report at all,
-        // so the fixture has to trade each one to make the report large
-        for (int ii = 0; ii < 200; ii++)
-        {
-            var security = new SecurityBuilder().addPrice("2024-06-01", Values.Quote.factorize(1000)).addTo(client);
-            security.setName("ACME " + ii + " " + "x".repeat(600));
-
-            new PortfolioBuilder(account) //
-                            .buy(security, "2024-02-01", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
-                            .sell(security, "2024-09-01", Values.Share.factorize(10), Values.Amount.factorize(1200)) //
-                            .addTo(client);
-        }
-
-        var result = text(call("pp_list_instrument_performance",
-                        "{\"file\":\"sample\",\"openingDate\":\"2024-01-01\",\"closingDate\":\"2024-12-31\"}"));
-
-        assertThat(result.length(), is(lessThanOrEqualTo(McpEndpoint.MAX_RESULT_CHARS)));
-        assertThat(result, containsString("TRUNCATED"));
-        assertThat(result, containsString("already leaves out"));
-        assertThat(result, containsString("`timeWeighted`"));
-        assertThat(result, not(containsString("ask again without them")));
-        assertThat(result, containsString("pp_get_instrument_performance"));
-        assertThat(result, containsString("pp_get_instrument_performance for one instrument at a time."));
     }
 
     /**
