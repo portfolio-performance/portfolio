@@ -164,7 +164,8 @@ public class XTBCSVExtractor implements Extractor
                 {
                     var interestDate = parseDate(interest, columns);
                     var taxDate = parseDate(tax, columns);
-                    if (interestDate.toLocalDate().equals(taxDate.toLocalDate()))
+                    if (interestDate.toLocalDate().equals(taxDate.toLocalDate()) && parseAmount(interest, columns) > 0
+                                    && parseAmount(tax, columns) < 0)
                     {
                         matches.put(interest, tax);
                         matchedTaxes.add(tax);
@@ -268,6 +269,13 @@ public class XTBCSVExtractor implements Extractor
         var id = value(record, columns.id());
         var note = id.isEmpty() ? comment : comment + " (XTB ID: " + id + ")";
 
+        var failureMessage = checkAmount(type, signedAmount);
+        if (failureMessage != null)
+        {
+            items.add(createFailureItem(type, date, currency, signedAmount, note, source, failureMessage));
+            return;
+        }
+
         switch (type)
         {
             case "Stock purchase", "Stock sale", "Stock sell":
@@ -330,6 +338,38 @@ public class XTBCSVExtractor implements Extractor
                                 MessageFormat.format(Messages.XTBCSVMsgUnsupportedTransactionType, type)));
                 break;
         }
+    }
+
+    /**
+     * Returns the reason why a row of a supported type cannot be booked: the
+     * amount is zero or has the opposite sign, i.e. the row reverses an earlier
+     * booking. Returns null if the row can be booked.
+     */
+    private String checkAmount(String type, long signedAmount)
+    {
+        return switch (type)
+        {
+            case "Deposit", "Dividend", "Spinoff", "Free funds interest" ->
+                checkSign(signedAmount, Messages.MsgErrorTransactionOrderCancellationUnsupported);
+            case "Withdrawal", "Stock purchase" ->
+                checkSign(-signedAmount, Messages.MsgErrorTransactionOrderCancellationUnsupported);
+            case "Withholding tax", "Tax IFTT", "Free funds interest tax" ->
+                checkSign(-signedAmount, Messages.MsgErrorTransactionTaxCorrectionUnsupported);
+            // a sale without proceeds is a total loss
+            case "Stock sale", "Stock sell" ->
+                signedAmount < 0 ? Messages.MsgErrorTransactionOrderCancellationUnsupported : null;
+            // the result and the financing of a CFD can have either sign
+            case "Swap", "Close trade" ->
+                signedAmount == 0 ? Messages.MsgErrorTransactionTypeNotSupportedOrRequired : null;
+            default -> null;
+        };
+    }
+
+    private String checkSign(long amount, String reversalMessage)
+    {
+        if (amount == 0)
+            return Messages.MsgErrorTransactionTypeNotSupportedOrRequired;
+        return amount < 0 ? reversalMessage : null;
     }
 
     private Item createFailureItem(String type, LocalDateTime date, String currency, long signedAmount, String note,
