@@ -1712,6 +1712,20 @@ components:
           description: |
             The share-weighted average number of days the shares were held,
             counted to `end` or, for an open trade, to `valuationDate`.
+        transactionsAfterValuationDate:
+          type: integer
+          description: |
+            How many of the trade's transactions are dated after
+            `valuationDate` — a savings plan booked ahead, say. Omitted when
+            none is. Trades are matched over every transaction, as in the
+            application's trades view, while an open trade is valued at the
+            price of `valuationDate`: with such transactions, `shares`,
+            `entryValue`, `exitValue` and `profitLoss` are those after the last
+            of them, not the position held on `valuationDate`. That position is
+            in `GET .../holdings`. With `costMethod=moving-average`, the
+            `entryValue` of an open trade is the average cost on `valuationDate`
+            applied to all `shares`: a purchase booked ahead counts at that
+            average, not at its own price.
         irr:
           type: [number, "null"]
           description: |
