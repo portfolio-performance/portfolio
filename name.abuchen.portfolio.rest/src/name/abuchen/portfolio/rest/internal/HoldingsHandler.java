@@ -6,7 +6,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -51,9 +50,15 @@ public final class HoldingsHandler
      * means for the numbers: {@code totalAssets} is that account's value, so
      * every {@code weight} is the share of it, exactly as an unscoped weight is
      * the share of the file.
+     * <p/>
+     * A working file holds more positions than one MCP answer carries, and until
+     * now a report that large was the one list of this API that could only be
+     * cut: so the rows are paged like every other list, and a caller that asks
+     * for a page gets {@code page} with how many rows the whole report holds.
      */
-    public static JsonElement list(Client client, ExchangeRateProviderFactory factory, String dateParam,
-                    String currencyParam, String investmentAccountParam, String cashAccountParam)
+    public static JsonElement list(Client client, String fileId, ExchangeRateProviderFactory factory,
+                    String dateParam, String currencyParam, String investmentAccountParam, String cashAccountParam,
+                    String cursorParam, String limitParam)
     {
         var errors = new ArrayList<ApiException.FieldError>();
 
@@ -69,15 +74,25 @@ public final class HoldingsHandler
             errors.add(new ApiException.FieldError("investmentAccount", "invalid-value", //$NON-NLS-1$ //$NON-NLS-2$
                             "investmentAccount and cashAccount cannot be combined: scope the report to one account")); //$NON-NLS-1$
 
+        // what decides which rows the report holds - the file, the day it is valued
+        // at, and the account it is narrowed to. The reporting currency is
+        // deliberately not among it: like the cost method of the trades, it
+        // changes the figures of the same rows, so a cursor stays good across it.
+        var scope = "holdings|file=" + (fileId == null ? "" : fileId) //$NON-NLS-1$ //$NON-NLS-2$
+                        + "|date=" + date //$NON-NLS-1$
+                        + "|investmentAccount=" + (investmentAccount == null ? "" : investmentAccount.getUUID()) //$NON-NLS-1$ //$NON-NLS-2$
+                        + "|cashAccount=" + (cashAccount == null ? "" : cashAccount.getUUID()); //$NON-NLS-1$ //$NON-NLS-2$
+        var paging = Paging.parse(Paging.Kind.HOLDINGS, scope, cursorParam, limitParam, errors);
+
         if (!errors.isEmpty())
             throw ApiException.badRequest(errors);
 
         var conversions = new ConversionRecorder(factory, today);
         var converter = conversions.wrap(new CurrencyConverterImpl(factory, currency));
 
-        var report = investmentAccount != null ? scopedTo(converter, date, today, currency, investmentAccount)
-                        : cashAccount != null ? scopedTo(converter, date, today, currency, cashAccount)
-                                        : wholeFile(converter, date, today, currency, client);
+        var report = investmentAccount != null ? scopedTo(paging, converter, date, today, currency, investmentAccount)
+                        : cashAccount != null ? scopedTo(paging, converter, date, today, currency, cashAccount)
+                                        : wholeFile(paging, converter, date, today, currency, client);
 
         FxWarnings.attach(report, conversions);
         return report;
@@ -85,10 +100,10 @@ public final class HoldingsHandler
 
     /**
      * The statement of the whole file: one row per vehicle, an instrument held in
-     * two investment accounts as a single row. The rows are in the order
-     * the application shows them.
+     * two investment accounts as a single row. Unpaged, the rows are in the order
+     * the application shows them; paged, in the order of the paging key.
      */
-    private static JsonObject wholeFile(CurrencyConverter converter, LocalDate date, LocalDate today,
+    private static JsonObject wholeFile(Paging paging, CurrencyConverter converter, LocalDate date, LocalDate today,
                     String currency, Client client)
     {
         var snapshot = ClientSnapshot.create(client, converter, date);
@@ -99,7 +114,7 @@ public final class HoldingsHandler
                         .map(position -> new Line(position.getPosition(), position.getValuation())) //
                         .toList();
 
-        return report(date, today, currency, null, total, lines);
+        return report(paging, date, today, currency, null, total, lines);
     }
 
     /**
@@ -108,7 +123,7 @@ public final class HoldingsHandler
      * account of its own, so it is not among these rows; the scope names it, and
      * asking for it is one call with {@code cashAccount}.
      */
-    private static JsonObject scopedTo(CurrencyConverter converter, LocalDate date, LocalDate today,
+    private static JsonObject scopedTo(Paging paging, CurrencyConverter converter, LocalDate date, LocalDate today,
                     String currency, Portfolio portfolio)
     {
         var positions = PortfolioSnapshot.create(portfolio, converter, date) //
@@ -145,11 +160,11 @@ public final class HoldingsHandler
             scope.add("referenceCashAccount", cash); //$NON-NLS-1$
         }
 
-        return report(date, today, currency, scope, total, lines);
+        return report(paging, date, today, currency, scope, total, lines);
     }
 
     /** the balance of one cash account, stated as a holding row like every other */
-    private static JsonObject scopedTo(CurrencyConverter converter, LocalDate date, LocalDate today,
+    private static JsonObject scopedTo(Paging paging, CurrencyConverter converter, LocalDate date, LocalDate today,
                     String currency, Account account)
     {
         var snapshot = AccountSnapshot.create(account, converter, date);
@@ -160,15 +175,16 @@ public final class HoldingsHandler
         scope.addProperty("uuid", account.getUUID()); //$NON-NLS-1$
         scope.addProperty("name", account.getName()); //$NON-NLS-1$
 
-        return report(date, today, currency, scope, funds,
+        return report(paging, date, today, currency, scope, funds,
                         List.of(new Line(new SecurityPosition(snapshot), funds)));
     }
 
     /**
-     * The shape of a report: the header, then the rows. Without a scope the scope
-     * key is absent and the answer is what it always was.
+     * The shape of a report, paged or not: the header, then {@code items} as one
+     * page of the rows. Without a scope the scope key is absent and the answer is
+     * what it always was - no {@code page} either, until a caller asks for one.
      */
-    private static JsonObject report(LocalDate date, LocalDate today, String currency, JsonObject scope,
+    private static JsonObject report(Paging paging, LocalDate date, LocalDate today, String currency, JsonObject scope,
                     Money total, List<Line> lines)
     {
         var json = new JsonObject();
@@ -177,20 +193,22 @@ public final class HoldingsHandler
         if (scope != null)
             json.add("scope", scope); //$NON-NLS-1$
         json.add("totalAssets", EntityJson.toJson(total)); //$NON-NLS-1$
-
-        var items = new JsonArray();
-        for (var line : lines)
-            items.add(EntityJson.holding(line.position(), line.valuation(), total, date, today));
-        json.add("items", items); //$NON-NLS-1$
+        paging.apply(Paging.Kind.HOLDINGS, json, "items", lines, Line::key, //$NON-NLS-1$
+                        line -> EntityJson.holding(line.position(), line.valuation(), total, date, today));
         return json;
     }
 
     /**
      * One row of the statement, before it is rendered: the position and what it is
-     * worth in the reporting currency.
+     * worth in the reporting currency. The key of a page is the vehicle's uuid -
+     * the statement holds one row per vehicle, whatever it is worth.
      */
     private record Line(SecurityPosition position, Money valuation)
     {
+        String key()
+        {
+            return position.getInvestmentVehicle().getUUID();
+        }
     }
 
     /**

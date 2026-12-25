@@ -304,7 +304,7 @@ public class WatchlistsHandlerTest
         var client = new Client();
         watchlist(client, "Beobachtung");
 
-        var foreign = Paging.encode(Paging.Kind.PRICES, Paging.scopeHash(scopeOf(FILE)), "000|Beobachtung");
+        var foreign = Paging.encode(Paging.Kind.HOLDINGS, Paging.scopeHash(scopeOf(FILE)), "000|Beobachtung");
         assertCursorRefused(client, foreign);
     }
 
