@@ -75,6 +75,21 @@ public class CreateInstrumentTest
 
     // ----------------------------------------------------------------- create
 
+    /** neither the answer nor the log is the place for the bytes of an image */
+    @Test
+    public void testALogoIsNamedAndNotRepeated()
+    {
+        // one transparent pixel
+        var png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+        var result = SecuritiesHandler.create(new Client(), com.google.gson.JsonParser.parseString(
+                        "{\"name\":\"ACME\",\"currencyCode\":\"EUR\",\"attributes\":{\"logo\":\"" + png + "\"}}")
+                        .getAsJsonObject());
+
+        assertThat(result.answer().get("fields").toString().contains("iVBOR"), is(false));
+        assertThat(result.changes().stream().anyMatch(change -> "PNG".equals(change.to())), is(true));
+    }
+
     @Test
     public void anInstrumentArrivesWithWhatWasNamedAndNothingElse()
     {

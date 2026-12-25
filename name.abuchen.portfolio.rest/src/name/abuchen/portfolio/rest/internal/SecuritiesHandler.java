@@ -298,7 +298,7 @@ public final class SecuritiesHandler
         }
 
         var fieldType = AttributeCodec.fieldType(type);
-        if (fieldType == null || !AttributeCodec.isSupported(fieldType))
+        if (fieldType == null || !AttributeCodec.isReadable(fieldType))
         {
             errors.add(new ApiException.FieldError(field, "unsupported-attribute-type", //$NON-NLS-1$
                             "the value of this attribute type is not part of the API, so it cannot be filtered on"));
@@ -419,11 +419,11 @@ public final class SecuritiesHandler
 
     /**
      * The attribute-type definitions that apply to an instrument, so a client
-     * can resolve an id to its name and value type. Compound types are listed
-     * but flagged unsupported; a type whose converter this API does not
-     * recognise is omitted entirely, as it is not part of the contract.
+     * can resolve an id to its name and value type. A compound type is listed
      * but flagged by what the API cannot do with it: a bookmark is neither
      * read nor written; an image is written, yet never read back. A type
+     * whose converter this API does not recognise is omitted entirely, as it is
+     * not part of the contract.
      */
     public static JsonElement attributeTypes(Client client)
     {
@@ -442,7 +442,8 @@ public final class SecuritiesHandler
                             if (type.getColumnLabel() != null)
                                 item.addProperty("columnLabel", type.getColumnLabel()); //$NON-NLS-1$
                             item.addProperty("type", AttributeCodec.wireType(fieldType)); //$NON-NLS-1$
-                            item.addProperty("supported", AttributeCodec.isSupported(fieldType)); //$NON-NLS-1$
+                            item.addProperty("supported", AttributeCodec.isReadable(fieldType)); //$NON-NLS-1$
+                            item.addProperty("writable", AttributeCodec.isWritable(fieldType)); //$NON-NLS-1$
                             items.add(item);
                         });
 
@@ -501,7 +502,7 @@ public final class SecuritiesHandler
         return parts;
     }
 
-    /** an attribute value for the prompt; an image is named as one, its bytes would fill the screen */
+    /** an attribute value for the prompt, the log and the answer; an image is named as one, its bytes would fill them */
     private static String shownAttribute(AttributeType type, Object value)
     {
         if (value == null)
@@ -734,7 +735,7 @@ public final class SecuritiesHandler
             if (assignment.clear())
                 continue;
 
-            named.add(new Named(assignment.type().getName(), renderAttribute(assignment.type(), assignment.value())));
+            named.add(new Named(assignment.type().getName(), shownAttribute(assignment.type(), assignment.value())));
         }
 
         return named;
@@ -864,7 +865,7 @@ public final class SecuritiesHandler
             {
                 security.getAttributes().remove(type);
                 if (before != null)
-                    changes.add(new InstrumentChangeLog.Change(type.getName(), renderAttribute(type, before), null));
+                    changes.add(new InstrumentChangeLog.Change(type.getName(), shownAttribute(type, before), null));
             }
             else
             {
@@ -872,8 +873,8 @@ public final class SecuritiesHandler
                 security.getAttributes().put(type, after);
                 if (!Objects.equals(before, after))
                     changes.add(new InstrumentChangeLog.Change(type.getName(),
-                                    before == null ? null : renderAttribute(type, before),
-                                    renderAttribute(type, after)));
+                                    shownAttribute(type, before),
+                                    shownAttribute(type, after)));
             }
         }
 
@@ -915,7 +916,7 @@ public final class SecuritiesHandler
             }
 
             var fieldType = AttributeCodec.fieldType(type);
-            if (fieldType == null || !AttributeCodec.isSupported(fieldType))
+            if (fieldType == null || !AttributeCodec.isWritable(fieldType))
             {
                 errors.add(new ApiException.FieldError(field, "unsupported-attribute-type", //$NON-NLS-1$
                                 "attribute type is not supported by the API")); //$NON-NLS-1$
