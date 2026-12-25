@@ -504,13 +504,13 @@ paths:
       description: |
         Every instrument in the file, or only the ones a narrowing finds: `query`
         by name, ISIN, WKN or ticker symbol, `watchlist` by membership of one
-        list, and one parameter per
+        list, `classification` by assignment to one class, and one parameter per
         custom attribute. A large file can hold hundreds of instruments; these are
         how a client reaches the handful it means without reading them all.
 
         Every narrowing that is given has to hold - they are asked one after the
         other, never instead of each other. `query` and an attribute can be sent
-        together; a watchlist narrows to one list.
+        together; a watchlist narrows to one list and a classification to one class.
 
         With `cursor` or `limit` the response is one page of that narrowed list, in
         the order of the instruments' `uuid`, and says in `page` how to go on.
@@ -528,6 +528,17 @@ paths:
             have is refused as `invalid-value`, naming the lists it does have: an
             empty answer about a list that does not exist would read as "none of
             my instruments are in it" and send the caller looking elsewhere.
+          schema:
+            type: string
+        - name: classification
+          in: query
+          required: false
+          description: |
+            Only the instruments assigned to one class, by its `id` from the
+            `classes` of `/taxonomies`. The id is unique within its own tree, so
+            where several taxonomies define the same id an instrument counts if
+            any of them assigns it there. An id no class of the file has is
+            refused as `invalid-value` for the same reason as a watchlist name.
           schema:
             type: string
         - $ref: "#/components/parameters/Cursor"

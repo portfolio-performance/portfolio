@@ -196,14 +196,15 @@ blank `query` is a `400`. `?cursor=` and `?limit=` return one page of the list �
 list, when a narrowing was given — in the order of the `uuid`; without them the list is in the file's
 order.
 
-Two more narrowings, and every one given has to hold. `?watchlist=` to the members of one
-watchlist, named as `/watchlists` names it (a list has no uuid). And one parameter per custom
+Three more narrowings, and every one given has to hold. `?watchlist=` to the members of one
+watchlist, named as `/watchlists` names it (a list has no uuid). `?classification=` to what one class
+of a taxonomy is assigned, by the class `id` `/taxonomies` reports. And one parameter per custom
 attribute, `?attribute:<id>=<value>` with the id from `/instruments/attribute-types`: the value is
 compared with what this API reports for the instrument, in the same form it reports it in — a number
 as a number, a boolean as `true` or `false`, a date as ISO-8601, a limit price as `<=62.5`, text
 exactly and case-sensitively — so an instrument is found by the text a caller could read back out of
-it; an empty value asks for the instruments holding no value for that attribute. A watchlist name
-or an attribute id the file does not have is a `400` naming what the file does have, not an
+it; an empty value asks for the instruments holding no value for that attribute. A watchlist name, a
+class id or an attribute id the file does not have is a `400` naming what the file does have, not an
 empty list, and an attribute whose value this API never hands out (an image) cannot be asked about.
 
 The trades (`GET .../trades`, `GET .../instruments/{uuid}/trades`) take the same `cursor` and

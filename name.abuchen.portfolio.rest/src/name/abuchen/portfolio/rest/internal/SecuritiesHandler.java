@@ -67,15 +67,15 @@ public final class SecuritiesHandler
 
     /**
      * How a caller narrows an instrument list beyond the free-text {@code query}:
-     * to the vehicles one watchlist holds, or to
+     * to the vehicles one watchlist holds, to those assigned to one class, or to
      * those carrying one value for a custom attribute. Keys of {@code attributes}
      * are attribute ids as {@code pp_list_attribute_types} gives them, values the
      * raw text of the parameter - a query string carries text and nothing else.
      */
-    public record Filters(String watchlist, Map<String, String> attributes)
+    public record Filters(String watchlist, String classification, Map<String, String> attributes)
     {
         /** nothing narrowed at all */
-        public static final Filters NONE = new Filters(null, Map.of());
+        public static final Filters NONE = new Filters(null, null, Map.of());
     }
 
     /** the narrowing a request names, read out of its query parameters */
@@ -93,7 +93,7 @@ public final class SecuritiesHandler
             attributes.put(entry.getKey().substring(ATTRIBUTE_PARAMETER.length()), entry.getValue());
         }
 
-        return new Filters(request.queryParam("watchlist"), attributes); //$NON-NLS-1$
+        return new Filters(request.queryParam("watchlist"), request.queryParam("classification"), attributes); //$NON-NLS-1$ //$NON-NLS-2$
     }
 
     /**
@@ -186,7 +186,7 @@ public final class SecuritiesHandler
      * is not counted in {@code total} either.
      * <p/>
      * Every criterion is validated against the file before anything is answered -
-     * a watchlist the file does not hold and an
+     * a watchlist the file does not hold, a class id it does not define and an
      * attribute id it does not declare are refusals, not empty results, because
      * an empty answer to a question about something that does not exist reads as
      * "none of your instruments match" and sends the caller off looking elsewhere.
@@ -259,6 +259,28 @@ public final class SecuritiesHandler
                 // application wrote: an instrument counts if any of them holds it
                 criteria.add(new Criterion("watchlist=" + named, //$NON-NLS-1$
                                 security -> lists.stream().anyMatch(list -> list.getSecurities().contains(security))));
+            }
+        }
+
+        if (filters.classification() != null)
+        {
+            var id = filters.classification().strip();
+            var classes = client.getTaxonomies().stream() //
+                            .flatMap(taxonomy -> taxonomy.getAllClassifications().stream()) //
+                            .filter(classification -> id.equals(classification.getId())) //
+                            .toList();
+            if (id.isEmpty() || classes.isEmpty())
+            {
+                errors.add(new ApiException.FieldError("classification", "invalid-value", //$NON-NLS-1$ //$NON-NLS-2$
+                                "no class of this file has the id \"" + id //$NON-NLS-1$
+                                                + "\"; pp_list_taxonomies gives the classes and their ids"));
+            }
+            else
+            {
+                criteria.add(new Criterion("classification=" + id, security -> classes.stream() //
+                                .anyMatch(classification -> classification.getAssignments().stream().anyMatch(
+                                                assignment -> security.getUUID()
+                                                                .equals(assignment.getInvestmentVehicle().getUUID())))));
             }
         }
 

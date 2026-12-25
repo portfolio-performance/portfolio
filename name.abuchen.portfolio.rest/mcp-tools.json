@@ -33,7 +33,7 @@
       "operationId": "listInstruments",
       "method": "GET",
       "pathTemplate": "/v1/files/{file}/instruments",
-      "description": "List every instrument in a file — what the application itself labels a *security*: stocks, funds, bonds, crypto, and currency-less series such as an index. Each entry is the complete record, identical to what pp_get_instrument returns, including any custom attributes that are set.\n\nThis is how a name, ISIN, WKN or ticker becomes the `uuid` that every other instrument tool requires - pass `query` for the ones whose name, ISIN, WKN or ticker symbol it matches, `watchlist` for the members of one list, and `attributes` for those carrying one value for a custom attribute; every narrowing that is given has to hold. A large file holds more instruments than one answer can carry: the list comes back one page at a time, and `page.nextCursor` says where the next one starts.",
+      "description": "List every instrument in a file — what the application itself labels a *security*: stocks, funds, bonds, crypto, and currency-less series such as an index. Each entry is the complete record, identical to what pp_get_instrument returns, including any custom attributes that are set.\n\nThis is how a name, ISIN, WKN or ticker becomes the `uuid` that every other instrument tool requires - pass `query` for the ones whose name, ISIN, WKN or ticker symbol it matches, `watchlist` for the members of one list, `classification` for those assigned to one class, and `attributes` for those carrying one value for a custom attribute; every narrowing that is given has to hold. A large file holds more instruments than one answer can carry: the list comes back one page at a time, and `page.nextCursor` says where the next one starts.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -50,6 +50,11 @@
             "type": "string",
             "minLength": 1,
             "description": "Only the instruments one watchlist holds, spelled exactly as pp_list_watchlists names it - a list has no uuid. A name the file does not have is refused, naming the lists it does: an empty answer about a list that does not exist would read as none of my instruments are in it and send the tool looking elsewhere. Combine with `query`, `classification` or `attributes` - every narrowing given has to hold."
+          },
+          "classification": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Only the instruments assigned to one class, by its `class` id from the `classes` of pp_list_taxonomies. An id no class of the file has is refused. Where several taxonomies define one id, an instrument counts if any of them assigns it there."
           },
           "attributes": {
             "type": "object",
@@ -99,6 +104,11 @@
           "arg": "watchlist",
           "where": "query",
           "wire": "watchlist"
+        },
+        {
+          "arg": "classification",
+          "where": "query",
+          "wire": "classification"
         },
         {
           "arg": "attributes",
