@@ -10,6 +10,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ import java.util.regex.Pattern;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.SecurityCache;
 import name.abuchen.portfolio.model.AccountTransaction;
@@ -314,8 +316,33 @@ public class XTBCSVExtractor implements Extractor
                 items.add(new TransactionItem(transaction));
                 break;
             default:
-                throw new IllegalArgumentException("Unsupported transaction type: " + type);
+                // show the row in the import wizard instead of dropping it
+                items.add(createFailureItem(type, date, currency, signedAmount, note, source,
+                                MessageFormat.format(Messages.XTBCSVMsgUnsupportedTransactionType, type)));
+                break;
         }
+    }
+
+    private Item createFailureItem(String type, LocalDateTime date, String currency, long signedAmount, String note,
+                    String source, String message)
+    {
+        var transaction = new AccountTransaction();
+        transaction.setType(signedAmount >= 0 ? AccountTransaction.Type.DEPOSIT : AccountTransaction.Type.REMOVAL);
+        transaction.setDateTime(date);
+        transaction.setCurrencyCode(currency);
+        transaction.setAmount(Math.abs(signedAmount));
+        transaction.setNote(note);
+        transaction.setSource(source);
+        var item = new TransactionItem(transaction)
+        {
+            @Override
+            public String getTypeInformation()
+            {
+                return type;
+            }
+        };
+        item.setFailureMessage(message);
+        return item;
     }
 
     private Security lookupSecurity(CSVRecord record, Columns columns, String currency, SecurityCache securityCache)
