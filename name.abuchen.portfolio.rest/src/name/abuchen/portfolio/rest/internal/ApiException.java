@@ -123,6 +123,28 @@ public class ApiException extends RuntimeException
     }
 
     /**
+     * The user looked at the change and refused it. That is an answer, not a
+     * failure to reach the application: nothing will change by asking again, so
+     * this carries no {@code Retry-After}.
+     */
+    public static ApiException writeDeclined(String detail)
+    {
+        return new ApiException(403, "write-declined", "Refused by the user in the application", detail, //$NON-NLS-1$ //$NON-NLS-2$
+                        List.of(), Map.of());
+    }
+
+    /**
+     * Nobody answered - the prompt expired while the user was away. Nothing was
+     * changed, so this is retryable, unlike a refusal.
+     */
+    public static ApiException writeUnanswered(String operation)
+    {
+        return new ApiException(423, "write-unanswered", "The user did not answer in time", //$NON-NLS-1$ //$NON-NLS-2$
+                        operation + " was not applied: the request to approve it expired", //$NON-NLS-1$
+                        List.of(), Map.of("Retry-After", "5")); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    /**
      * The UI thread did not take the request on within the deadline, so it was
      * not executed and never will be. Refused rather than waited: a request
      * parked on a busy UI thread (a long repaint, a slow job running there)
