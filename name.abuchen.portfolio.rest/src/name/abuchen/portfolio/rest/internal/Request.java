@@ -21,11 +21,32 @@ import java.util.TreeMap;
  * client accepts a stream, and which session it belongs to - with lower-case
  * names. {@code progress} is what the request reports while it runs, and how it
  * learns that the caller gave up; {@link Progress#NONE} for every REST request.
+ * <p/>
+ * {@code caller} is the client whose token the request carried, or null when it
+ * carried none the server knows. A write is approved for one client and not for
+ * whoever happens to hold another token, so the approval has to know who asks.
  */
 public record Request(String method, String path, Map<String, String> pathParams, Map<String, String> queryParams,
                 byte[] body, Authorization authorization, String userAgent, Map<String, String> headers,
-                Progress progress)
+                Progress progress, Caller caller)
 {
+    /**
+     * The client a valid token belongs to: its id, which outlives a rename, and
+     * the name the user approved it under, for the prompt.
+     */
+    public record Caller(String id, String name)
+    {
+        /** a valid token whose client the server cannot name - the tests' fixed token */
+        public static final Caller UNNAMED = new Caller("", null); //$NON-NLS-1$
+    }
+
+    public Request(String method, String path, Map<String, String> pathParams, Map<String, String> queryParams,
+                    byte[] body, Authorization authorization, String userAgent, Map<String, String> headers,
+                    Progress progress)
+    {
+        this(method, path, pathParams, queryParams, body, authorization, userAgent, headers, progress, null);
+    }
+
     public Request(String method, String path, Map<String, String> pathParams, Map<String, String> queryParams,
                     byte[] body, Authorization authorization, String userAgent)
     {
@@ -69,7 +90,7 @@ public record Request(String method, String path, Map<String, String> pathParams
     public Request withProgress(Progress newProgress)
     {
         return new Request(method, path, pathParams, queryParams, body, authorization, userAgent, headers,
-                        newProgress);
+                        newProgress, caller);
     }
 
     public String pathParam(String name)
