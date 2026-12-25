@@ -281,6 +281,12 @@ a result, never both. `warnings` is always present, empty when nothing failed, s
 wrong" is distinguishable from "this endpoint cannot report problems". **A client that ignores
 `warnings` reads a partial list as a complete one.**
 
+**A trade can count transactions booked ahead.** Trades are matched over every transaction, as in
+the application's trades view, while an open trade is valued at the price of `valuationDate`. A trade
+with transactions dated after it — a savings plan booked ahead — carries
+`transactionsAfterValuationDate`: its shares and values are those after the last of them, not the
+position held today, which `GET .../holdings` gives.
+
 ## Query parameters are strict
 
 An endpoint accepts only the query parameters documented for it, and one that documents none accepts
