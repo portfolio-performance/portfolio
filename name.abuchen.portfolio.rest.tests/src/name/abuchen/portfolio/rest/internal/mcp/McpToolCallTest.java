@@ -36,6 +36,7 @@ import name.abuchen.portfolio.rest.ApiRoutes;
 import name.abuchen.portfolio.rest.ClientStore;
 import name.abuchen.portfolio.rest.FileAccessRegistry;
 import name.abuchen.portfolio.rest.PairingService;
+import name.abuchen.portfolio.rest.internal.Paging;
 import name.abuchen.portfolio.rest.internal.Request;
 import name.abuchen.portfolio.rest.internal.Router;
 import name.abuchen.portfolio.rest.testsupport.FakeHost;
@@ -432,6 +433,59 @@ public class McpToolCallTest
         assertThat(fitted, containsString("TRUNCATED"));
         assertThat(fitted, containsString("ask a narrower question"));
         assertThat(fitted, containsString("more positions than fit in one answer"));
+    }
+
+    /**
+     * The same for the answer that measured too large on a real file: the
+     * watchlists with their instruments. They page by their place in the file, so
+     * what is too big goes out as a page of whole lists with a cursor - not a list
+     * cut in half, and not a run of lists silently absent.
+     */
+    @Test
+    public void testAnOversizedWatchlistsAnswerComesBackAsAPage()
+    {
+        var tool = McpTools.byName("pp_list_watchlists").orElseThrow();
+
+        var items = new JsonArray();
+        for (int ii = 0; ii < 60; ii++)
+        {
+            var watchlist = new JsonObject();
+            watchlist.addProperty("name", "Beobachtung " + ii);
+            watchlist.addProperty("instrumentCount", 20);
+
+            var instruments = new JsonArray();
+            for (int jj = 0; jj < 20; jj++)
+            {
+                var instrument = new JsonObject();
+                instrument.addProperty("uuid", String.format("00000000-0000-0000-0000-%012d", jj));
+                instrument.addProperty("name", "Instrument " + jj + " der Liste " + ii);
+                instruments.add(instrument);
+            }
+            watchlist.add("instruments", instruments);
+            watchlist.addProperty("cursor", Paging.encode(Paging.Kind.WATCHLISTS, "scope",
+                            String.format("%03d|Beobachtung %d", Integer.valueOf(ii), Integer.valueOf(ii))));
+            items.add(watchlist);
+        }
+        var payload = new JsonObject();
+        payload.add("items", items);
+
+        var fitted = McpEndpoint.fit(tool, JsonParser.parseString("{\"file\":\"sample\"}").getAsJsonObject(),
+                        payload, McpEndpoint.MAX_RESULT_CHARS);
+
+        assertThat(fitted.length(), is(lessThanOrEqualTo(McpEndpoint.MAX_RESULT_CHARS)));
+        assertThat(fitted, not(containsString("TRUNCATED")));
+        assertThat(fitted, containsString("One page of a list of 60"));
+        assertThat(fitted, containsString("nextCursor"));
+        assertThat(fitted, containsString("\"total\":60"));
+
+        // the page holds some of the lists and never part of one: what it holds of
+        // a list is all of it - the guidance comes first, so the body follows the
+        // last blank line
+        var body = fitted.substring(fitted.lastIndexOf("\n\n") + 2);
+        var rows = JsonParser.parseString(body).getAsJsonObject() //
+                        .get("items").getAsJsonObject().get("rows").getAsJsonArray();
+        assertThat(rows.size(), greaterThan(1));
+        assertThat(rows.size(), lessThan(60));
     }
 
     /**

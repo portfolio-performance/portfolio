@@ -1117,6 +1117,9 @@ public final class McpEnvelope
                             + "currently held.";
             case "pp_list_holdings" -> "This portfolio has more positions than fit in one answer. Ask the user which "
                             + "part of it they mean, and use pp_get_instrument for individual positions.";
+            case "pp_list_watchlists" -> "The instruments carried along with the lists are what makes this answer "
+                            + "large, and one list is never split across pages: page the lists themselves with `limit` "
+                            + "and `page.nextCursor`. `instrument` narrows to the lists holding one instrument.";
             case "pp_list_instrument_performance" -> "This report has more instruments than fit in one answer. What "
                             + "dominates the size is the number of instruments, not the metric groups - each instrument "
                             + "carries a handful of figures whatever is asked for: shorten the interval, or use "

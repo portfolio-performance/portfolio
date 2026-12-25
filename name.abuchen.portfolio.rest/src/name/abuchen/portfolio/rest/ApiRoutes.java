@@ -49,6 +49,7 @@ import name.abuchen.portfolio.rest.internal.SecuritiesHandler;
 import name.abuchen.portfolio.rest.internal.TradesHandler;
 import name.abuchen.portfolio.rest.internal.TransactionsHandler;
 import name.abuchen.portfolio.rest.internal.VersionHandler;
+import name.abuchen.portfolio.rest.internal.WatchlistsHandler;
 import name.abuchen.portfolio.rest.internal.mcp.McpEndpoint;
 import name.abuchen.portfolio.rest.spi.HostApplication;
 import name.abuchen.portfolio.rest.spi.OpenFile;
@@ -442,6 +443,16 @@ public final class ApiRoutes
         // asking for any of the larger reports
         router.add("GET", "/v1/files/{file}/info", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
                         (client, req) -> FileInfoHandler.info(client)));
+
+        // the named baskets of instruments: how full each one is, and which of
+        // them holds one instrument. Paged by their place in the file, because
+        // their contents are what makes this answer larger than one result.
+        router.add("GET", "/v1/files/{file}/watchlists", readFile(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+                        (resolved, req) -> WatchlistsHandler.list(resolved.file().getClient(), //$NON-NLS-1$
+                                        resolved.file().getPath(), req.queryParam("instrument"), //$NON-NLS-1$
+                                        req.queryParam("withInstruments"), req.queryParam("cursor"), //$NON-NLS-1$ //$NON-NLS-2$
+                                        req.queryParam("limit"))), //$NON-NLS-1$
+                        "instrument", "withInstruments", "cursor", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 
         router.add("GET", "/v1/files/{file}/performance", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, PerformanceHandler.list(context.client(),

@@ -95,7 +95,19 @@ public record Paging(boolean given, String scope, String after, Integer limit)
          * the order of the bookings; the uuid of a booking never repeats, and
          * the two sides of a transfer are two bookings with two uuids.
          */
-        TRANSACTIONS("x", Pattern.compile("\\d{4}-\\d{2}-\\d{2}\\|\\d{2}:\\d{2}:\\d{2}\\|[^|]+")); //$NON-NLS-1$
+        TRANSACTIONS("x", Pattern.compile("\\d{4}-\\d{2}-\\d{2}\\|\\d{2}:\\d{2}:\\d{2}\\|[^|]+")), //$NON-NLS-1$
+
+        /**
+         * the place a watchlist holds in the file, then its name. A watchlist is
+         * the one thing of the file with no uuid, so its name is all a key of it
+         * could be - but a hand-edited file can hold two lists of one name, and
+         * a key that repeats would hide one of them from any page after it. The
+         * place in front tells them apart and keeps a paged answer in the order
+         * the application shows its lists. A list renamed, added or removed
+         * before the cursor moves the others, as a re-sorted branch does for the
+         * classes of a taxonomy.
+         */
+        WATCHLISTS("w", Pattern.compile("\\d{3}\\|(?s).+")); //$NON-NLS-1$
 
         private final String tag;
         private final Pattern key;

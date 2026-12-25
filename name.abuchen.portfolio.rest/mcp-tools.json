@@ -615,6 +615,76 @@
       ]
     },
     {
+      "name": "pp_list_watchlists",
+      "operationId": "listWatchlists",
+      "method": "GET",
+      "pathTemplate": "/v1/files/{file}/watchlists",
+      "description": "The watchlists of a file: named baskets of instruments that the application quotes together. A watchlist is not an account and holds nothing - it is a selection of names, the answer to which instruments one keeps an eye on - and it is the one thing in a file without an identifier: `name` is all a reader can quote back, and no uuid anywhere points at a list.\n\nBy default each list only says how full it is (`instrumentCount`); `withInstruments=true` adds the instruments as `{uuid, name}` pairs - and a working list carries several hundred of them, so this list is paged like the others: `limit` lists, `page.total` as many as the file holds, `page.nextCursor` where the next page starts. One list is one item of a page, contents and all, so a page never ends inside a list. Paged, the lists come in the order of the file rather than by name, because a file can hold two lists of one name and a cursor has to tell them apart. For the members of one list, `pp_list_instruments` with `watchlist` set to its name is the narrower question. `instrument` narrows to the lists holding that one instrument - how to ask where a name is kept without pulling every list of the file along.\n\nA watchlist says nothing about ownership: an instrument can be watched without being held, and held without being watched. What is owned and what it is worth is `pp_list_holdings`. When nothing comes back, `empty` says whether the file has no watchlists at all or only none holding what was asked for - two different answers that an empty list cannot tell apart.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "instrument": {
+            "type": "string",
+            "description": "Only the lists holding this one instrument, as its `uuid` from pp_list_instruments. The answer then names the lists, not just the instrument."
+          },
+          "withInstruments": {
+            "type": "boolean",
+            "description": "Whether each list also carries the instruments it holds. Off by default: a working list holds several hundred, and `instrumentCount` states the size either way."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Where a page of lists continues: `page.nextCursor` of the page before, exactly as given. Omit it to start at the first. Only good for the same file and the same `instrument` narrowing; a list renamed, added or removed before the cursor moves the others, as a class reordered in a taxonomy does."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "At most this many watchlists. A list is one item of a page, contents and all, so a page never breaks one up. Omit it for as many as fit in one answer."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "instrument",
+          "where": "query",
+          "wire": "instrument"
+        },
+        {
+          "arg": "withInstruments",
+          "where": "query",
+          "wire": "withInstruments"
+        },
+        {
+          "arg": "cursor",
+          "where": "query",
+          "wire": "cursor"
+        },
+        {
+          "arg": "limit",
+          "where": "query",
+          "wire": "limit"
+        }
+      ]
+    },
+    {
       "name": "pp_list_investment_plans",
       "operationId": "listInvestmentPlans",
       "method": "GET",
