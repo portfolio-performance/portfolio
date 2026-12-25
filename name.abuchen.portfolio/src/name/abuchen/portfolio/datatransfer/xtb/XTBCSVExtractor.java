@@ -86,8 +86,8 @@ public class XTBCSVExtractor implements Extractor
                 return items;
             }
 
-            var interestTaxes = matchInterestTaxes(records, columns);
-            var matchedTaxes = new HashSet<>(interestTaxes.values());
+            var taxes = matchInterestTaxes(records, columns);
+            var matchedTaxes = new HashSet<>(taxes.values());
             var internalTransfers = matchInternalTransfers(records, columns);
             for (int index = 5; index < records.size(); index++)
             {
@@ -95,16 +95,14 @@ public class XTBCSVExtractor implements Extractor
                 if ("Total".equals(value(record, 0)) || matchedTaxes.contains(record)
                                 || internalTransfers.contains(record))
                     continue;
-                try
-                {
-                    process(record, interestTaxes.get(record), columns, currency, securityCache, inputFile.getName(),
-                                    items);
-                }
-                catch (RuntimeException e)
-                {
-                    errors.add(new IllegalArgumentException(
-                                    "XTB CSV line " + record.getRecordNumber() + ": " + e.getMessage(), e));
-                }
+                var tax = taxes.get(record);
+                var processed = tryProcess(record, tax, columns, currency, securityCache, inputFile.getName(), items,
+                                errors);
+
+                // the paired tax must not get lost if its interest cannot be
+                // imported
+                if (!processed && tax != null)
+                    tryProcess(tax, null, columns, currency, securityCache, inputFile.getName(), items, errors);
             }
         }
         catch (IOException e)
@@ -113,6 +111,22 @@ public class XTBCSVExtractor implements Extractor
         }
 
         return items;
+    }
+
+    private boolean tryProcess(CSVRecord record, CSVRecord matchedTax, Columns columns, String currency,
+                    SecurityCache securityCache, String source, List<Item> items, List<Exception> errors)
+    {
+        try
+        {
+            process(record, matchedTax, columns, currency, securityCache, source, items);
+            return true;
+        }
+        catch (RuntimeException e)
+        {
+            errors.add(new IllegalArgumentException(
+                            "XTB CSV line " + record.getRecordNumber() + ": " + e.getMessage(), e));
+            return false;
+        }
     }
 
     private Map<CSVRecord, CSVRecord> matchInterestTaxes(List<CSVRecord> records, Columns columns)
@@ -231,7 +245,7 @@ public class XTBCSVExtractor implements Extractor
         return true;
     }
 
-    private void process(CSVRecord record, CSVRecord interestTax, Columns columns, String currency,
+    private void process(CSVRecord record, CSVRecord matchedTax, Columns columns, String currency,
                     SecurityCache securityCache, String source, List<Item> items)
     {
         var type = value(record, 0);
@@ -285,9 +299,9 @@ public class XTBCSVExtractor implements Extractor
                 transaction.setDateTime(date);
                 transaction.setCurrencyCode(currency);
                 transaction.setAmount(amount);
-                if (interestTax != null)
+                if (matchedTax != null)
                 {
-                    var tax = Math.abs(parseDecimal(value(interestTax, columns.amount()).replace(',', '.'),
+                    var tax = Math.abs(parseDecimal(value(matchedTax, columns.amount()).replace(',', '.'),
                                     Values.Amount.factor()));
                     if (tax > amount)
                         throw new IllegalArgumentException("Interest tax exceeds interest");
