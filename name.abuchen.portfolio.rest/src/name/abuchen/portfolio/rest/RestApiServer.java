@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -18,6 +19,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -97,7 +99,7 @@ public class RestApiServer
     }
 
     private final int port;
-    private final Predicate<String> tokenValidator;
+    private final Function<String, Optional<Request.Caller>> tokenResolver;
     private final Router router;
     private final Semaphore permits;
     private final Semaphore refusals;
@@ -135,6 +137,18 @@ public class RestApiServer
                         TimeUnit.SECONDS.toMillis(IO_DEADLINE_SECONDS));
     }
 
+    /**
+     * As above, with the clients of the store: every request then carries the
+     * client its token belongs to, which is what a write is approved for.
+     */
+    public RestApiServer(int port, ClientStore clients, Router router)
+    {
+        this(port, router, RestApiLimits.maxConcurrentRequests(), TimeUnit.SECONDS.toMillis(IO_DEADLINE_SECONDS),
+                        MAX_CONCURRENT_REFUSALS,
+                        token -> clients.authenticate(token)
+                                        .map(client -> new Request.Caller(client.id(), client.name())));
+    }
+
     /** for tests: a smaller bound and a shorter watchdog than any real client should see */
     /* package */ RestApiServer(int port, Predicate<String> tokenValidator, Router router, int maxConcurrentRequests,
                     long ioDeadlineMillis)
@@ -145,8 +159,15 @@ public class RestApiServer
     /* package */ RestApiServer(int port, Predicate<String> tokenValidator, Router router, int maxConcurrentRequests,
                     long ioDeadlineMillis, int maxConcurrentRefusals)
     {
+        this(port, router, maxConcurrentRequests, ioDeadlineMillis, maxConcurrentRefusals,
+                        token -> tokenValidator.test(token) ? Optional.of(Request.Caller.UNNAMED) : Optional.empty());
+    }
+
+    private RestApiServer(int port, Router router, int maxConcurrentRequests, long ioDeadlineMillis,
+                    int maxConcurrentRefusals, Function<String, Optional<Request.Caller>> tokenResolver)
+    {
         this.port = port;
-        this.tokenValidator = tokenValidator;
+        this.tokenResolver = tokenResolver;
         this.router = router;
         this.permits = new Semaphore(maxConcurrentRequests);
         this.refusals = new Semaphore(maxConcurrentRefusals);
@@ -321,7 +342,7 @@ public class RestApiServer
                 // auth exemption must compare against - /mcp/ routes to the MCP
                 // handler and would otherwise be refused before it can negotiate
                 var path = normalizePath(exchange.getRequestURI().getPath());
-                var authorization = checkAuthorization(exchange, path);
+                var presented = checkAuthorization(exchange, path);
 
                 var match = router.match(exchange.getRequestMethod(), path);
 
@@ -344,9 +365,9 @@ public class RestApiServer
                     return;
 
                 var request = new Request(exchange.getRequestMethod(), path, match.pathParams(),
-                                Request.parseQuery(exchange.getRequestURI().getRawQuery()), body, authorization,
-                                exchange.getRequestHeaders().getFirst("User-Agent"), forwardedHeaders(exchange), //$NON-NLS-1$
-                                Progress.NONE);
+                                Request.parseQuery(exchange.getRequestURI().getRawQuery()), body,
+                                presented.authorization(), exchange.getRequestHeaders().getFirst("User-Agent"), //$NON-NLS-1$
+                                forwardedHeaders(exchange), Progress.NONE, presented.caller());
                 response = match.handler().handle(request);
             }
             catch (ApiException e)
@@ -538,7 +559,7 @@ public class RestApiServer
      * here either. A token-free {@code initialize} is answered, not refused,
      * and only the handler knows whether the call needed a token.
      */
-    private Request.Authorization checkAuthorization(HttpExchange exchange, String path)
+    private Presented checkAuthorization(HttpExchange exchange, String path)
     {
         var header = exchange.getRequestHeaders().getFirst("Authorization"); //$NON-NLS-1$
 
@@ -548,14 +569,15 @@ public class RestApiServer
         var bearer = header != null && header.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length());
         var token = bearer ? header.substring(BEARER_PREFIX.length()).trim() : null;
 
-        if (token != null && tokenValidator.test(token))
-            return Request.Authorization.VALID;
+        var caller = token != null ? tokenResolver.apply(token) : Optional.<Request.Caller>empty();
+        if (caller.isPresent())
+            return new Presented(Request.Authorization.VALID, caller.get());
 
         var authorization = token != null ? Request.Authorization.INVALID
                         : header != null ? Request.Authorization.WRONG_SCHEME : Request.Authorization.MISSING;
 
         if (isAuthExempt(path) || RestApiConstants.MCP_ENDPOINT.equals(path))
-            return authorization;
+            return new Presented(authorization, null);
 
         // a wrong token never becomes an entry in the client list, so this
         // record is the only trace the user will have of it
@@ -563,6 +585,11 @@ public class RestApiServer
                 token != null, reasonOf(authorization));
 
         throw ApiException.unauthorized();
+    }
+
+    /** what the request presented, and the client behind it when the token is valid */
+    private record Presented(Request.Authorization authorization, Request.Caller caller)
+    {
     }
 
     /** the same three faults, spelled for the preference page */

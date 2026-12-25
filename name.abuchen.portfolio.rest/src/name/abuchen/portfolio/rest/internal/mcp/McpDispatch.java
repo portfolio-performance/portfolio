@@ -40,6 +40,16 @@ public final class McpDispatch
     public static Response call(Router router, McpTool tool, JsonObject arguments, Progress progress)
                     throws Exception
     {
+        return call(router, tool, arguments, progress, null);
+    }
+
+    /**
+     * As above, on behalf of that client: a write is approved for the client
+     * that asked, so the routed request has to carry it.
+     */
+    public static Response call(Router router, McpTool tool, JsonObject arguments, Progress progress,
+                    Request.Caller caller) throws Exception
+    {
         var path = tool.pathTemplate();
         var query = new LinkedHashMap<String, String>();
         var body = new JsonObject();
@@ -102,13 +112,13 @@ public final class McpDispatch
             query.put("cursor", ""); //$NON-NLS-1$ //$NON-NLS-2$
 
         return route(router, tool.method(), path, query,
-                        takesBody ? body.toString().getBytes(StandardCharsets.UTF_8) : new byte[0], progress);
+                        takesBody ? body.toString().getBytes(StandardCharsets.UTF_8) : new byte[0], progress, caller);
     }
 
     /** the shared files, for disambiguating a 404: a call in this process, not an HTTP round trip */
     public static List<McpExplain.FileSummary> listFiles(Router router) throws Exception
     {
-        var response = route(router, "GET", "/v1/files", Map.of(), new byte[0], Progress.NONE); //$NON-NLS-1$ //$NON-NLS-2$
+        var response = route(router, "GET", "/v1/files", Map.of(), new byte[0], Progress.NONE, null); //$NON-NLS-1$ //$NON-NLS-2$
         var payload = JsonParser.parseString(new String(response.body(), StandardCharsets.UTF_8));
 
         var files = new ArrayList<McpExplain.FileSummary>();
@@ -124,15 +134,14 @@ public final class McpDispatch
     }
 
     private static Response route(Router router, String method, String path, Map<String, String> query, byte[] body,
-                    Progress progress) throws Exception
+                    Progress progress, Request.Caller caller) throws Exception
     {
         var match = router.match(method, path);
         // the request counts as authenticated, and a /v1 route never consults
-        // the flag anyway. It does not carry *which* client called: once tokens
-        // can be restricted, the caller must be passed through here, or every
-        // tool call bypasses the check
+        // the flag anyway. It carries the client that called, because a write is
+        // approved for that client and no other
         return match.handler().handle(new Request(method, path, match.pathParams(), query, body,
-                        Request.Authorization.VALID, null, Map.of(), progress));
+                        Request.Authorization.VALID, null, Map.of(), progress, caller));
     }
 
     /** the value as the wire wants it, without JSON quoting around a string */
