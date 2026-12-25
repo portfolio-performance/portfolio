@@ -106,8 +106,16 @@ named by the `referenceCashAccount` field.
 ## Endpoints
 
 All list responses are an envelope — `{"items": [...]}`, never a bare array — so that fields beside
-`items` can be added later without breaking clients. A list response is always complete: v1 has no
-pagination and will not start truncating results. Any later paging must be opt-in by the caller.
+`items` can be added later without breaking clients. A list response is complete unless the caller
+asks for a page: `cursor` and `limit` on the instruments are opt-in, and only a
+response to them carries `page` — `limit` (or `null`), `total` and `nextCursor` (`null` on the last
+page) — and a `cursor` on every item. An empty `cursor` asks for the first page; a page continues
+after the key of the cursor it was given. Paged, a list is in an order of keys that an edit
+elsewhere does not change — instruments by `uuid` — so an item added or
+removed between two pages does not shift the others: every item that stays in the list for the
+whole walk comes exactly once. An item added before the cursor comes only with a new walk from the
+first page. A cursor is good only for its own list — the same file and the same `query` — and is refused as
+`invalid-value` otherwise. REST never truncates.
 
 ### `GET /v1/files` — the files you may address
 
@@ -136,6 +144,9 @@ set — for `note` on cash and investment accounts too. A value that is set is r
 `?query=` narrows the list to the instruments it finds: a name that contains it, or an ISIN, WKN or
 ticker symbol equal to it — ignoring case and surrounding whitespace. A large file holds more
 instruments than one MCP answer carries, so this is how a client gets from a name to a `uuid`. A
+blank `query` is a `400`. `?cursor=` and `?limit=` return one page of the list, in the order of the
+`uuid`; without them the list is in the file's order.
+
 
 ### `PATCH /v1/files/{file}/instruments/{uuid}`
 

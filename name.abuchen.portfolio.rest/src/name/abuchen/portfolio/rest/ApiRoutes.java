@@ -324,9 +324,11 @@ public final class ApiRoutes
 
         router.add("GET", "/v1/files", onUiThread(ui, true, files::list)); //$NON-NLS-1$ //$NON-NLS-2$
 
-        router.add("GET", "/v1/files/{file}/instruments", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
-                        (client, req) -> SecuritiesHandler.list(client, req.queryParam("query"))), //$NON-NLS-1$
-                        "query"); //$NON-NLS-1$
+        router.add("GET", "/v1/files/{file}/instruments", readFile(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+                        (resolved, req) -> SecuritiesHandler.list(resolved.file().getClient(),
+                                        resolved.access().uuid(), req.queryParam("query"), //$NON-NLS-1$
+                                        req.queryParam("cursor"), req.queryParam("limit"))), //$NON-NLS-1$ //$NON-NLS-2$
+                        "query", "cursor", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
         // literal sub-collection: the Router prefers it over the {uuid} route
         // because it has fewer placeholders, whatever the registration order
         router.add("GET", "/v1/files/{file}/instruments/attribute-types", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
@@ -674,9 +676,16 @@ public final class ApiRoutes
     private static Router.Handler read(FileResolver resolver, UiThread ui,
                     BiFunction<Client, Request, JsonElement> body)
     {
+        return readFile(resolver, ui, (resolved, request) -> body.apply(resolved.file().getClient(), request));
+    }
+
+    /** as {@link #read}, for a body that needs the resolved file itself - its id, say */
+    private static Router.Handler readFile(FileResolver resolver, UiThread ui,
+                    BiFunction<FileResolver.ResolvedFile, Request, JsonElement> body)
+    {
         return request -> Response.json(200, uiExecBounded(ui.host(), () -> {
             var resolved = resolver.resolve(request.pathParam("file")); //$NON-NLS-1$
-            return body.apply(resolved.file().getClient(), request);
+            return body.apply(resolved, request);
         }, ui.deadline(), true));
     }
 

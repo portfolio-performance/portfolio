@@ -461,8 +461,14 @@ paths:
         A large file can hold hundreds of instruments; `query` is how a client
         gets from a name, ISIN, WKN or ticker symbol to the `uuid` without
         reading them all.
+
+        With `cursor` or `limit` the response is one page of that list, in
+        the order of the instruments' `uuid`, and says in `page` how to go on.
+        Without either, the whole list in the file's order.
       parameters:
         - $ref: "#/components/parameters/InstrumentQuery"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: The instruments in the file
@@ -472,6 +478,8 @@ paths:
                 type: object
                 required: [items]
                 properties:
+                  page:
+                    $ref: "#/components/schemas/Page"
                   items:
                     type: array
                     items:
@@ -1628,6 +1636,30 @@ components:
       schema:
         type: string
         format: date
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: |
+        Where a page continues: the `page.nextCursor` of the page before, or
+        the `cursor` of any item of a page - the page then starts after that
+        item. Empty for the first page. Opaque, and only good for the list it
+        came from: the same file and the same `query` - `invalid-value`
+        otherwise, as for a cursor this API did not write. With `cursor` or
+        `limit` the response carries `page`, and every item its `cursor`.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: |
+        At most this many items. Omit it for every item after `cursor`. A
+        whole number of at least 1 (`invalid-value` otherwise). With `cursor`
+        or `limit` the response carries `page`.
+      schema:
+        type: integer
+        minimum: 1
     TradeGrouping:
       name: grouping
       in: query
@@ -1758,8 +1790,6 @@ components:
         fxStaleRates:
           $ref: "#/components/schemas/FxStaleRates"
           description: |
-            Like `fxWarnings`, for every trade matched, also one that `status`
-            leaves out of `items`.
             Like `fxWarnings`, for every trade matched, also one that `status`,
             `from` or `to` leaves out of `items`.
         warnings:
@@ -1775,6 +1805,30 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Trade"
+
+    Page:
+      type: object
+      description: |
+        How a paged list goes on - present only when the request named
+        `cursor` or `limit`. A paged list is in an order of keys that an edit
+        elsewhere in the file does not change: instruments by `uuid`. A page continues
+        after the key of its cursor, so an item added or removed between two
+        pages does not shift the others: every item that stays in the list for
+        the whole walk comes exactly once. An item added before the cursor comes
+        only with a new walk from the first page.
+      required: [limit, total, nextCursor]
+      properties:
+        limit:
+          type: [integer, "null"]
+          description: The `limit` asked for, or `null` for none.
+        total:
+          type: integer
+          description: How many items the whole list holds.
+        nextCursor:
+          type: [string, "null"]
+          description: |
+            The `cursor` for the next page - the cursor of this page's last
+            item - or `null` when this is the last one.
 
     TradeWarning:
       type: object
@@ -2032,6 +2086,11 @@ components:
       properties:
         uuid:
           type: string
+        cursor:
+          type: string
+          description: |
+            Only in a paged list: the `cursor` for the page that continues
+            after this item.
         name:
           type: string
         currencyCode:
