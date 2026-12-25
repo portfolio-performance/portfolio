@@ -94,12 +94,6 @@ public class FakeHost implements HostApplication
         this.uiThreadGate = gate;
     }
 
-    /** how many callables actually ran on the UI thread */
-    public int callablesRun()
-    {
-        return callablesRun.get();
-    }
-
     /**
      * How many callables were handed to the UI thread, run or not - what a
      * test waits for to know that a request has reached the UI thread
@@ -107,6 +101,12 @@ public class FakeHost implements HostApplication
     public int callablesQueued()
     {
         return callablesQueued.get();
+    }
+
+    /** how many callables actually ran on the UI thread */
+    public int callablesRun()
+    {
+        return callablesRun.get();
     }
 
     /** the first exception a callable on the UI thread raised, if any */

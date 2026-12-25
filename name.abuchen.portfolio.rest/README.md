@@ -73,11 +73,15 @@ operations above as named tools. Point a client at `http://127.0.0.1:5712/mcp` a
 `Authorization: Bearer …` header — **Add client** assembles both, at the one moment the token
 exists. Same switch, same port, same tokens; there is nothing extra to install.
 
-- **No session.** No `Mcp-Session-Id` is issued, responses are plain `application/json`, and `GET`
-  and `DELETE` answer `405` — an SSE stream would hold one of the few requests the server serves at
-  once for as long as it stays open, which is the reason ADR 0002 already rejected long-polling.
+- **A tool call is streamed when the client takes a stream.** With `Accept: text/event-stream` a
+  `tools/call` is answered as an event stream: `notifications/progress` while it waits for the UI
+  thread, for a calculation slot or for the calculation — if the call carries a
+  `_meta.progressToken` — a `: keepalive` comment every 15 seconds in any case, and the result as
+  the last event. Everything else, and a client that accepts only JSON, gets `application/json`.
   A client that stops reading a stream holds its request for up to 10 minutes — the JDK's response
   time limit — not for the 30 seconds after which a plain answer is given up.
+  `GET` answers `405`: the server has nothing to say unasked.
+- **A session is optional.** `initialize` returns an `Mcp-Session-Id`. With it, a
   `notifications/cancelled` stops the streamed call it names: a call still waiting for the UI
   thread or for a slot never runs — a write the client no longer wants is not applied — and the
   per-instrument calculations stop before the next instrument; the engines below cannot be
