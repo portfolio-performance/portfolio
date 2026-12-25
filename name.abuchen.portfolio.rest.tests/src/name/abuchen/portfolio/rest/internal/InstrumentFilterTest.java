@@ -18,8 +18,10 @@ import com.google.gson.JsonPrimitive;
 import name.abuchen.portfolio.junit.SecurityBuilder;
 import name.abuchen.portfolio.model.AttributeFieldType;
 import name.abuchen.portfolio.model.AttributeType;
+import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Watchlist;
 
 /**
@@ -41,7 +43,7 @@ public class InstrumentFilterTest
 
     private static SecuritiesHandler.Filters attributes(String id, String value)
     {
-        return new SecuritiesHandler.Filters(null, Map.of(id, value));
+        return new SecuritiesHandler.Filters(null, null, Map.of(id, value));
     }
 
     private static int count(JsonElement answer)
@@ -252,7 +254,7 @@ public class InstrumentFilterTest
         core.addSecurity(held);
         client.addWatchlist(core);
 
-        var answer = list(client, null, new SecuritiesHandler.Filters("Core", Map.of()), null, null);
+        var answer = list(client, null, new SecuritiesHandler.Filters("Core", null, Map.of()), null, null);
 
         assertThat(count(answer), is(1));
         assertThat(nameOfFirst(answer), is("Held In Core"));
@@ -275,7 +277,7 @@ public class InstrumentFilterTest
 
         // a file the application wrote can hold two lists under one name; the
         // narrowing means either of them, not whichever came first
-        assertThat(count(list(client, null, new SecuritiesHandler.Filters("Twins", Map.of()), null, null)),
+        assertThat(count(list(client, null, new SecuritiesHandler.Filters("Twins", null, Map.of()), null, null)),
                         is(2));
     }
 
@@ -287,7 +289,7 @@ public class InstrumentFilterTest
         core.setName("Core");
         client.addWatchlist(core);
 
-        var error = expectRejection(() -> list(client, null, new SecuritiesHandler.Filters("Corey", Map.of()),
+        var error = expectRejection(() -> list(client, null, new SecuritiesHandler.Filters("Corey", null, Map.of()),
                         null, null));
         assertThat(error.field(), is("watchlist"));
         assertThat(error.code(), is("invalid-value"));
@@ -295,30 +297,75 @@ public class InstrumentFilterTest
     }
 
     @Test
+    public void testClassificationIsFoundById()
+    {
+        var client = new Client();
+        var technology = named(client, "Technology Fund");
+        named(client, "Unassigned Bond");
+
+        var taxonomy = new Taxonomy("Sectors");
+        var root = new Classification("root", "Sectors");
+        var tech = new Classification(root, "tech", "Technology");
+        root.addChild(tech);
+        taxonomy.setRootNode(root);
+        tech.addAssignment(new Classification.Assignment(technology));
+        client.addTaxonomy(taxonomy);
+
+        var answer = list(client, null, new SecuritiesHandler.Filters(null, "tech", Map.of()), null, null);
+
+        assertThat(count(answer), is(1));
+        assertThat(nameOfFirst(answer), is("Technology Fund"));
+    }
+
+    @Test
+    public void testUnknownClassificationIsRefused()
+    {
+        var client = new Client();
+
+        var error = expectRejection(() -> list(client, null, new SecuritiesHandler.Filters(null, "nope", Map.of()),
+                        null, null));
+        assertThat(error.field(), is("classification"));
+        assertThat(error.code(), is("invalid-value"));
+    }
+
+    /** each instrument but one fails exactly one criterion, so each criterion is needed */
+    @Test
     public void testEveryCriterionGivenHasToHold()
     {
         var client = new Client();
-        var inBoth = named(client, "In Both");
-        var onlyWatchlist = named(client, "Only Watchlist");
+        var all = named(client, "In All");
+        var noList = named(client, "In All But The List");
+        var noClass = named(client, "In All But The Class");
+        var noVendor = named(client, "In All But The Vendor");
         var vendor = client.getSettings().getAttributeTypes().filter(t -> "vendor".equals(t.getId())).findFirst()
                         .orElseThrow();
 
-        for (var security : new Security[] { inBoth, onlyWatchlist })
-        {
-            var watchlist = new Watchlist();
-            watchlist.setName("Core");
-            watchlist.addSecurity(security);
-            client.addWatchlist(watchlist);
-        }
-        inBoth.getAttributes().put(vendor, "iShares");
+        var taxonomy = new Taxonomy("Sectors");
+        var root = new Classification("root", "Sectors");
+        var tech = new Classification(root, "tech", "Technology");
+        root.addChild(tech);
+        taxonomy.setRootNode(root);
+        client.addTaxonomy(taxonomy);
+        for (var security : new Security[] { all, noList, noVendor })
+            tech.addAssignment(new Classification.Assignment(security));
 
-        var filters = new SecuritiesHandler.Filters("Core", Map.of("vendor", "iShares"));
+        // the blank is what the application keeps when the user typed one
+        var watchlist = new Watchlist();
+        watchlist.setName("Core ");
+        for (var security : new Security[] { all, noClass, noVendor })
+            watchlist.addSecurity(security);
+        client.addWatchlist(watchlist);
+
+        for (var security : new Security[] { all, noList, noClass })
+            security.getAttributes().put(vendor, "iShares");
+
+        var filters = new SecuritiesHandler.Filters("Core", "tech", Map.of("vendor", "iShares"));
         assertThat(count(list(client, null, filters, null, null)), is(1));
-        assertThat(nameOfFirst(list(client, null, filters, null, null)), is("In Both"));
+        assertThat(nameOfFirst(list(client, null, filters, null, null)), is("In All"));
 
         // together with the free-text query, which keeps its own meaning
-        assertThat(count(list(client, "Only", filters, null, null)), is(0));
-        assertThat(count(list(client, "Both", filters, null, null)), is(1));
+        assertThat(count(list(client, "But", filters, null, null)), is(0));
+        assertThat(count(list(client, "All", filters, null, null)), is(1));
     }
 
     /** the API stores a cleared text as an empty string, the application as null */
@@ -386,12 +433,14 @@ public class InstrumentFilterTest
         var request = new Request("GET", "/v1/files/x/instruments", Map.of(), Map.of( //
                         "query", "apple", //
                         "watchlist", "Core", //
+                        "classification", "tech", //
                         "attribute:ter", "0.008", //
                         "attribute:vendor", ""), new byte[0]);
 
         var filters = SecuritiesHandler.filtersOf(request);
 
         assertThat(filters.watchlist(), is("Core"));
+        assertThat(filters.classification(), is("tech"));
         assertThat(filters.attributes().size(), is(2));
         assertThat(filters.attributes().get("ter"), is("0.008"));
         assertThat(filters.attributes().get("vendor"), is(""));
@@ -404,7 +453,7 @@ public class InstrumentFilterTest
         named(client, "Alone");
 
         assertThat(count(list(client, null, SecuritiesHandler.Filters.NONE, null, null)), is(1));
-        assertThat(count(list(client, null, new SecuritiesHandler.Filters(null, Map.of()), null, null)), is(1));
+        assertThat(count(list(client, null, new SecuritiesHandler.Filters(null, null, Map.of()), null, null)), is(1));
     }
 
     /** the order goes into the cursor: a second page asks with the same filters in whatever order the map has */
