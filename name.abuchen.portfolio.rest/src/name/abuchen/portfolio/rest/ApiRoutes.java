@@ -2,13 +2,20 @@ package name.abuchen.portfolio.rest;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiFunction;
 
 import com.google.gson.JsonElement;
@@ -45,7 +52,7 @@ import name.abuchen.portfolio.rest.spi.OpenFile;
  * Reads and writes are marshalled to the UI thread, with a deadline; writes
  * are additionally rejected with 423 while an application-modal dialog is open
  * or the user edits a table cell. Calculation endpoints only resolve the
- * {file} scope on the UI thread and compute off it.
+ * {file} scope on the UI thread and compute off it, likewise with a deadline.
  */
 public final class ApiRoutes
 {
@@ -58,22 +65,214 @@ public final class ApiRoutes
                     "reportingCurrency" }; //$NON-NLS-1$
 
     /**
-     * How long a request may wait for the UI thread. It ends in a refusal the
-     * client can act on rather than in a worker parked indefinitely.
+     * How long a request may wait for the UI thread, and how long a calculation
+     * may run. Both end in a refusal the client can act on rather than in a
+     * worker parked indefinitely.
      *
      * @param uiThread
      *            the wait for the UI thread to take a request on. While the UI
      *            is busy an unbounded {@code syncExec} parks the worker and the
      *            API looks dead.
+     * @param calculation
+     *            the run time of a calculation endpoint, which computes off the
+     *            UI thread. Long enough for a large file over its whole history,
+     *            short enough that a client is not left hanging without an answer.
      */
-    public record Deadlines(Duration uiThread)
+    public record Deadlines(Duration uiThread, Duration calculation, Duration calculationQueue)
     {
-        public static final Deadlines DEFAULT = new Deadlines(Duration.ofSeconds(10));
+        /**
+         * How long a calculation may wait for a slot. Long enough to absorb the
+         * handful of tool calls a model sends at once, short enough that a
+         * client waiting without a word is told something within half a minute.
+         */
+        public static final Duration DEFAULT_CALCULATION_QUEUE = Duration.ofSeconds(30);
+
+        public static final Deadlines DEFAULT = new Deadlines(Duration.ofSeconds(10), Duration.ofSeconds(120));
+
+        public Deadlines(Duration uiThread, Duration calculation)
+        {
+            this(uiThread, calculation, DEFAULT_CALCULATION_QUEUE);
+        }
     }
 
     /** the host plus how long to wait for its UI thread - everything a marshalled handler needs */
     private record UiThread(HostApplication host, Duration deadline)
     {
+    }
+
+    /**
+     * Runs the calculations, on platform threads: the work is CPU-bound and long,
+     * and on virtual threads it would compete for the same few carriers as every
+     * HTTP exchange. The slots bound how many threads this pool ever holds.
+     */
+    private static final ExecutorService CALCULATIONS = Executors.newCachedThreadPool(Thread.ofPlatform()
+                    .name("Portfolio Performance REST API calculation ", 0).daemon(true).factory()); //$NON-NLS-1$
+
+    /**
+     * How many calculations run at once, and how many may wait for a turn.
+     * <p/>
+     * A calculation that outlasts its deadline is not stopped by the interrupt -
+     * the engines never check for one - so it holds its slot until it really
+     * ends, not until the client stops waiting. Without that, every retry after a
+     * timeout would start another calculation next to the ones still running.
+     * <p/>
+     * A calculation that finds every slot taken waits for one, first come first
+     * served, rather than being refused at once: a model asks several questions
+     * in one turn, and refusing the third of them only makes it ask again. The
+     * wait is bounded twice - in time, and in how many may wait - so that it
+     * cannot pile up.
+     * <p/>
+     * Not private: a test in this package drives it directly.
+     */
+    /** the slots of the process, see {@link #sharedSlots()} */
+    private static CalculationSlots shared;
+
+    /**
+     * One set of slots for the process, as there is one pool of calculation
+     * threads: a calculation outlives a restart of the server - the engines
+     * cannot be stopped - and a new router with fresh slots would run new
+     * calculations next to the ones still holding the old. Sized when the
+     * server first starts.
+     */
+    private static synchronized CalculationSlots sharedSlots()
+    {
+        if (shared == null)
+            shared = new CalculationSlots(RestApiLimits.calculationSlots(), RestApiLimits.calculationQueue(),
+                            Deadlines.DEFAULT_CALCULATION_QUEUE);
+        return shared;
+    }
+
+    /* package */ static final class CalculationSlots
+    {
+        private final int slots;
+        private final int queueLimit;
+        private final Duration queueWait;
+
+        private final ReentrantLock lock = new ReentrantLock();
+        private final Condition changed = lock.newCondition();
+        /** the waiting calculations, first come first; only the head may take a slot */
+        private final ArrayDeque<Object> queue = new ArrayDeque<>();
+        private int running;
+
+        /* package */ CalculationSlots(int slots, int queueLimit, Duration queueWait)
+        {
+            this.slots = slots;
+            this.queueLimit = queueLimit;
+            this.queueWait = queueWait;
+        }
+
+        /**
+         * Takes a slot, waiting for one within the bounds, or refuses as
+         * {@code server-busy}.
+         * <p/>
+         * The queue is kept here rather than in a fair semaphore, so that only
+         * the head of the queue may take a slot that comes free: first come,
+         * first served.
+         */
+        /* package */ void acquire() throws InterruptedException
+        {
+            var me = new Object();
+
+            lock.lock();
+            try
+            {
+                // free and nobody waiting: no turn to take
+                if (queue.isEmpty() && running < slots)
+                {
+                    running++;
+                    return;
+                }
+
+                if (queue.size() >= queueLimit)
+                    throw ApiException.serverBusy();
+
+                queue.addLast(me);
+            }
+            finally
+            {
+                lock.unlock();
+            }
+
+            var deadline = System.nanoTime() + queueWait.toNanos();
+            try
+            {
+                lock.lock();
+                try
+                {
+                    while (true)
+                    {
+                        if (queue.peekFirst() == me && running < slots)
+                        {
+                            running++;
+                            return;
+                        }
+
+                        var left = deadline - System.nanoTime();
+                        if (left <= 0)
+                            throw ApiException.serverBusy();
+
+                        changed.awaitNanos(left);
+                    }
+                }
+                finally
+                {
+                    lock.unlock();
+                }
+            }
+            finally
+            {
+                lock.lock();
+                try
+                {
+                    queue.remove(me);
+                    changed.signalAll();
+                }
+                finally
+                {
+                    lock.unlock();
+                }
+            }
+        }
+
+        /* package */ void release()
+        {
+            lock.lock();
+            try
+            {
+                running--;
+                changed.signalAll();
+            }
+            finally
+            {
+                lock.unlock();
+            }
+        }
+
+        /* package */ int available()
+        {
+            lock.lock();
+            try
+            {
+                return slots - running;
+            }
+            finally
+            {
+                lock.unlock();
+            }
+        }
+
+        /* package */ int waiting()
+        {
+            lock.lock();
+            try
+            {
+                return queue.size();
+            }
+            finally
+            {
+                lock.unlock();
+            }
+        }
     }
 
     private ApiRoutes()
@@ -89,6 +288,10 @@ public final class ApiRoutes
                     Deadlines deadlines)
     {
         var ui = new UiThread(host, deadlines.uiThread());
+        var calculation = new Calculation(deadlines.calculation(),
+                        Deadlines.DEFAULT.equals(deadlines) ? sharedSlots()
+                                        : new CalculationSlots(RestApiLimits.calculationSlots(),
+                                                        RestApiLimits.calculationQueue(), deadlines.calculationQueue()));
         var router = new Router();
         var resolver = new FileResolver(registry, host);
         var files = new FilesHandler(registry, host);
@@ -145,12 +348,12 @@ public final class ApiRoutes
         router.add("GET", "/v1/files/{file}/investment-accounts/{uuid}", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
                         (client, req) -> PortfoliosHandler.get(client, req.pathParam("uuid")))); //$NON-NLS-1$
 
-        router.add("GET", "/v1/files/{file}/holdings", calc(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+        router.add("GET", "/v1/files/{file}/holdings", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, HoldingsHandler.list(context.client(), context.factory(),
                                         req.queryParam("date"), req.queryParam("reportingCurrency")))), //$NON-NLS-1$ //$NON-NLS-2$
                         "date", "reportingCurrency"); //$NON-NLS-1$ //$NON-NLS-2$
 
-        router.add("GET", "/v1/files/{file}/performance", calc(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+        router.add("GET", "/v1/files/{file}/performance", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, PerformanceHandler.list(context.client(),
                                         context.factory(), req.queryParam("openingDate"), //$NON-NLS-1$
                                         req.queryParam("closingDate"), req.queryParam("reportingCurrency"), //$NON-NLS-1$ //$NON-NLS-2$
@@ -161,14 +364,14 @@ public final class ApiRoutes
         // /files/{file}/instruments/{uuid}, but segment 4 is a literal in both
         // and they differ, so first-match routing cannot confuse the two and no
         // registration-order guard is needed
-        router.add("GET", "/v1/files/{file}/performance/instruments", calc(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+        router.add("GET", "/v1/files/{file}/performance/instruments", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, InstrumentPerformanceHandler.list(context.client(),
                                         context.factory(), req.queryParam("openingDate"), //$NON-NLS-1$
                                         req.queryParam("closingDate"), req.queryParam("reportingCurrency"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("costMethod"), req.queryParam("taxesAndFees"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("metrics")))), //$NON-NLS-1$
                         INSTRUMENT_PERFORMANCE_PARAMS);
-        router.add("GET", "/v1/files/{file}/performance/instruments/{uuid}", calc(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+        router.add("GET", "/v1/files/{file}/performance/instruments/{uuid}", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, InstrumentPerformanceHandler.get(context.client(),
                                         context.factory(), req.pathParam("uuid"), req.queryParam("openingDate"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("closingDate"), req.queryParam("reportingCurrency"), //$NON-NLS-1$ //$NON-NLS-2$
@@ -177,13 +380,13 @@ public final class ApiRoutes
                         INSTRUMENT_PERFORMANCE_PARAMS);
 
         // matched trades for the whole file or one instrument sub-collection
-        router.add("GET", "/v1/files/{file}/trades", calc(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+        router.add("GET", "/v1/files/{file}/trades", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, TradesHandler.list(context.client(), context.factory(),
                                         req.queryParam("status"), req.queryParam("grouping"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("costMethod"), req.queryParam("taxesAndFees"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("reportingCurrency")))), //$NON-NLS-1$
                         TRADE_PARAMS);
-        router.add("GET", "/v1/files/{file}/instruments/{uuid}/trades", calc(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+        router.add("GET", "/v1/files/{file}/instruments/{uuid}/trades", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, TradesHandler.forInstrument(context.client(),
                                         context.factory(), req.pathParam("uuid"), req.queryParam("status"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("grouping"), req.queryParam("costMethod"), //$NON-NLS-1$ //$NON-NLS-2$
@@ -201,6 +404,11 @@ public final class ApiRoutes
     private static Router.Handler onUiThread(UiThread ui, boolean idempotent, Router.Handler handler)
     {
         return request -> uiExecBounded(ui.host(), () -> handler.handle(request), ui.deadline(), idempotent);
+    }
+
+    /** the deadline of a calculation and the slots that bound how many run at once */
+    private record Calculation(Duration deadline, CalculationSlots slots)
+    {
     }
 
     private static final int NOT_STARTED = 0;
@@ -335,6 +543,103 @@ public final class ApiRoutes
         });
     }
 
+    /**
+     * Runs a calculation with a deadline. A calculation reads the model off the
+     * UI thread and changes nothing, so giving up on it is safe: the client is
+     * told to ask a smaller question, and the thread is interrupted - the
+     * computation may not notice and finish on its own, but its result is
+     * discarded.
+     * <p/>
+     * The slot is taken before the work starts and given back when the work
+     * ends - not when the client stops waiting - so a calculation still running
+     * after its deadline keeps counting. With every slot taken, the request
+     * waits for one in turn; it is refused as {@code server-busy} only when the
+     * queue is full or its wait runs out. The deadline counts from the start of
+     * the work, not from the arrival, so a turn in the queue never shortens it.
+     * <p/>
+     * Not private: a test in this package drives it with a calculation that
+     * outlasts its deadline.
+     */
+    /* package */ static Response computeBounded(Callable<Response> calculation, Duration deadline,
+                    CalculationSlots slots) throws Exception
+    {
+        return computeBounded(calculation, deadline, slots, CALCULATIONS);
+    }
+
+    /**
+     * As above, on the given threads. Not private: a test in this package
+     * hands it threads that are all busy, so that a calculation is given up on
+     * before it ever starts.
+     */
+    /* package */ static Response computeBounded(Callable<Response> calculation, Duration deadline,
+                    CalculationSlots slots, ExecutorService executor) throws Exception
+    {
+        slots.acquire();
+
+        // the slot goes back exactly once: from the task when it started, or
+        // from here when it never will - a task cancelled before a thread took
+        // it up never runs, and with it never its finally
+        var claimed = new AtomicBoolean();
+
+        Future<Response> future;
+        try
+        {
+            future = executor.submit(() -> {
+                if (!claimed.compareAndSet(false, true))
+                    // given up on before it started; the slot is already back
+                    return null;
+                try
+                {
+                    return calculation.call();
+                }
+                finally
+                {
+                    slots.release();
+                }
+            });
+        }
+        catch (RuntimeException e)
+        {
+            // never submitted, so the finally above never runs
+            slots.release();
+            throw e;
+        }
+
+        try
+        {
+            return future.get(deadline.toMillis(), TimeUnit.MILLISECONDS);
+        }
+        catch (TimeoutException e)
+        {
+            abandon(future, claimed, slots);
+            throw ApiException.calculationTimeout(deadline.toSeconds());
+        }
+        catch (InterruptedException e)
+        {
+            // the server is stopping: a calculation that has not started never
+            // will, and one that runs is interrupted like one past its deadline
+            abandon(future, claimed, slots);
+            Thread.currentThread().interrupt();
+            throw e;
+        }
+        catch (ExecutionException e)
+        {
+            throw unwrap(e);
+        }
+    }
+
+    /**
+     * Gives up on a calculation: interrupts it when it runs, and gives its slot
+     * back when no thread has taken it up yet - otherwise it would stay taken
+     * for good, because the task that releases it is never run.
+     */
+    private static void abandon(Future<Response> future, AtomicBoolean claimed, CalculationSlots slots)
+    {
+        future.cancel(true);
+        if (claimed.compareAndSet(false, true))
+            slots.release();
+    }
+
     private static Exception unwrap(ExecutionException e)
     {
         var cause = e.getCause();
@@ -368,12 +673,13 @@ public final class ApiRoutes
     /**
      * For read-only calculation endpoints: resolves the {file} scope on the UI
      * thread, but runs the calculation itself off it so that an expensive
-     * computation cannot freeze the UI. Deliberately without a consistency guard: a
+     * computation cannot freeze the UI, and within a deadline so that it cannot
+     * leave the client hanging. Deliberately without a consistency guard: a
      * concurrent user edit may - rarely - yield a transiently inconsistent
      * response or an internal error; retrying is cheap for the client, blocking
      * the UI is not.
      */
-    private static Router.Handler calc(FileResolver resolver, UiThread ui,
+    private static Router.Handler calc(FileResolver resolver, UiThread ui, Calculation calculation,
                     BiFunction<CalcContext, Request, Response> body)
     {
         return request -> {
@@ -381,7 +687,7 @@ public final class ApiRoutes
                 var file = resolver.resolve(request.pathParam("file")).file(); //$NON-NLS-1$
                 return new CalcContext(file.getClient(), file.getExchangeRateProviderFactory());
             }, ui.deadline(), true);
-            return body.apply(context, request);
+            return computeBounded(() -> body.apply(context, request), calculation.deadline(), calculation.slots());
         };
     }
 

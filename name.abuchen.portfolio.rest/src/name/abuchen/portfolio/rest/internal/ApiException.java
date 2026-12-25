@@ -166,6 +166,18 @@ public class ApiException extends RuntimeException
     }
 
     /**
+     * The calculation did not finish within its deadline. Asking again unchanged
+     * would take just as long, so there is no Retry-After: the caller has to ask
+     * a smaller question - a shorter interval, or one instrument.
+     */
+    public static ApiException calculationTimeout(long timeoutSeconds)
+    {
+        return new ApiException(503, "calculation-timeout", "Calculation took too long", //$NON-NLS-1$ //$NON-NLS-2$
+                        "The calculation did not finish within " + timeoutSeconds + " seconds", //$NON-NLS-1$ //$NON-NLS-2$
+                        List.of(), Map.of());
+    }
+
+    /**
      * More requests are in flight than the server serves at once. Refused without
      * keeping the body, which is what keeps the bound cheap to enforce.
      */
