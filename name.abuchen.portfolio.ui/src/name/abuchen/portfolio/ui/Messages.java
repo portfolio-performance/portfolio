@@ -54,6 +54,7 @@ public class Messages extends NLS
     public static String ApiWriteDialogWhere;
     public static String ApiWriteNoteClassKeeps;
     public static String ApiWriteNoteWatchlistKeeps;
+    public static String ApiWriteOpCreateInstrument;
     public static String ApiWriteOpCreateWatchlist;
     public static String ApiWriteOpDelete;
     public static String ApiWriteOpDeleteWatchlist;
