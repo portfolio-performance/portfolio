@@ -3,6 +3,7 @@ package name.abuchen.portfolio.rest.internal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -168,6 +169,79 @@ public final class TaxonomyClassHandler
         return cls;
     }
 
+    /**
+     * What the prompt will be about for a class that does not exist yet, with
+     * every refusal - tree, parent, name, number, sibling of the same name -
+     * settled before anybody is asked.
+     */
+    public static WriteApprovals.Facts describeCreate(Client client, String taxonomyParam, JsonObject body,
+                    String fileLabel)
+    {
+        var fresh = validateCreate(client, taxonomyParam, body);
+
+        // where in the tree it goes, and with what weight: two classes of one
+        // name under two parents are ordinary, so the parent is part of what
+        // the user approves
+        var parent = fresh.parent() == fresh.taxonomy().getRoot() ? null
+                        : ApprovalDetail.field("parent", ApprovalDetail.path(fresh.taxonomy(), fresh.parent())); //$NON-NLS-1$
+        return new WriteApprovals.Facts(null, fileLabel, "classification", fresh.name(), //$NON-NLS-1$
+                        fresh.taxonomy().getName(), ApprovalDetail.of(parent,
+                                        ApprovalDetail.field("targetWeight", ApprovalDetail.weight(fresh.targetWeight())))); //$NON-NLS-1$
+    }
+
+    /**
+     * Adds one class to one taxonomy. A POST, the one class-write that brings
+     * something new: the class gets a uuid here, which pp_assign_vehicle and
+     * pp_update_class accept at once - and a second sending of the same request
+     * is refused rather than doubled, because two classes of one name under one
+     * parent could only be told apart by a caller that went and looked.
+     */
+    public static JsonObject create(Client client, String taxonomyParam, JsonObject body)
+    {
+        var fresh = validateCreate(client, taxonomyParam, body);
+
+        var classification = new Classification(null, UUID.randomUUID().toString(), fresh.name());
+        classification.setWeight(fresh.targetWeight());
+        classification.setRank(TaxonomyAssignmentHandler.nextRank(fresh.parent()));
+        classification.setParent(fresh.parent());
+        fresh.parent().addChild(classification);
+        client.markDirty();
+
+        var json = new JsonObject();
+        json.add("taxonomy", treeJson(fresh.taxonomy())); //$NON-NLS-1$
+        json.add("class", classJson(classification)); //$NON-NLS-1$
+        json.add("targetWeight", TaxonomiesHandler.ratio(classification.getWeight())); //$NON-NLS-1$
+        json.addProperty("created", true); //$NON-NLS-1$
+        json.addProperty("changed", true); //$NON-NLS-1$
+        return json;
+    }
+
+    /** everything one POST asks for, valid; the parent defaults to the tree's root */
+    private record Create(Taxonomy taxonomy, String name, Classification parent, int targetWeight)
+    {
+    }
+
+    private static Create validateCreate(Client client, String taxonomyParam, JsonObject body)
+    {
+        var errors = new ArrayList<ApiException.FieldError>();
+
+        var taxonomy = TaxonomiesHandler.resolve(taxonomyParam, client, errors);
+        if (body != null)
+            RequestFields.rejectUnknown(body, FIELDS, errors);
+        var name = name(body, errors);
+        var parent = parent(taxonomy, body, errors);
+        var targetWeight = targetWeightOrWhole(body == null ? null : body.get("targetWeight"), errors); //$NON-NLS-1$
+
+        if (!errors.isEmpty())
+            throw ApiException.badRequest(errors);
+
+        // another parent makes another class, and that pair is ordinary: "growth"
+        // under "equity" and "growth" under the root are two classes
+        refuseTakenName(parent, name, null);
+
+        return new Create(taxonomy, name, parent, targetWeight);
+    }
+
     private static String name(JsonObject body, List<ApiException.FieldError> errors)
     {
         var element = body == null ? null : body.get("name"); //$NON-NLS-1$
@@ -217,6 +291,15 @@ public final class TaxonomyClassHandler
                             "no class of this taxonomy has this id - see pp_list_taxonomies")); //$NON-NLS-1$
         }
         return found;
+    }
+
+    /** the target weight, whole when the request does not name one - as a fresh class of the application starts */
+    private static int targetWeightOrWhole(JsonElement element, List<ApiException.FieldError> errors)
+    {
+        if (element == null || element.isJsonNull())
+            return Classification.ONE_HUNDRED_PERCENT;
+
+        return targetWeight(element, errors);
     }
 
     /**
