@@ -4,6 +4,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.check;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.deposit;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.dividend;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.fee;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.feeRefund;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
@@ -2977,6 +2978,258 @@ public class RaiffeisenbankgruppePDFExtractorTest
 
         assertThat(results, hasItem(removal(hasDate("2017-05-23"), hasAmount("EUR", 500.00), //
                         hasSource("Kontoauszug10.txt"), hasNote("SEPA-Überweisung"))));
+    }
+
+    @Test
+    public void testKontoauszug11()
+    {
+        var extractor = new RaiffeisenBankgruppePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kontoauszug11.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(6L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(6));
+        new AssertImportActions().check(results, "EUR");
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2024-03-06"), hasAmount("EUR", 21000.00), //
+                        hasSource("Kontoauszug11.txt"), hasNote("Überweisungsgutschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2024-03-06"), hasAmount("EUR", 6000.00), //
+                        hasSource("Kontoauszug11.txt"), hasNote("Spar/Fest/Termingeld Neuanlage"))));
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2024-03-11"), hasAmount("EUR", 9000.00), //
+                        hasSource("Kontoauszug11.txt"), hasNote("Überweisungsauftrag"))));
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2024-03-13"), hasAmount("EUR", 6000.00), //
+                        hasSource("Kontoauszug11.txt"), hasNote("Basislastschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2024-03-15"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug11.txt"), hasNote("Überweisungsgutschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(interest( //
+                        hasDate("2024-03-31"), //
+                        hasSource("Kontoauszug11.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 1.92), hasGrossValue("EUR", 2.60), //
+                        hasTaxes("EUR", (0.65 + 0.03)), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testKontoauszug12()
+    {
+        var extractor = new RaiffeisenBankgruppePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kontoauszug12.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(5L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(5));
+        new AssertImportActions().check(results, "EUR");
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2024-09-05"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug12.txt"), hasNote("Basislastschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(interest( //
+                        hasDate("2024-09-06"), //
+                        hasSource("Kontoauszug12.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 86.40), hasGrossValue("EUR", 86.40), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2024-09-06"), hasAmount("EUR", 6000.00), //
+                        hasSource("Kontoauszug12.txt"), hasNote("Spar/Fest/Termingeld Fälligkeit"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2024-09-15"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug12.txt"), hasNote("Überweisungsgutschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(interest( //
+                        hasDate("2024-09-30"), //
+                        hasSource("Kontoauszug12.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 3.77), hasGrossValue("EUR", 5.12), //
+                        hasTaxes("EUR", (1.28 + 0.07)), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testKontoauszug13()
+    {
+        var extractor = new RaiffeisenBankgruppePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kontoauszug13.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(6L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(6));
+        new AssertImportActions().check(results, "EUR");
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2024-11-06"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug13.txt"), hasNote("Basislastschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2024-11-06"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug13.txt"), hasNote("Retouren"))));
+
+        // assert transaction
+        assertThat(results, hasItem(fee( //
+                        hasDate("2024-11-07"), //
+                        hasSource("Kontoauszug13.txt"), //
+                        hasNote("Entgelt/Auslagen"), //
+                        hasAmount("EUR", 1.25), hasGrossValue("EUR", 1.25), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2024-11-15"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug13.txt"), hasNote("Überweisungsgutschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2024-11-15"), hasAmount("EUR", 380.00), //
+                        hasSource("Kontoauszug13.txt"), hasNote("Überweisungsgutschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2024-11-20"), hasAmount("EUR", 380.00), //
+                        hasSource("Kontoauszug13.txt"), hasNote("Basislastschrift"))));
+    }
+
+    @Test
+    public void testKontoauszug14()
+    {
+        var extractor = new RaiffeisenBankgruppePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kontoauszug14.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(6L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(6));
+        new AssertImportActions().check(results, "EUR");
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2025-02-06"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug14.txt"), hasNote("Basislastschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2025-02-15"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug14.txt"), hasNote("Überweisungsgutschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2025-02-15"), hasAmount("EUR", 380.00), //
+                        hasSource("Kontoauszug14.txt"), hasNote("Überweisungsgutschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(feeRefund( //
+                        hasDate("2024-11-07"), //
+                        hasSource("Kontoauszug14.txt"), //
+                        hasNote("Storno Entgelt"), //
+                        hasAmount("EUR", 1.25), hasGrossValue("EUR", 1.25), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2025-02-19"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug14.txt"), hasNote("Basislastschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2025-02-20"), hasAmount("EUR", 380.00), //
+                        hasSource("Kontoauszug14.txt"), hasNote("Basislastschrift"))));
+    }
+
+    @Test
+    public void testKontoauszug15()
+    {
+        var extractor = new RaiffeisenBankgruppePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kontoauszug15.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(7L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(7));
+        new AssertImportActions().check(results, "EUR");
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2025-09-04"), hasAmount("EUR", 425.00), //
+                        hasSource("Kontoauszug15.txt"), hasNote("Basislastschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2025-09-15"), hasAmount("EUR", 402.10), //
+                        hasSource("Kontoauszug15.txt"), hasNote("Überweisungsgutschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2025-09-15"), hasAmount("EUR", 380.00), //
+                        hasSource("Kontoauszug15.txt"), hasNote("Überweisungsgutschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(removal(hasDate("2025-09-18"), hasAmount("EUR", 380.00), //
+                        hasSource("Kontoauszug15.txt"), hasNote("Basislastschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(taxes( //
+                        hasDate("2025-09-30"), //
+                        hasSource("Kontoauszug15.txt"), //
+                        hasNote("Solid.-Zuschlag"), //
+                        hasAmount("EUR", 0.01), hasGrossValue("EUR", 0.01), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // assert transaction
+        assertThat(results, hasItem(taxes( //
+                        hasDate("2025-09-30"), //
+                        hasSource("Kontoauszug15.txt"), //
+                        hasNote("Kapitalertragsteuer"), //
+                        hasAmount("EUR", 0.03), hasGrossValue("EUR", 0.03), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // assert transaction
+        assertThat(results, hasItem(interestCharge( //
+                        hasDate("2025-09-30"), //
+                        hasSource("Kontoauszug15.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 3.21), hasGrossValue("EUR", 3.21), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 
     @Test

@@ -1,0 +1,79 @@
+PDFBox Version: 3.0.8
+Portfolio Performance Version: 0.91.1.qualifier
+System: macosx | aarch64 | 25.0.5.1+2-LTS | Azul Systems, Inc.
+-----------------------------------------
+Volksbank ABC eG
+Kontokorrent
+EUR-Konto Kontonummer 9240530632
+Volksbank Musterhausen
+Postfach 12 34, 12345 Musterhausen Kontoauszug Nr.  2/2025
+erstellt am 28.02.2025 22:42 Blatt  1 von 1
+IBAN: DE00 1234 5678 9240 5306 32 BIC: GENODEM1XXX
+Herrn ---------------------------------------------------
+Max Muster
+Musterstr. 1 Ihr Berater: Erika Beispiel
+12345 Musterhausen  Tel: 01234 567-890
+Bu-Tag Wert Vorgang
+alter Kontostand vom 31.01.2025                         545,30 H
+06.02. 06.02. Basislastschrift                                                    425,00 S
+              Union Investment Service Bank AG
+              UNIONDEPOT: 3826515190 PER:03.02.25 DE0008477076 UniFa
+              vorit: Aktien   PREIS EUR:  285,720  STK:     1,487 ER
+              EF: 8803589060202109521  3826515190 MREF: 230377247B C
+              RED: DE00ZZZ00000000000
+17.02. 15.02. Überweisungsgutschr.                                                          425,00 H
+              Max Muster
+              Rückzahlung Auszahlplan von
+              IBAN DE00123456783953748956
+17.02. 15.02. Überweisungsgutschr.                                                          380,00 H
+              Max Muster
+              Rückzahlung Auszahlplan von
+              IBAN DE00123456782649811876
+19.02. 07.11. Storno Entgelt SEPA Basisla                                                     1,25 H
+              stschrift Rückgabe/Widerspruch vom 07.11.2024
+19.02. 19.02. Basislastschrift                                                    425,00 S
+              Union Investment Service Bank AG
+              LS 3826515190  19.02.2025 EREF: 2283320075936300527  3
+              124633935 MREF: 230377247B CRED: DE00ZZZ00000000000
+20.02. 20.02. Basislastschrift                                                    380,00 S
+              Union Investment Service Bank AG
+              UNIONDEPOT: 5120570770 PER:17.02.25 DE0008477076 UniFa
+              vorit: Aktien   PREIS EUR:  290,440  STK:     1,308 ER
+              EF: 7260613759276750603  5120570770 MREF: 230377247B C
+              RED: DE00ZZZ00000000000
+                                    neuer Kontostand vom 28.02.2025                         121,55 H
+4014
+058
+K64424908
+5M  58 Bitte beachten Sie die Hinweise auf der Rückseite oder am Ende des Dokuments
+Sehr geehrte Kundin, sehr geehrter Kunde,
+Sie haben eine Bankmitteilung erhalten, z. B. einen Kontoauszug, einen Sparkontoauszug oder eine Dividendenabrechnung. Bitte 
+prüfen Sie diese genau: Ist alles korrekt? Falls nicht, sprechen Sie uns bitte an. Damit Sie immer gut informiert sind und wissen, wie 
+Sie Ihre Bankmitteilung "richtig lesen", haben wir diese nützlichen Hinweise für Sie zusammengestellt:
+Falls in diesem Dokument Bankdienstleistungen aufgeführt sind, sind diese umsatzsteuerfrei - sofern nichts Abweichendes angegeben
+ist. Der im Kontoauszug ausgewiesene Betrag muss nicht dem tatsächlichen Kontoguthaben entsprechen, weil z. B. die Wertstellung
+einzelner Buchungen nicht berücksichtigt wurde oder noch Zinsen für eine Kontoüberziehung bei einer Verfügung anfallen können.
+Rechnungsabschlüsse
+Ihr Kontoauszug ist mit dem Hinweis "Rechnungsabschluss" versehen?
+Dann haben wir für Ihr Konto einen Rechnungsabschluss durchgeführt, einschließlich Zinsen und Entgelte. Alle weiteren, nach dem
+Erstellungsdatum dieser Mitteilung anfallenden Umsätze und Kontoauszüge werden erst in der folgenden Abrechnung
+berücksichtigt - auch wenn sie sich auf den Abrechnungssaldo des abgelaufenen Abrechnungszeitraumes auswirken.
+Korrekturen werden gekennzeichnet. Den Rechnungsabschluss können Sie beim Finanzamt vorlegen.
+Einwendungen
+Sie haben Einwendungen gegen den Rechnungsabschluss Ihres Kontokorrentkontos oder den Inhalt des Sparkontoauszugs? Dann
+haben Sie nach Erhalt sechs Wochen Zeit, uns zu informieren. Sonst gilt der Rechnungsabschluss zum Kontokorrentkonto oder der
+Sparkontoauszug als genehmigt. Wenn Sie ihre Einwendungen in Textform geltend machen, z. B. per E-Mail oder Brief, so genügt die
+Absendung innerhalb von sechs Wochen nach Erhalt.
+Einzugsaufträge
+Einzugspapiere wie z. B. Schecks und Lastschriften werden unter dem Vorbehalt des Eingangs gutgeschrieben, und zwar auch
+dann, wenn diese Papiere bei uns selbst zahlbar sind. 
+Schecks und Lastschriften sind erst eingelöst, wenn die Belastungsbuchung nicht spätestens am zweiten Bankarbeitstag - bei 
+Lastschriften im SEPA-Firmen-Lastschriftverfahren nicht spätestens am dritten Bankarbeitstag - nach ihrer Vornahme rückgängig
+gemacht wird. Barschecks sind bereits mit Zahlung an den Scheckvorleger eingelöst. Schecks sind auch schon dann eingelöst,
+wenn wir im Einzelfall eine Bezahltmeldung absenden.
+Guthaben
+Guthaben sind als Einlagen nach Maßgabe des Einlagensicherungsgesetzes entschädigungsfähig. Nähere Informationen können dem
+"Informationsbogen für den Einleger" entnommen werden.
+Sie haben noch Fragen? Dann kontaktieren Sie uns bitte. Wir sind gern für Sie da.
+Mit freundlichen Grüßen
+Ihre Bank
