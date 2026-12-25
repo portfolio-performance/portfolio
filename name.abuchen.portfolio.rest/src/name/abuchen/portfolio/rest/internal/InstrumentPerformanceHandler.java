@@ -38,9 +38,9 @@ import name.abuchen.portfolio.util.TextUtil;
  */
 public final class InstrumentPerformanceHandler
 {
-    /** the validated query parameters of one request */
-    /* package */ record Params(LocalDate openingDate, LocalDate closingDate, String currency, CostMethod costMethod,
-                    TaxesAndFees taxesAndFees, Set<MetricGroup> metrics)
+    /** the validated query parameters of one request, and the day it calculates as today */
+    /* package */ record Params(LocalDate openingDate, LocalDate closingDate, LocalDate today, String currency,
+                    CostMethod costMethod, TaxesAndFees taxesAndFees, Set<MetricGroup> metrics)
     {
     }
 
@@ -52,15 +52,15 @@ public final class InstrumentPerformanceHandler
                     String closingDateParam, String currencyParam, String costMethodParam, String taxesAndFeesParam,
                     String metricsParam)
     {
-        return list(client, converters(factory), openingDateParam, closingDateParam, currencyParam, costMethodParam,
-                        taxesAndFeesParam, metricsParam);
+        return list(client, converters(factory), LocalDate.now(), openingDateParam, closingDateParam, currencyParam,
+                        costMethodParam, taxesAndFeesParam, metricsParam);
     }
 
     /* package */ static JsonElement list(Client client, Function<String, CurrencyConverter> converters,
-                    String openingDateParam, String closingDateParam, String currencyParam, String costMethodParam,
-                    String taxesAndFeesParam, String metricsParam)
+                    LocalDate today, String openingDateParam, String closingDateParam, String currencyParam,
+                    String costMethodParam, String taxesAndFeesParam, String metricsParam)
     {
-        var params = parse(client, openingDateParam, closingDateParam, currencyParam, costMethodParam,
+        var params = parse(client, today, openingDateParam, closingDateParam, currencyParam, costMethodParam,
                         taxesAndFeesParam, metricsParam);
 
         var records = snapshot(client, converters, params).getRecords();
@@ -86,11 +86,12 @@ public final class InstrumentPerformanceHandler
                     String openingDateParam, String closingDateParam, String currencyParam, String costMethodParam,
                     String taxesAndFeesParam, String metricsParam)
     {
-        return get(client, converters(factory), uuid, openingDateParam, closingDateParam, currencyParam,
-                        costMethodParam, taxesAndFeesParam, metricsParam);
+        return get(client, converters(factory), LocalDate.now(), uuid, openingDateParam, closingDateParam,
+                        currencyParam, costMethodParam, taxesAndFeesParam, metricsParam);
     }
 
-    /* package */ static JsonElement get(Client client, Function<String, CurrencyConverter> converters, String uuid,
+    /* package */ static JsonElement get(Client client, Function<String, CurrencyConverter> converters, LocalDate today,
+                    String uuid,
                     String openingDateParam, String closingDateParam, String currencyParam, String costMethodParam,
                     String taxesAndFeesParam, String metricsParam)
     {
@@ -98,7 +99,7 @@ public final class InstrumentPerformanceHandler
         // that resolve the {file} segment do
         Security security = SecuritiesHandler.find(client, uuid);
 
-        var params = parse(client, openingDateParam, closingDateParam, currencyParam, costMethodParam,
+        var params = parse(client, today, openingDateParam, closingDateParam, currencyParam, costMethodParam,
                         taxesAndFeesParam, metricsParam);
 
         // a member lookup of the collection: what the collection would not
@@ -135,15 +136,15 @@ public final class InstrumentPerformanceHandler
      * Validates all six parameters, reporting every actionable violation in one
      * 400 so that a client self-corrects in a single round-trip.
      */
-    private static Params parse(Client client, String openingDateParam, String closingDateParam, String currencyParam,
-                    String costMethodParam, String taxesAndFeesParam, String metricsParam)
+    private static Params parse(Client client, LocalDate today, String openingDateParam, String closingDateParam,
+                    String currencyParam, String costMethodParam, String taxesAndFeesParam, String metricsParam)
     {
         var errors = new ArrayList<ApiException.FieldError>();
 
         // null (not today) when unparseable: the range check must not judge a
         // value that never parsed
         var openingDate = CalcParams.openingDate(openingDateParam, errors);
-        var closingDate = CalcParams.closingDate(closingDateParam, errors);
+        var closingDate = CalcParams.closingDate(closingDateParam, today, errors);
         var currency = CalcParams.reportingCurrency(client, currencyParam, errors);
         var costMethod = CalcParams.costMethod(costMethodParam, errors);
         var taxesAndFees = CalcParams.taxesAndFees(taxesAndFeesParam, errors);
@@ -153,6 +154,6 @@ public final class InstrumentPerformanceHandler
         if (!errors.isEmpty())
             throw ApiException.badRequest(errors);
 
-        return new Params(openingDate, closingDate, currency, costMethod, taxesAndFees, metrics);
+        return new Params(openingDate, closingDate, today, currency, costMethod, taxesAndFees, metrics);
     }
 }

@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.rest.internal;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 
 import com.google.gson.JsonElement;
@@ -35,7 +36,8 @@ public final class PerformanceHandler
         // null (not today) when unparseable: the range check must not judge a
         // value that never parsed
         var openingDate = CalcParams.openingDate(openingDateParam, errors);
-        var closingDate = CalcParams.closingDate(closingDateParam, errors);
+        var today = LocalDate.now();
+        var closingDate = CalcParams.closingDate(closingDateParam, today, errors);
         var currency = CalcParams.reportingCurrency(client, currencyParam, errors);
         var costMethod = CalcParams.costMethod(costMethodParam, errors);
         CalcParams.requireRange(openingDate, closingDate, errors);
@@ -50,10 +52,33 @@ public final class PerformanceHandler
 
         // TTWROR comes from a second engine; IRR is money-weighted, both are
         // independent of the cost method
-        var ttwror = PerformanceIndex.forClient(client, converter, interval, new ArrayList<>())
-                        .getFinalAccumulatedPercentage();
-        var irr = performance.getPerformanceIRR();
+        // a period entirely after today has no price movement to measure: the
+        // engines would answer 0, which reads as a measured flat return
+        var measurable = CalcParams.hasAPast(openingDate, today);
+        var index = measurable ? PerformanceIndex.forClient(client, converter, interval, new ArrayList<>()) : null;
 
-        return EntityJson.performance(openingDate, closingDate, currency, costMethod, ttwror, irr, performance);
+        // a period in which the file held nothing at all - before its first
+        // transaction, say - has no capital to measure a return on: the engines
+        // answer 0 there too, which would read as a measured flat result
+        if (index != null && !heldAnything(index))
+            measurable = false;
+
+        var ttwror = measurable ? index.getFinalAccumulatedPercentage() : Double.NaN;
+        var irr = measurable ? performance.getPerformanceIRR() : Double.NaN;
+
+        return EntityJson.performance(openingDate, closingDate, today, currency, costMethod, ttwror, irr,
+                        performance);
+    }
+
+    /** whether any day of the index valued the file above zero, or moved money in or out of it */
+    private static boolean heldAnything(PerformanceIndex index)
+    {
+        for (var total : index.getTotals())
+            if (total != 0)
+                return true;
+        for (var transferal : index.getTransferals())
+            if (transferal != 0)
+                return true;
+        return false;
     }
 }
