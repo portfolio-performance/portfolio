@@ -214,6 +214,8 @@ tags:
     description: Accounts holding instrument positions
   - name: Investment plans
     description: What a file schedules to book next, and between which accounts
+  - name: Watchlists
+    description: Named baskets of instruments a file keeps an eye on
   - name: Holdings
     description: The statement of assets — every holding valued at a date
   - name: Performance
@@ -1050,6 +1052,121 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /v1/files/{file}/watchlists:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: listWatchlists
+      tags: [Watchlists]
+      summary: The named baskets of instruments the file quotes
+      description: |
+        Named baskets of instruments that the application quotes together. A
+        watchlist is not an account and holds nothing - it is a selection of
+        names - and it is the one thing in a file without an identifier: `name`
+        is all a reader can quote back, and no uuid anywhere points at a list.
+
+        By default each list only says how full it is (`instrumentCount`);
+        `withInstruments=true` adds the instruments as `{uuid, name}` pairs - and
+        a working list carries several hundred of them, so these lists are paged
+        like the others: `limit` lists, `page.total` as many as the file holds,
+        `page.nextCursor` where the next page starts. One list is one item of a
+        page, contents and all, so a page never ends inside a list. Paged, the
+        lists come in the order of the file rather than by name, because a file
+        can hold two lists of one name and a cursor has to tell them apart. For
+        the members of one list, `/instruments` with `watchlist` set to its name
+        is the narrower question.
+
+        A watchlist says nothing about ownership: an instrument can be watched
+        without being held, and held without being watched. What is owned and
+        what it is worth is `/holdings`. When nothing comes back, `empty` says
+        whether the file has no watchlists at all or only none holding what was
+        asked for - two answers an empty list cannot tell apart.
+      parameters:
+        - name: instrument
+          in: query
+          required: false
+          description: |
+            Only the lists holding this one instrument, as its `uuid`. The
+            answer then names the lists, not just the instrument.
+          schema:
+            type: string
+        - name: withInstruments
+          in: query
+          required: false
+          description: |
+            Whether each list also carries the instruments it holds. Off by
+            default: a working list holds several hundred, and
+            `instrumentCount` states the size either way.
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The watchlists of the file, in the order the file keeps them.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  empty:
+                    type: string
+                    description: |
+                      Present only when no list came back, saying which kind of
+                      nothing that is: a file without watchlists says it has
+                      none, while an instrument no list holds says so.
+                  page:
+                    $ref: "#/components/schemas/Page"
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, instrumentCount]
+                      properties:
+                        name:
+                          type: string
+                          description: |
+                            The only thing a watchlist is known by - it has no
+                            uuid. A file the user edited can hold two lists
+                            under one name; this API refuses to create the
+                            second one (`name-taken`), so a name it wrote is
+                            unique.
+                        instrumentCount:
+                          type: integer
+                        cursor:
+                          type: string
+                          description: |
+                            Only when paging: the list's place in the file and
+                            its name, what a page continues after. Opaque - a
+                            page is asked for with `page.nextCursor`.
+                        instruments:
+                          type: array
+                          description: |
+                            Only with `withInstruments=true`. Instruments the
+                            list quotes, whether or not the file holds them.
+                          items:
+                            type: object
+                            required: [uuid, name]
+                            properties:
+                              uuid:
+                                type: string
+                              name:
+                                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /v1/files/{file}/investment-plans:
     parameters:
       - $ref: "#/components/parameters/File"
