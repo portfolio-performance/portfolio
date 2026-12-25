@@ -50,7 +50,7 @@ public class XTBCSVExtractor implements Extractor
     private static final Pattern SHARES = Pattern
                     .compile("^(?:OPEN BUY|CLOSE (?:BUY|SELL)) (\\d+(?:\\.\\d+)?)(?:/\\d+(?:\\.\\d+)?)? @ .*$");
 
-    private record Columns(int instrument, int ticker, int time, int amount, int id, int comment)
+    private record Columns(int instrument, int ticker, int time, int amount, int id, int comment, int product)
     {
     }
 
@@ -105,6 +105,7 @@ public class XTBCSVExtractor implements Extractor
             }
 
             var taxes = matchInterestTaxes(records, columns);
+            taxes.putAll(matchWithholdingTaxes(records, columns));
             var matchedTaxes = new HashSet<>(taxes.values());
             var internalTransfers = matchInternalTransfers(records, columns);
             for (int index = 5; index < records.size(); index++)
@@ -117,8 +118,8 @@ public class XTBCSVExtractor implements Extractor
                 var processed = tryProcess(record, tax, columns, currency, securityCache, inputFile.getName(), items,
                                 errors);
 
-                // the paired tax must not get lost if its interest cannot be
-                // imported
+                // the paired tax must not get lost if its dividend or interest
+                // cannot be imported
                 if (!processed && tax != null)
                     tryProcess(tax, null, columns, currency, securityCache, inputFile.getName(), items, errors);
             }
@@ -180,6 +181,51 @@ public class XTBCSVExtractor implements Extractor
                                     && parseAmount(tax, columns) < 0)
                     {
                         matches.put(interest, tax);
+                        matchedTaxes.add(tax);
+                        break;
+                    }
+                }
+                catch (RuntimeException e)
+                {
+                    // Malformed rows are reported while processing the individual record.
+                }
+            }
+        }
+        return matches;
+    }
+
+    /**
+     * Pairs a dividend with the withholding tax of the same instrument and
+     * product (e.g. "My Trades" or "Investment Plans") booked at the same time,
+     * so that the tax becomes a unit of the dividend (as for the interest tax).
+     * Unpaired taxes are booked as separate transactions.
+     */
+    private Map<CSVRecord, CSVRecord> matchWithholdingTaxes(List<CSVRecord> records, Columns columns)
+    {
+        var matches = new HashMap<CSVRecord, CSVRecord>();
+        var matchedTaxes = new HashSet<CSVRecord>();
+        for (int index = 5; index < records.size(); index++)
+        {
+            var dividend = records.get(index);
+            if (!"Dividend".equals(value(dividend, 0)))
+                continue;
+
+            for (int taxIndex = 5; taxIndex < records.size(); taxIndex++)
+            {
+                var tax = records.get(taxIndex);
+                if (matchedTaxes.contains(tax) || !"Withholding tax".equals(value(tax, 0))
+                                || !value(dividend, columns.ticker()).equals(value(tax, columns.ticker()))
+                                || !value(dividend, columns.product()).equals(value(tax, columns.product()))
+                                || !value(dividend, columns.time()).equals(value(tax, columns.time())))
+                    continue;
+
+                try
+                {
+                    var gross = parseAmount(dividend, columns);
+                    var withheld = -parseAmount(tax, columns);
+                    if (withheld > 0 && withheld <= gross)
+                    {
+                        matches.put(dividend, tax);
                         matchedTaxes.add(tax);
                         break;
                     }
@@ -263,9 +309,9 @@ public class XTBCSVExtractor implements Extractor
     private Columns columnsFor(CSVRecord record)
     {
         if (matchesHeader(record, HEADER))
-            return new Columns(1, 2, 4, 5, 6, 7);
+            return new Columns(1, 2, 4, 5, 6, 7, 8);
         if (matchesHeader(record, ACCOUNT_HEADER))
-            return new Columns(2, 1, 3, 4, 5, 6);
+            return new Columns(2, 1, 3, 4, 5, 6, 7);
         return null;
     }
 

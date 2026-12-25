@@ -76,6 +76,7 @@ public class XTBCSVExtractorTest
 
         assertThat(errors, empty());
         assertThat(countSecurities(items), is(1L));
+        assertThat(items.size(), is(16));
         assertThat(items, hasItem(security( //
                         hasIsin(null), hasWkn(null), hasTicker("EXAM.DE"), //
                         hasName("Example ETF"), //
@@ -91,7 +92,7 @@ public class XTBCSVExtractorTest
     private void assertCashOperations(List<Item> items, String source)
     {
         assertThat(countBuySell(items), is(4L));
-        assertThat(countAccountTransactions(items), is(12L));
+        assertThat(countAccountTransactions(items), is(11L));
         assertThat(countItemsWithFailureMessage(items), is(0L));
         assertThat(countSkippedItems(items), is(0L));
 
@@ -151,8 +152,15 @@ public class XTBCSVExtractorTest
                         hasAmount("EUR", 0.03), hasGrossValue("EUR", 0.03), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
-        assertThat(items, hasItem(dividend(hasAmount("EUR", 0.35))));
-        assertThat(items, hasItem(taxes(hasAmount("EUR", 0.05))));
+        // the withholding tax booked at the same time becomes the tax of the
+        // dividend; the export does not contain the number of shares
+        assertThat(items, hasItem(dividend( //
+                        hasDate("2025-01-10T10:00"), hasShares(0.00), //
+                        hasSecurity(hasName("Example ETF")), //
+                        hasSource(source), //
+                        hasNote("EXAM.DE EUR 0.3500/ SHR (XTB ID: 15)"), //
+                        hasAmount("EUR", 0.30), hasGrossValue("EUR", 0.35), //
+                        hasTaxes("EUR", 0.05), hasFees("EUR", 0.00))));
 
         assertThat(items, hasItem(interest( //
                         hasDate("2025-02-03T18:23:45"), not(hasSecurity()), //
@@ -296,7 +304,7 @@ public class XTBCSVExtractorTest
         }, errors);
 
         assertThat(errors, empty());
-        assertThat(items.size(), is(16));
+        assertThat(items.size(), is(15));
         assertThat(items, hasItem(deposit(hasNote("Vklad odměny za pozvání přátel (XTB ID: 1)"))));
     }
 
