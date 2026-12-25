@@ -74,8 +74,8 @@ operations above as named tools. Point a client at `http://127.0.0.1:5712/mcp` a
 exists. Same switch, same port, same tokens; there is nothing extra to install.
 
 - **No session.** No `Mcp-Session-Id` is issued, responses are plain `application/json`, and `GET`
-  and `DELETE` answer `405` — an SSE stream would park one of the server's two worker threads, which
-  is the reason ADR 0002 already rejected long-polling.
+  and `DELETE` answer `405` — an SSE stream would hold one of the few requests the server serves at
+  once for as long as it stays open, which is the reason ADR 0002 already rejected long-polling.
 - **Authorisation is per JSON-RPC method.** `initialize`, `tools/list` and `ping` answer without a
   token; `tools/call` requires one and, lacking it, returns HTTP 200 with `isError: true`. A `401`
   is invisible in a chat client's UI, so the refusal has to reach the chat. `/.well-known/*` answers
@@ -209,6 +209,7 @@ save.
 | 423 | `user-interaction` | a dialog is open in the app — **retry**, see `Retry-After` |
 | 429 | `pairing-pending` | another pairing request awaits the user — retry after `Retry-After` |
 | 429 | `pairing-cooldown` | a pairing request was declined — retry after `Retry-After` |
+| 503 | `server-busy` | more requests in flight than the server serves at once — retry after `Retry-After` |
 
 Two of these regularly surprise clients:
 
@@ -331,9 +332,6 @@ endpoint takes none, so a new endpoint is strict without doing anything. Documen
 now return one. `OpenApiSpecDriftTest` fails if any of that drifts apart, and `McpToolsDriftTest`
 fails until the new route either has a tool or is listed as one that deliberately has none.
 
-`Authorization` is read case-insensitively (`bearer …` is accepted); a header that carries a token
-under a different scheme is refused as a wrong scheme rather than as a missing token, and the
-preference page says which of the two happened.
 `Router.match` answers with the **most specific** route of the ones that match, not the first
 registered: a route with fewer placeholders wins. A literal segment therefore reserves a name for
 free — `GET /v1/files/{file}/instruments/attribute-types` is never answered by
@@ -341,6 +339,13 @@ free — `GET /v1/files/{file}/instruments/attribute-types` is never answered by
 added first. Registration order only breaks a tie between routes of equal specificity, so adding an
 endpoint does not silently re-route an existing one.
 
+Paths are normalized before routing and before the bearer check, and both see the same result:
+repeated leading slashes collapse into one and trailing slashes are dropped, so `/v1/files/` is the
+same route as `/v1/files`, and `/mcp/` is exempt from the bearer check exactly like `/mcp`. An empty
+segment in the middle (`/v1//files`) stays unmatched. `Authorization` is read case-insensitively
+(`bearer …` is accepted); a header that carries a token under a different scheme is refused as a
+wrong scheme rather than as a missing token, and the preference page says which of the two
+happened.
 
 The drift tests compare the specification with the code; the `openapi-compat` Maven profile
 compares it with the published contract. It runs [oasdiff](https://github.com/oasdiff/oasdiff)
