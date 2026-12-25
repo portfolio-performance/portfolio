@@ -915,7 +915,7 @@
       "operationId": "listInstrumentPerformance",
       "method": "GET",
       "pathTemplate": "/v1/files/{file}/performance/instruments",
-      "description": "How each instrument performed over an interval, one row per instrument, over the same period as pp_get_overall_performance. Its capital gains match the overall report with `taxesAndFees: excluded`; the rows still do not add up to it, because cash accounts, account fees and fees on transfers belong to no instrument. Every instrument the interval touched appears, including one sold during it: that row shows zero shares and a zero closing value but real realized gains, dividends and fees, and leaving it out would quietly erase part of the period.\n\n`irr` and `ttwrorAnnualized` are compounded to a year, so a short period - or a position held only briefly within it - can show an extreme figure; `ttwror` is the plain return over the period. The risk figures need at least two daily returns and are `null` otherwise. `expenses` counts charges as positive and refunds as negative - the opposite sign to the overall report's breakdown.\n\nThis is the largest response the API produces and there is no pagination. Narrow `metrics` when a whole file is more than the question needs, or ask about a single instrument with pp_get_instrument_performance.\n\nEvery figure is computed for this request and stored nowhere, so a row is reproducible only by asking again with the same dates and settings — the row itself cannot be fetched back.",
+      "description": "How each instrument performed over an interval, one row per instrument, over the same period as pp_get_overall_performance. Its capital gains match the overall report with `taxesAndFees: excluded`; the rows still do not add up to it, because cash accounts, account fees and fees on transfers belong to no instrument. Every instrument the interval touched appears, including one sold during it: that row shows zero shares and a zero closing value but real realized gains, dividends and fees, and leaving it out would quietly erase part of the period.\n\n`irr` and `ttwrorAnnualized` are compounded to a year, so a short period - or a position held only briefly within it - can show an extreme figure; `ttwror` is the plain return over the period. The risk figures need at least two daily returns and are `null` otherwise. `expenses` counts charges as positive and refunds as negative - the opposite sign to the overall report's breakdown.\n\nThis is the largest response the API produces, so the rows page like every other list: `limit` rows, `page.total` how many the interval touched, and `page.nextCursor` where the next page continues; a row is keyed by the instrument's `uuid`, so paged, the rows come in the order of that uuid rather than by name. Paging is also what makes a working file affordable rather than merely shorter: the day-by-day valuations behind `timeWeighted` and `risk` are computed while a row is serialized, so a page costs the page and not the whole report. A cursor stays good across `metrics`, `costMethod`, `taxesAndFees` and `reportingCurrency`, which change the figures of the same rows and not which rows there are, and is refused once the interval changes. Narrowing is still the cheaper question: leave whole groups of figures out with `metrics`, or ask one instrument with pp_get_instrument_performance.\n\nEvery figure is computed for this request and stored nowhere, so a row is reproducible only by asking again with the same dates and settings — the row itself cannot be fetched back.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -971,6 +971,15 @@
               ]
             },
             "description": "Which groups of figures to include. Defaults to all seven; an unselected group is simply absent, and a selected one means exactly what it means when all are asked for. An empty list names no group and is refused.\n\n- `valuation` — shares held, opening and closing value, the period's cost basis\n- `gains` — realized and unrealized capital gains, each with the part caused by exchange rates\n- `income` — dividends received, how many, and the date of the most recent\n- `expenses` — the fees and taxes charged, net of refunds: positive, but negative when refunds outweigh charges in the period\n- `moneyWeighted` — the annualized internal rate of return\n- `timeWeighted` — the true time-weighted return, plain and annualized\n- `risk` — volatility, semi-volatility, deepest drawdown, longest drawdown in days\n\n`timeWeighted` and `risk` each need a day-by-day valuation of every instrument in the file, which is what makes this request expensive; the two share that work, so both together cost no more than either alone. The other five are cheap. Narrow this when a response is too large to return whole, and widen it when a figure you need is missing."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Where a page of the rows continues: `page.nextCursor` of the page before, exactly as given. Omit it to start at the first. Good only for the same file and the same interval; `metrics`, `costMethod`, `taxesAndFees` and `reportingCurrency` change the figures of the same rows and keep a cursor good."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "At most this many instruments' rows; omit it for as many as fit in one answer."
           }
         },
         "required": [
@@ -1020,6 +1029,16 @@
           "arg": "metrics",
           "where": "query",
           "wire": "metrics"
+        },
+        {
+          "arg": "cursor",
+          "where": "query",
+          "wire": "cursor"
+        },
+        {
+          "arg": "limit",
+          "where": "query",
+          "wire": "limit"
         }
       ]
     },
