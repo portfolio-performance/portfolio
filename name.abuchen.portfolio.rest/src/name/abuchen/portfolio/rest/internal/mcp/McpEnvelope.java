@@ -1,5 +1,7 @@
 package name.abuchen.portfolio.rest.internal.mcp;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -10,6 +12,7 @@ import java.util.Set;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 /**
  * The result envelope: payload, plus the guidance that response actually needs.
@@ -26,9 +29,18 @@ public final class McpEnvelope
     /**
      * Keys whose values are fractions, not percentages. Taken from the fields
      * the specification documents as such: a {@code ttwror} of 0.0723 is 7.23%.
+     * {@code ttwrorAnnualized} belongs here too - it is the same kind of figure
+     * with a different denominator, and leaving it out is how a model reads an
+     * annualized 0.0723 as 0.0723 percent.
      */
-    private static final Set<String> FRACTION_KEYS = Set.of("ttwror", "irr", "return", "weight", "maxDrawdown",
-                    "volatility", "semiVolatility");
+    private static final Set<String> FRACTION_KEYS = Set.of("ttwror", "ttwrorAnnualized", "irr", "return", "weight",
+                    "maxDrawdown", "volatility", "semiVolatility");
+
+    /** how many warnings a guidance section quotes before it refers to the payload */
+    private static final int MAX_QUOTED_ENTRIES = 10;
+
+    /** how much of a text in a quoted entry is quoted; the payload holds all of it */
+    private static final int MAX_QUOTED_LENGTH = 200;
 
     /** offset-less local date-times, which must not be read as UTC */
     private static final Set<String> LOCAL_DATETIME_KEYS = Set.of("start", "end");
@@ -54,7 +66,7 @@ public final class McpEnvelope
 
     /** everything the guidance depends on, collected in one walk of the payload */
     private record Scan(boolean hasFractions, boolean hasNulls, boolean hasLocalDateTimes, boolean hasCashAccounts,
-                    JsonArray warnings)
+                    JsonArray warnings, JsonArray fxWarnings)
     {
     }
 
@@ -132,6 +144,21 @@ public final class McpEnvelope
     }
 
     /** what changes what the payload means: warnings, unconverted money, what was dropped */
+    /**
+     * A narrowed report keeps the currency lists of the full calculation, the
+     * groups cut from it among it: said where the lists are, so that a pair only
+     * a cut group converted is not read as touching the figures shown.
+     */
+    private static String coversCutGroups(List<String> droppedMetrics)
+    {
+        if (droppedMetrics.isEmpty())
+            return ""; //$NON-NLS-1$
+
+        return " This list is for the full calculation, including the groups cut from this response (see below): "
+                        + "a pair on it may have been used only by one of those, so it does not by itself mean that "
+                        + "a figure shown here was converted with it.";
+    }
+
     private static List<String> guidanceBefore(Scan found, JsonElement payload, List<String> droppedMetrics)
     {
         var sections = new ArrayList<String>();
@@ -143,8 +170,75 @@ public final class McpEnvelope
                             + (found.warnings().size() == 1 ? "" : "s")
                             + ".** Part of this computation failed, so the figures below are incomplete. Name what was "
                             + "skipped in your answer instead of presenting the totals as if they were whole.\n"
-                            + found.warnings());
+                            + preview(found.warnings(), "warnings"));
         }
+
+        // unconverted money is the second outcome that changes what every figure
+        // below means, so it is stated before them, not as a footer note
+        if (found.fxWarnings().size() > 0)
+        {
+            sections.add("**Converted at 1:1, not at an exchange rate.** " + found.fxWarnings().size()
+                    + " currency pair" + (found.fxWarnings().size() == 1 ? " in this report has" : "s in this report have")
+                    + " nothing to convert with, so amounts in those currencies were multiplied by "
+                    + "1 and are shown at face value. Say that they are unconverted; do not present them as if the "
+                    + "exchange rate had been applied." + coversCutGroups(droppedMetrics) + " The pairs:\n"
+                    + preview(found.fxWarnings(), "fxWarnings"));
+        }
+
+        // a real rate, but an old one: the currency effect is frozen, not measured
+        var stale = topLevelArray(payload, "fxStaleRates");
+        if (stale.size() > 0)
+        {
+            sections.add("**Exchange rates out of date.** " + stale.size() + " currency pair"
+                            + (stale.size() == 1 ? " was" : "s were")
+                            + " converted at a rate that had not been updated for a long time (`daysOld`, from "
+                            + "`rateDate`) - the series stopped being published - so the currency effect of those "
+                            + "amounts is frozen at that rate, not measured. Say so when you report figures in or "
+                            + "from those currencies." + coversCutGroups(droppedMetrics) + " The pairs:\n"
+                            + preview(stale, "fxStaleRates"));
+        }
+
+        // an open trade that counts transactions booked ahead is not the
+        // position held on its valuation date
+        var later = countWith(payload, "transactionsAfterValuationDate");
+        if (later > 0)
+        {
+            sections.add("**" + later + (later == 1 ? " trade includes" : " trades include")
+                            + " transactions dated after `valuationDate`** (`transactionsAfterValuationDate`), such "
+                            + "as a savings plan booked ahead. Their shares and values are those after the last of "
+                            + "them, priced at today's price - not the position held today, and the profit is not "
+                            + "today's. Say so; pp_list_holdings gives the position held today.");
+        }
+
+        // a period ending in the future stops at today, as in the application
+        // since #463: said before the figures, like the other two outcomes
+        // that change what they mean, so that a planned transaction is not
+        // looked for in them
+        var future = endsInTheFuture(payload);
+        if (future.isPresent() && future.get().entirelyAfterToday())
+        {
+            sections.add("**This period lies entirely after today.** It runs from " + future.get().openingDate()
+                            + " to " + future.get().closingDate() + ", but every figure stops at today ("
+                            + future.get().today() + "), as in the application: "
+                            + "no return can be measured, so the returns are `null`, and a transaction dated after "
+                            + "today is not counted. No figure is a forecast or shows what planned transactions "
+                            + "would do.");
+        }
+        else if (future.isPresent())
+        {
+            sections.add("**This period ends in the future.** `closingDate` is " + future.get().closingDate()
+                            + ", after today (" + future.get().today() + "). Every figure stops at today "
+                            + "(`timeWeightedUntil`), as in the application: the report is the one closing today, "
+                            + "and a transaction dated after today is not counted. None of them is a forecast, and "
+                            + "none shows what planned transactions would do.");
+        }
+
+        // a negative base turns every ratio measured against it upside down
+        negativeBase(payload).ifPresent(sections::add);
+
+        // the breakdown promises a reconciliation; where currency conversion
+        // leaves a gap, the gap is named instead of being left for the sum to hide
+        breakdownResidual(payload).ifPresent(sections::add);
 
         if (!droppedMetrics.isEmpty())
         {
@@ -157,7 +251,55 @@ public final class McpEnvelope
         }
 
         return sections;
+    }
 
+    /**
+     * The entries a guidance section quotes, at most {@link #MAX_QUOTED_ENTRIES}
+     * of them, each text in them cut to {@link #MAX_QUOTED_LENGTH}. The full
+     * array is in the payload anyway; quoting all of it would send it twice, and
+     * a guidance section without a bound is the one part of a result the cap
+     * cannot cut - a name in a warning is the user's, and as long as the user
+     * made it.
+     */
+    private static String preview(JsonArray entries, String key)
+    {
+        var quoted = new JsonArray();
+        for (var ii = 0; ii < Math.min(entries.size(), MAX_QUOTED_ENTRIES); ii++)
+            quoted.add(shortened(entries.get(ii)));
+
+        if (entries.size() <= MAX_QUOTED_ENTRIES)
+            return quoted.toString();
+
+        return quoted + "\n(" + (entries.size() - MAX_QUOTED_ENTRIES) + " more in `" + key + "` below)";
+    }
+
+    /** a copy of the element with every text in it cut to {@link #MAX_QUOTED_LENGTH} characters */
+    private static JsonElement shortened(JsonElement element)
+    {
+        if (element.isJsonObject())
+        {
+            var copy = new JsonObject();
+            element.getAsJsonObject().entrySet()
+                            .forEach(entry -> copy.add(entry.getKey(), shortened(entry.getValue())));
+            return copy;
+        }
+
+        if (element.isJsonArray())
+        {
+            var copy = new JsonArray();
+            element.getAsJsonArray().forEach(entry -> copy.add(shortened(entry)));
+            return copy;
+        }
+
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString())
+            return element;
+
+        var text = element.getAsString();
+        // counted in code points, so that the cut never splits a surrogate pair
+        if (text.codePointCount(0, text.length()) <= MAX_QUOTED_LENGTH)
+            return element;
+
+        return new JsonPrimitive(text.substring(0, text.offsetByCodePoints(0, MAX_QUOTED_LENGTH - 1)) + '\u2026');
     }
 
     /** guidance that applies to this payload, in the order it should be read */
@@ -180,6 +322,17 @@ public final class McpEnvelope
             notes.add("A `null` means the value is **unknown or does not apply**, never zero — for a computed figure, "
                             + "that it is undefined over this interval. Say it is unavailable rather than reporting a "
                             + "zero.");
+        }
+
+        // an annualized rate from a few days is a number, but not a return
+        var extreme = extremeIrr(payload, new double[] { 0, 0 });
+        if (extreme[0] > 0)
+        {
+            notes.add((int) extreme[0] + " `irr` value" + (extreme[0] == 1 ? " is" : "s are")
+                            + " above 10,000% a year in size (up to "
+                            + BigDecimal.valueOf(extreme[1]).setScale(0, RoundingMode.HALF_UP).toPlainString()
+                            + "): annualized from a holding period of a few days, no one earned that. Report "
+                            + "`return` for those rows instead.");
         }
 
         if (found.hasLocalDateTimes())
@@ -238,17 +391,249 @@ public final class McpEnvelope
 
     private static Scan scan(JsonElement payload)
     {
-        var warnings = new JsonArray();
-        if (payload.isJsonObject())
-        {
-            var top = payload.getAsJsonObject().get("warnings");
-            if (top != null && top.isJsonArray())
-                warnings = top.getAsJsonArray();
-        }
+        var warnings = topLevelArray(payload, "warnings");
+        var fxWarnings = topLevelArray(payload, "fxWarnings");
 
         var flags = new boolean[4];
         visit(payload, flags);
-        return new Scan(flags[0], flags[1], flags[2], flags[3], warnings);
+        return new Scan(flags[0], flags[1], flags[2], flags[3], warnings, fxWarnings);
+    }
+
+    /** an always-present collection field of a report, empty when it is absent */
+    /**
+     * The section for a holdings statement or a performance report whose base
+     * is not positive - typically a loan held as a cash account. Weights are
+     * divided by total assets and returns are measured against the value, so
+     * neither can be read as usual.
+     */
+    private static Optional<String> negativeBase(JsonElement payload)
+    {
+        if (payload == null || !payload.isJsonObject())
+            return Optional.empty();
+        var report = payload.getAsJsonObject();
+
+        var total = amountOf(report.get("totalAssets"));
+        if (total != null && (total.signum() <= 0 && hasNegativeHolding(report.get("items"))
+                        || hasWeightAboveOne(report.get("items"))))
+        {
+            return Optional.of("**Negative holdings distort the weights.** A loan or a credit card held as a cash "
+                            + "account has a negative value, and every `weight` is divided by the net total of "
+                            + total.toPlainString() + " " + currencyOf(report.get("totalAssets")) + ", so weights can "
+                            + "be negative or larger than 1 and are not shares of the portfolio - they still add up "
+                            + "to 1. Rank and report by value; give a weight only together with this caveat.");
+        }
+
+        var breakdown = report.get("breakdown");
+        if (breakdown == null || !breakdown.isJsonObject())
+            return Optional.empty();
+        var opening = amountOf(breakdown.getAsJsonObject().get("openingValue"));
+        var closing = amountOf(breakdown.getAsJsonObject().get("closingValue"));
+        if ((opening != null && opening.signum() < 0) || (closing != null && closing.signum() < 0))
+        {
+            return Optional.of("**The file's value is negative at the start or the end of this period** (opening "
+                            + plain(opening) + ", closing " + plain(closing) + "), usually because "
+                            + "a loan is held as a cash account. `ttwror` and `irr` are measured against that value, "
+                            + "so they are not meaningful: a time-weighted return below -100% comes from the negative "
+                            + "base, not from losing more than everything. Report the money figures instead.");
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The section for a performance breakdown whose terms miss the closing
+     * value. Without currency conversion they add up to the cent; with it, the
+     * terms are converted at the dates they happened while the opening and
+     * closing values are converted at the ends of the interval, and the
+     * application's own calculation leaves the same gap.
+     */
+    private static Optional<String> breakdownResidual(JsonElement payload)
+    {
+        if (payload == null || !payload.isJsonObject())
+            return Optional.empty();
+        var breakdown = payload.getAsJsonObject().get("breakdown");
+        if (breakdown == null || !breakdown.isJsonObject())
+            return Optional.empty();
+
+        var terms = breakdown.getAsJsonObject();
+        var closing = amountOf(terms.get("closingValue"));
+        if (closing == null)
+            return Optional.empty();
+
+        var sum = BigDecimal.ZERO;
+        for (var term : List.of("openingValue", "unrealizedCapitalGains", "realizedCapitalGains", "income", "fees",
+                        "taxes", "currencyGains", "netDeposits"))
+        {
+            var amount = amountOf(terms.get(term));
+            if (amount == null)
+                return Optional.empty();
+            sum = sum.add(amount);
+        }
+
+        var residual = closing.subtract(sum);
+        if (residual.abs().compareTo(new BigDecimal("0.01")) <= 0)
+            return Optional.empty();
+
+        var gap = "**The breakdown misses `closingValue` by " + residual.toPlainString() + " "
+                        + currencyOf(terms.get("closingValue")) + ".** ";
+
+        // measured: a file with no foreign currency at all leaves a few cents
+        // under first-in-first-out and none under moving average, so a gap
+        // without currency gains is rounding, not an exchange-rate effect
+        var currencyGains = amountOf(terms.get("currencyGains"));
+        if (currencyGains == null || currencyGains.signum() == 0)
+            return Optional.of(gap + "No exchange rate moved any of these terms (`currencyGains` is 0), so this is a "
+                            + "rounding residual of the calculation, not a currency effect. Mention it as a small "
+                            + "rounding difference rather than presenting the terms as an exact reconciliation.");
+
+        return Optional.of(gap + "The terms are converted at the dates they happened, the opening and closing "
+                        + "values at the ends of the interval, and Portfolio Performance's own calculation shows the "
+                        + "same gap. Name it as a currency-conversion residual rather than presenting the terms as an "
+                        + "exact reconciliation.");
+    }
+
+    /** whether a holdings list has a line valued below zero */
+    private static boolean hasNegativeHolding(JsonElement items)
+    {
+        if (items == null || !items.isJsonArray())
+            return false;
+        for (var item : items.getAsJsonArray())
+        {
+            if (!item.isJsonObject())
+                continue;
+            var value = amountOf(item.getAsJsonObject().get("valuation"));
+            if (value != null && value.signum() < 0)
+                return true;
+        }
+        return false;
+    }
+
+    /** whether a line outweighs the whole file, which only a negative line elsewhere allows */
+    private static boolean hasWeightAboveOne(JsonElement items)
+    {
+        if (items == null || !items.isJsonArray())
+            return false;
+        for (var item : items.getAsJsonArray())
+        {
+            if (!item.isJsonObject())
+                continue;
+            var weight = item.getAsJsonObject().get("weight");
+            if (weight != null && weight.isJsonPrimitive() && weight.getAsJsonPrimitive().isNumber()
+                            && weight.getAsDouble() > 1)
+                return true;
+        }
+        return false;
+    }
+
+    /** the value of a monetary object, or null when it is not one */
+    private static BigDecimal amountOf(JsonElement money)
+    {
+        if (money == null || !money.isJsonObject())
+            return null;
+        var value = money.getAsJsonObject().get("value");
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()
+                        ? value.getAsBigDecimal()
+                        : null;
+    }
+
+    private static String plain(BigDecimal amount)
+    {
+        return amount == null ? "unknown" : amount.toPlainString();
+    }
+
+    private static String currencyOf(JsonElement money)
+    {
+        var currency = money.getAsJsonObject().get("currency");
+        return currency != null && currency.isJsonPrimitive() ? currency.getAsString() : "";
+    }
+
+    /** a report period that runs past today, and today: the last day its figures reach */
+    private record FutureEnd(String openingDate, String closingDate, String today)
+    {
+        /** nothing before today in it: the time-weighted engine measured nothing */
+        boolean entirelyAfterToday()
+        {
+            return openingDate != null && openingDate.compareTo(today) >= 0;
+        }
+    }
+
+    /**
+     * The closing date and the last time-weighted day of a report whose period
+     * runs past today, or empty. ISO dates compare correctly as strings.
+     */
+    private static Optional<FutureEnd> endsInTheFuture(JsonElement payload)
+    {
+        if (payload == null || !payload.isJsonObject())
+            return Optional.empty();
+
+        var opening = payload.getAsJsonObject().get("openingDate");
+        var closing = payload.getAsJsonObject().get("closingDate");
+        var until = payload.getAsJsonObject().get("timeWeightedUntil");
+        if (closing == null || until == null || !closing.isJsonPrimitive() || !until.isJsonPrimitive())
+            return Optional.empty();
+
+        if (closing.getAsString().compareTo(until.getAsString()) <= 0)
+            return Optional.empty();
+
+        var openingDate = opening != null && opening.isJsonPrimitive() ? opening.getAsString() : null;
+        return Optional.of(new FutureEnd(openingDate, closing.getAsString(), until.getAsString()));
+    }
+
+    private static JsonArray topLevelArray(JsonElement payload, String key)
+    {
+        if (!payload.isJsonObject())
+            return new JsonArray();
+
+        var value = payload.getAsJsonObject().get(key);
+        return value != null && value.isJsonArray() ? value.getAsJsonArray() : new JsonArray();
+    }
+
+    /** an {@code irr} at or above this in size is 10,000% a year: annualization, not a return */
+    private static final double EXTREME_IRR = 100;
+
+    /**
+     * How many {@code irr} values are extreme, and the largest of them in
+     * size: {@code found[0]} counts, {@code found[1]} is the largest.
+     */
+    private static double[] extremeIrr(JsonElement node, double[] found)
+    {
+        if (node == null)
+            return found;
+        if (node.isJsonArray())
+        {
+            node.getAsJsonArray().forEach(item -> extremeIrr(item, found));
+            return found;
+        }
+        if (!node.isJsonObject())
+            return found;
+
+        for (var entry : node.getAsJsonObject().entrySet())
+        {
+            var value = entry.getValue();
+            if ("irr".equals(entry.getKey()) && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber())
+            {
+                var size = Math.abs(value.getAsDouble());
+                if (size >= EXTREME_IRR)
+                {
+                    found[0]++;
+                    found[1] = Math.max(found[1], size);
+                }
+            }
+            extremeIrr(value, found);
+        }
+        return found;
+    }
+
+    /** how many items of a list carry this field */
+    private static int countWith(JsonElement payload, String key)
+    {
+        var items = topLevelArray(payload, "items");
+        var count = 0;
+        for (var item : items)
+        {
+            if (item.isJsonObject() && item.getAsJsonObject().has(key))
+                count++;
+        }
+        return count;
     }
 
     /** {@code flags} is fractions, nulls, local date-times, cash accounts - in that order */

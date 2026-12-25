@@ -75,6 +75,88 @@ public class McpEnvelopeTest
         assertThat(rendered, containsString("no-rate"));
     }
 
+    /**
+     * Money that was never converted is the other outcome that changes what
+     * every figure below means, so it is stated before the payload rather than
+     * as a footer note.
+     */
+    @Test
+    public void testUnconvertedMoneyIsStatedBeforeThePayload()
+    {
+        var rendered = render(HOLDINGS,
+                        "{\"items\":[],\"fxWarnings\":[{\"currency\":\"USD\",\"reportingCurrency\":\"EUR\",\"reason\":\"no-series\"}]}");
+
+        assertThat(rendered.startsWith("**Converted at 1:1, not at an exchange rate.**"), is(true));
+        assertThat(rendered, containsString("no-series"));
+        assertThat(rendered, containsString("shown at face value"));
+        assertThat(rendered.indexOf("Converted at 1:1"), is(lessThan(rendered.indexOf("\"items\""))));
+    }
+
+    /**
+     * The guidance quotes a bounded number of pairs and refers to the payload
+     * for the rest: the full list is there anyway, and a guidance section
+     * without a bound is the one part of a result the cap cannot cut.
+     */
+    @Test
+    public void testALongWarningListIsQuotedOnlyInPart()
+    {
+        var pairs = new StringBuilder();
+        for (int ii = 0; ii < 25; ii++)
+            pairs.append(ii == 0 ? "" : ",").append("{\"currency\":\"X").append(ii)
+                            .append("\",\"reportingCurrency\":\"EUR\",\"reason\":\"no-series\"}");
+
+        var rendered = render(HOLDINGS, "{\"items\":[],\"fxWarnings\":[" + pairs + "]}");
+        var guidance = rendered.substring(0, rendered.indexOf("{\"items\""));
+
+        assertThat(guidance, containsString("25 currency pairs"));
+        assertThat(guidance, containsString("\"X9\""));
+        assertThat(guidance, not(containsString("\"X10\"")));
+        assertThat(guidance, containsString("(15 more in `fxWarnings` below)"));
+    }
+
+    /**
+     * A warning names an instrument, and a name is as long as the user made it:
+     * the guidance quotes only the start of it. Quoted in full, a few long names
+     * would use up the room of the whole answer, and a result whose figures fit
+     * would be reported as if not even one of them did.
+     */
+    @Test
+    public void testALongNameInAWarningIsQuotedOnlyInPart()
+    {
+        var name = "n".repeat(30_000);
+        var warnings = new StringBuilder();
+        for (int ii = 0; ii < 4; ii++)
+            warnings.append(ii == 0 ? "" : ",")
+                            .append("{\"code\":\"missing-holdings-for-sell\",\"instrument\":{\"name\":\"")
+                            .append(name).append("\"}}");
+
+        var payload = JsonParser.parseString("{\"items\":[{\"name\":\"first\"}],\"warnings\":[" + warnings + "]}");
+        var rendered = McpEnvelope.render(HOLDINGS, new JsonObject(), payload, List.of(), null, 100_000);
+
+        assertThat(rendered.length(), is(lessThanOrEqualTo(100_000)));
+        assertThat(rendered, containsString("\"" + "n".repeat(199) + "\u2026\""));
+        assertThat(rendered, not(containsString("Not even one figure fit")));
+        assertThat(rendered, containsString("\"first\""));
+    }
+
+    /** every report carries the array, empty or not; an empty one adds no text */
+    @Test
+    public void testAnEmptyFxWarningsArrayAddsNothing()
+    {
+        assertThat(render(HOLDINGS, "{\"items\":[],\"fxWarnings\":[]}"), not(containsString("1:1")));
+    }
+
+    /** a failed computation still leads; the unconverted pairs follow it */
+    @Test
+    public void testWarningsStillLeadWhenBothArePresent()
+    {
+        var rendered = render(TRADES,
+                        "{\"items\":[],\"warnings\":[{\"code\":\"incomplete\"}],\"fxWarnings\":[{\"currency\":\"USD\",\"reportingCurrency\":\"EUR\",\"reason\":\"no-rate\"}]}");
+
+        assertThat(rendered.startsWith("**Partial result"), is(true));
+        assertThat(rendered.indexOf("Converted at 1:1"), is(greaterThan(rendered.indexOf("Partial result"))));
+    }
+
     /** a patch that named a field is an edit the user has to save or discard */
     @Test
     public void testAWriteThatNamedAFieldSaysItIsNotSavedToDisk()
@@ -173,6 +255,36 @@ public class McpEnvelopeTest
         assertThat(rendered, containsString("Narrowed to fit"));
         assertThat(rendered, containsString("absent, so they are not necessarily zero"));
         assertThat(rendered, containsString("risk"));
+    }
+
+    /**
+     * Reported in review: a narrowed report keeps the currency lists of the full
+     * calculation, so the guidance says that they also cover the groups cut.
+     */
+    @Test
+    public void testTheCurrencyListsOfANarrowedReportSayTheyCoverTheCutGroups()
+    {
+        var payload = JsonParser.parseString("{\"items\":[],"
+                        + "\"fxWarnings\":[{\"currency\":\"ARS\",\"reportingCurrency\":\"EUR\",\"reason\":\"no-series\"}],"
+                        + "\"fxStaleRates\":[{\"currency\":\"USD\",\"reportingCurrency\":\"EUR\","
+                        + "\"rateDate\":\"2020-01-02\",\"daysOld\":2000}]}");
+
+        var narrowed = McpEnvelope.render(PERFORMANCE, new JsonObject(), payload, List.of("income"));
+        var note = "This list is for the full calculation, including the groups cut from this response";
+        assertThat(narrowed.indexOf(note), is(greaterThan(-1)));
+        // once with each list
+        assertThat(narrowed.indexOf(note, narrowed.indexOf(note) + 1), is(greaterThan(-1)));
+
+        var whole = McpEnvelope.render(PERFORMANCE, new JsonObject(), payload, List.of());
+        assertThat(whole, not(containsString(note)));
+    }
+
+    /** an annualized rate is a fraction too; reading it as a percentage is off by 100 */
+    @Test
+    public void testAnAnnualizedRateIsTreatedAsAFraction()
+    {
+        assertThat(render(PERFORMANCE, "{\"timeWeighted\":{\"ttwrorAnnualized\":0.0723}}"),
+                        containsString("fractions, not percentages"));
     }
 
     // ── the cap ─────────────────────────────────────────────────────────────
@@ -419,9 +531,139 @@ public class McpEnvelopeTest
         assertThat(McpEnvelope.oversizeAdvice(PERFORMANCE), not(containsString("already leaves out")));
     }
 
+    /**
+     * Reported from a live test: a loan held as a cash account made a security
+     * weigh 97 times the file and a time-weighted return fall below -100%, and
+     * nothing said why. Small negative balances that distort nothing stay quiet.
+     */
+    @Test
+    public void testANegativeBaseIsNamedBeforeTheFigures()
+    {
+        var holdings = JsonParser.parseString("{\"totalAssets\": {\"value\": 1608.4, \"currency\": \"EUR\"}, "
+                        + "\"items\": [{\"type\": \"instrument\", "
+                        + "\"valuation\": {\"value\": 156000, \"currency\": \"EUR\"}, "
+                        + "\"weight\": 96.99}, {\"type\": \"cash-account\", \"valuation\": {\"value\": -154391.6, "
+                        + "\"currency\": \"EUR\"}, \"weight\": -95.99}]}");
+        var rendered = McpEnvelope.render(HOLDINGS, new JsonObject(), holdings, List.of());
+        assertThat(rendered, containsString("**Negative holdings distort the weights.**"));
+        assertThat(rendered.indexOf("distort the weights"), lessThan(rendered.indexOf("\"totalAssets\"")));
+
+        var harmless = JsonParser.parseString("{\"totalAssets\": {\"value\": 1000, \"currency\": \"EUR\"}, "
+                        + "\"items\": [{\"type\": \"instrument\", "
+                        + "\"valuation\": {\"value\": 1001.73, \"currency\": \"EUR\"}, "
+                        + "\"weight\": 0.99}, {\"type\": \"cash-account\", \"valuation\": {\"value\": -1.73, "
+                        + "\"currency\": \"EUR\"}, \"weight\": -0.0017}]}");
+        assertThat(McpEnvelope.render(HOLDINGS, new JsonObject(), harmless, List.of()),
+                        not(containsString("distort the weights")));
+
+        var performance = JsonParser.parseString("{\"ttwror\": -1.196, \"breakdown\": {"
+                        + money("openingValue", "-40027.03") + "," + money("unrealizedCapitalGains", "24678.73") + ","
+                        + money("realizedCapitalGains", "-3064.5") + "," + money("income", "-8330.14") + ","
+                        + money("fees", "-294.26") + "," + money("taxes", "-512.17") + "," + money("currencyGains", "0")
+                        + "," + money("netDeposits", "29337.93") + "," + money("closingValue", "1788.56") + "}}");
+        assertThat(McpEnvelope.render(OVERALL, new JsonObject(), performance, List.of()),
+                        containsString("value is negative at the start or the end of this period"));
+    }
+
+    /**
+     * Reported from a live test: with foreign currencies the breakdown missed
+     * the closing value by 9.66 EUR, which the application shows the same way.
+     * The gap is named; a reconciliation to the cent says nothing.
+     */
+    @Test
+    public void testABreakdownResidualIsNamed()
+    {
+        var off = JsonParser.parseString("{\"breakdown\": {" + money("openingValue", "172656.77") + ","
+                        + money("unrealizedCapitalGains", "14118.16") + "," + money("realizedCapitalGains", "11076.99")
+                        + "," + money("income", "1142.83") + "," + money("fees", "-934.6") + ","
+                        + money("taxes", "-187.35") + "," + money("currencyGains", "29.93") + ","
+                        + money("netDeposits", "24231.3") + "," + money("closingValue", "222143.69") + "}}");
+        assertThat(McpEnvelope.render(OVERALL, new JsonObject(), off, List.of()),
+                        containsString("**The breakdown misses `closingValue` by 9.66 EUR.**"));
+
+        var exact = JsonParser.parseString("{\"breakdown\": {" + money("openingValue", "100") + ","
+                        + money("unrealizedCapitalGains", "10") + "," + money("realizedCapitalGains", "0") + ","
+                        + money("income", "0") + "," + money("fees", "-1") + "," + money("taxes", "0") + ","
+                        + money("currencyGains", "0") + "," + money("netDeposits", "0") + ","
+                        + money("closingValue", "109") + "}}");
+        assertThat(McpEnvelope.render(OVERALL, new JsonObject(), exact, List.of()), not(containsString("misses")));
+    }
+
+    /**
+     * Measured on a file without any foreign currency: first in, first out
+     * leaves a few cents, moving average none. A gap without currency gains is
+     * rounding, and calling it a currency-conversion residual would be false.
+     */
+    @Test
+    public void testABreakdownResidualWithoutCurrencyGainsIsCalledRounding()
+    {
+        var off = JsonParser.parseString("{\"breakdown\": {" + money("openingValue", "2317.07") + ","
+                        + money("unrealizedCapitalGains", "9392.73") + "," + money("realizedCapitalGains", "-108.75")
+                        + "," + money("income", "1161.25") + "," + money("fees", "-591.54") + ","
+                        + money("taxes", "1.07") + "," + money("currencyGains", "0") + ","
+                        + money("netDeposits", "18690.66") + "," + money("closingValue", "30862.52") + "}}");
+        var rendered = McpEnvelope.render(OVERALL, new JsonObject(), off, List.of());
+
+        assertThat(rendered, containsString("**The breakdown misses `closingValue` by 0.03 EUR.**"));
+        assertThat(rendered, containsString("rounding residual"));
+        assertThat(rendered, not(containsString("currency-conversion residual")));
+    }
+
+    /** with currency gains the gap is the conversion residual the application shows as well */
+    @Test
+    public void testABreakdownResidualWithCurrencyGainsIsCalledConversion()
+    {
+        var off = JsonParser.parseString("{\"breakdown\": {" + money("openingValue", "172656.77") + ","
+                        + money("unrealizedCapitalGains", "14114.54") + "," + money("realizedCapitalGains", "11076.99")
+                        + "," + money("income", "1142.83") + "," + money("fees", "-934.6") + ","
+                        + money("taxes", "-187.35") + "," + money("currencyGains", "29.93") + ","
+                        + money("netDeposits", "24231.3") + "," + money("closingValue", "222140.07") + "}}");
+
+        assertThat(McpEnvelope.render(OVERALL, new JsonObject(), off, List.of()),
+                        containsString("currency-conversion residual"));
+    }
+
     private static String money(String field, String value)
     {
         return "\"" + field + "\": {\"value\": " + value + ", \"currency\": \"EUR\"}";
+    }
+
+    /**
+     * A period ending in the future stops at today, as in the application since
+     * #463: every figure is the one up to today, and a transaction dated after
+     * today is not counted. The reader is told before the figures, and told
+     * that no figure is a forecast or shows planned transactions.
+     */
+    @Test
+    public void testAPeriodEndingInTheFutureIsSaidToStopAtToday()
+    {
+        var future = JsonParser.parseString(
+                        "{\"closingDate\": \"2031-01-01\", \"timeWeightedUntil\": \"2026-10-27\", \"ttwror\": 0.12}");
+        var rendered = McpEnvelope.render(PERFORMANCE, new JsonObject(), future, List.of());
+
+        assertThat(rendered, containsString("**This period ends in the future.** `closingDate` is 2031-01-01, after "
+                        + "today (2026-10-27)"));
+        assertThat(rendered, containsString("None of them is a forecast"));
+        assertThat(rendered, containsString("a transaction dated after today is not counted"));
+        assertThat(rendered, not(containsString("include the transactions dated up to")));
+        assertThat(rendered, not(containsString("spreads the result")));
+        assertThat(rendered.indexOf("ends in the future"), lessThan(rendered.indexOf("\"ttwror\"")));
+
+        // nothing before today in it: said as such, and why the returns are null
+        var ahead = JsonParser.parseString("{\"openingDate\": \"2026-12-01\", \"closingDate\": \"2027-03-01\", "
+                        + "\"timeWeightedUntil\": \"2026-10-27\", \"ttwror\": null}");
+        var aheadRendered = McpEnvelope.render(PERFORMANCE, new JsonObject(), ahead, List.of());
+        assertThat(aheadRendered, containsString("**This period lies entirely after today.** It runs from 2026-12-01 "
+                        + "to 2027-03-01"));
+        assertThat(aheadRendered, containsString("the returns are `null`"));
+        assertThat(aheadRendered, containsString("a transaction dated after today is not counted"));
+        assertThat(aheadRendered, not(containsString("include the transactions dated up to")));
+        assertThat(aheadRendered, not(containsString("ends in the future")));
+
+        var past = JsonParser.parseString(
+                        "{\"closingDate\": \"2025-12-31\", \"timeWeightedUntil\": \"2025-12-31\", \"ttwror\": 0.12}");
+        assertThat(McpEnvelope.render(PERFORMANCE, new JsonObject(), past, List.of()),
+                        not(containsString("ends in the future")));
     }
 
     /**
