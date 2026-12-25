@@ -1666,7 +1666,8 @@ paths:
         Per-instrument return, valuation, gains, income, expenses and risk over
         the same interval the aggregate `GET .../performance` covers, in the
         reporting currency. Items are sorted by name, then by `uuid` for
-        instruments of the same name.
+        instruments of the same name; paged, they come in the order of the `uuid`
+        instead, as a cursor needs a key an edit cannot change.
 
         **Which instruments appear.** Every instrument the interval touched:
         any transaction inside it, or a non-zero position at either end. A
@@ -1680,7 +1681,13 @@ paths:
         `?metrics=` to leave that series unbuilt. Asking for `timeWeighted` and
         `risk` together costs no more than asking for either, as they share one
         series. A request for all groups over every instrument of a large file
-        with a long interval is slow; there is no pagination.
+        with a long interval is slow, and is what `cursor` and `limit` are for
+        here: the daily series of a row is built while that row is serialized,
+        so a page costs the page and not the report. `fxWarnings` and
+        `fxStaleRates` of a page can therefore only name what the rows of that
+        page needed. A cursor belongs to the file and the interval: `metrics`,
+        `costMethod`, `taxesAndFees` and `reportingCurrency` change the figures of
+        the same rows and keep it good.
 
         **Matching the aggregate report.** Capital gains match the aggregate
         endpoint with `taxesAndFees=excluded`, its fees and taxes being separate
@@ -1702,6 +1709,8 @@ paths:
         - $ref: "#/components/parameters/InstrumentCostMethod"
         - $ref: "#/components/parameters/TaxesAndFees"
         - $ref: "#/components/parameters/Metrics"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: The per-instrument performance over the interval
@@ -1713,6 +1722,8 @@ paths:
                   - type: object
                     required: [items]
                     properties:
+                      page:
+                        $ref: "#/components/schemas/Page"
                       items:
                         type: array
                         items:
@@ -3537,7 +3548,8 @@ components:
       description: |
         One instrument's performance over the interval. Only the identity fields
         are always present; each metric group appears exactly if it was
-        selected.
+        selected. On the rows of the paged list the row also carries its
+        `cursor`; the single-instrument answer does not.
       required: [uuid, name, currencyCode]
       properties:
         uuid:
@@ -3591,6 +3603,14 @@ components:
                 model cannot define it.
         risk:
           $ref: "#/components/schemas/InstrumentRisk"
+        cursor:
+          type: string
+          description: |
+            Only on the rows of `GET .../performance/instruments` when that list
+            is paged: this instrument's `uuid`, as a cursor. Send it, or
+            `page.nextCursor`, as `cursor` to continue after this instrument. The
+            single-instrument route answers with these same fields and never with
+            a cursor, because it has no page to continue.
 
     InstrumentValuation:
       type: object

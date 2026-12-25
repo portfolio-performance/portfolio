@@ -116,7 +116,17 @@ public record Paging(boolean given, String scope, String after, Integer limit)
          * before the cursor moves the others, as a re-sorted branch does for the
          * classes of a taxonomy.
          */
-        WATCHLISTS("w", Pattern.compile("\\d{3}\\|(?s).+")); //$NON-NLS-1$
+        WATCHLISTS("w", Pattern.compile("\\d{3}\\|(?s).+")), //$NON-NLS-1$
+
+        /**
+         * the uuid of the instrument a row of the performance report is about, as
+         * in the statement of assets: one row per instrument the interval touched,
+         * so the identifier names the row and nothing else. The interval decides
+         * which rows there are and is in the scope; what a row is made of - the
+         * metric groups, the cost method, the reporting currency - only changes
+         * its figures, so a cursor of one such answer stays good for another.
+         */
+        PERFORMANCE("r", Pattern.compile(UUIDS)); //$NON-NLS-1$
 
         private final String tag;
         private final Pattern key;

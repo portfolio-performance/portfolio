@@ -537,6 +537,64 @@ public class McpToolCallTest
     }
 
     /**
+     * The report that measured too large on a real file over a year. Its rows page
+     * by the instrument's uuid, so a too big answer goes out as a page of rows with
+     * a cursor - not a report broken off inside a row, and not the tail of the file
+     * silently missing.
+     */
+    @Test
+    public void testAnOversizedInstrumentPerformanceAnswerComesBackAsAPage()
+    {
+        var tool = McpTools.byName("pp_list_instrument_performance").orElseThrow();
+
+        var items = new JsonArray();
+        for (int ii = 0; ii < 120; ii++)
+        {
+            var uuid = String.format("00000000-0000-0000-0000-%012d", Integer.valueOf(ii));
+
+            var row = new JsonObject();
+            row.addProperty("uuid", uuid);
+            row.addProperty("name", "Instrument " + ii + " der langen Liste mit ein paar Worten mehr");
+
+            var valuation = new JsonObject();
+            valuation.addProperty("shares", 152.5);
+            valuation.addProperty("closingValue", 18432.1);
+            valuation.addProperty("periodCostBasis", 16218.9);
+            row.add("valuation", valuation);
+
+            var timeWeighted = new JsonObject();
+            timeWeighted.addProperty("ttwror", 0.0812);
+            timeWeighted.addProperty("ttwrorAnnualized", 0.0791);
+            row.add("timeWeighted", timeWeighted);
+
+            var risk = new JsonObject();
+            risk.addProperty("volatility", 0.142);
+            risk.addProperty("maxDrawdown", 0.231);
+            row.add("risk", risk);
+
+            row.addProperty("cursor", Paging.encode(Paging.Kind.PERFORMANCE, "scope", uuid));
+            items.add(row);
+        }
+        var payload = new JsonObject();
+        payload.add("items", items);
+
+        var fitted = McpEndpoint.fit(tool, JsonParser.parseString("{\"file\":\"sample\"}").getAsJsonObject(),
+                        payload, McpEndpoint.MAX_RESULT_CHARS);
+
+        assertThat(fitted.length(), is(lessThanOrEqualTo(McpEndpoint.MAX_RESULT_CHARS)));
+        assertThat(fitted, not(containsString("TRUNCATED")));
+        assertThat(fitted, containsString("One page of a list of 120"));
+        assertThat(fitted, containsString("nextCursor"));
+
+        // some rows, never all of them, and the guidance in front of the body
+        var body = fitted.substring(fitted.lastIndexOf("\n\n") + 2);
+        var rows = JsonParser.parseString(body).getAsJsonObject() //
+                        .get("items").getAsJsonObject().get("rows").getAsJsonArray();
+        assertThat(rows.size(), greaterThan(1));
+        assertThat(rows.size(), lessThan(120));
+    }
+
+    /**
      * The cap applied by the endpoint itself, on the one report that cannot be
      * narrowed: `pp_get_overall_performance` has no metric groups to drop, so the
      * advice is the only thing left worth keeping, and it is what tells a model to
@@ -595,6 +653,43 @@ public class McpToolCallTest
         var performance = call("pp_get_overall_performance",
                         "{\"file\":\"sample\",\"openingDate\":\"2024-01-01\",\"closingDate\":null,\"costMethod\":null}");
         assertThat(isError(performance), is(false));
+    }
+
+    /**
+     * A report that was narrowed to fit and still did not fit cannot be told to
+     * narrow it again: its rows page, and the page says both where the rest of the
+     * rows are and which metric groups are gone - the latter for a reason that is
+     * not paging, and a reader who asked for all seven has to be able to tell.
+     */
+    @Test
+    public void testANarrowedReportThatStillDoesNotFitComesBackAsAPageNamingTheGroupsItLeftOut()
+    {
+        var account = new AccountBuilder().addTo(client);
+
+        // an instrument the interval never touched is not in the report at all,
+        // so the fixture has to trade each one to make the report large
+        for (int ii = 0; ii < 200; ii++)
+        {
+            var security = new SecurityBuilder().addPrice("2024-06-01", Values.Quote.factorize(1000)).addTo(client);
+            security.setName("ACME " + ii + " " + "x".repeat(600));
+
+            new PortfolioBuilder(account) //
+                            .buy(security, "2024-02-01", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                            .sell(security, "2024-09-01", Values.Share.factorize(10), Values.Amount.factorize(1200)) //
+                            .addTo(client);
+        }
+
+        var result = text(call("pp_list_instrument_performance",
+                        "{\"file\":\"sample\",\"openingDate\":\"2024-01-01\",\"closingDate\":\"2024-12-31\"}"));
+
+        assertThat(result.length(), is(lessThanOrEqualTo(McpEndpoint.MAX_RESULT_CHARS)));
+        assertThat(result, not(containsString("TRUNCATED")));
+        assertThat(result, containsString("One page of a list of 200"));
+        assertThat(result, containsString("It also leaves out"));
+        assertThat(result, containsString("`timeWeighted`"));
+        assertThat(result, not(containsString("ask again without them")));
+        assertThat(result, containsString("pp_get_instrument_performance"));
+        assertThat(result, containsString("pp_get_instrument_performance answers."));
     }
 
     /**
