@@ -348,6 +348,88 @@
       ]
     },
     {
+      "name": "pp_list_instrument_prices",
+      "operationId": "listInstrumentPrices",
+      "method": "GET",
+      "pathTemplate": "/v1/files/{file}/instruments/{uuid}/prices",
+      "description": "The stored price history of one instrument: its quotes day by day, oldest first and the newest last - the series the price chart draws and the positions are valued from. Reach for it whenever the question is how a series moved: an instrument record carries no price at all, and a holding names only the single price its own valuation rests on.\n\nThe series includes the instrument's latest quote even when a feed fetched it and it was never stored as history, because that is the quote a valuation rests on. There is no `order`: pages run forward only, so a caller after the recent end of a long series narrows `from` instead of walking everything. `count`, `firstDate` and `lastDate` describe the whole window, not the page. An instrument without a single stored price answers with an empty list, not an error.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The instrument's `uuid`, from pp_list_instruments. Nothing else resolves: a name, ISIN, WKN or ticker symbol will not."
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "First day of the window, inclusive, as YYYY-MM-DD. Without it, no lower bound."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day of the window, inclusive, as YYYY-MM-DD. Without it, no upper bound; never before `from`."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Continues a page: `page.nextCursor` of the previous call. It names this instrument and this window, so a cursor from another is refused rather than quietly skipping prices."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "At most this many prices; omit it for as many as fit in one answer. A long series is large: an index held for decades is tens of thousands of quotes."
+          }
+        },
+        "required": [
+          "file",
+          "uuid"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "uuid",
+          "where": "path",
+          "wire": "uuid"
+        },
+        {
+          "arg": "from",
+          "where": "query",
+          "wire": "from"
+        },
+        {
+          "arg": "to",
+          "where": "query",
+          "wire": "to"
+        },
+        {
+          "arg": "cursor",
+          "where": "query",
+          "wire": "cursor"
+        },
+        {
+          "arg": "limit",
+          "where": "query",
+          "wire": "limit"
+        }
+      ]
+    },
+    {
       "name": "pp_list_cash_accounts",
       "operationId": "listCashAccounts",
       "method": "GET",

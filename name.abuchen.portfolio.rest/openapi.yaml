@@ -672,6 +672,144 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /v1/files/{file}/instruments/{uuid}/prices:
+    parameters:
+      - $ref: "#/components/parameters/File"
+      - $ref: "#/components/parameters/Uuid"
+    get:
+      operationId: listInstrumentPrices
+      tags: [Instruments]
+      summary: The stored price history of one instrument
+      description: |
+        The quotes of one instrument as the application holds them, oldest first
+        and the newest quote last - the series the price chart draws and the
+        positions are valued from. An instrument record carries no price and a
+        holding names only the single price its own valuation rests on, so this
+        is the only way to ask how a series moved.
+
+        The list includes the instrument's latest quote even when a feed fetched
+        it and it was never stored as history, because that is the quote a
+        valuation rests on. There is no `order`: pages run forward only, so a
+        caller after the recent end of a long series narrows `from` instead of
+        walking everything. An instrument without a single stored price answers
+        with an empty list, not an error.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: |
+            First day of the window, inclusive (YYYY-MM-DD). Without it, no lower
+            bound.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: |
+            Last day of the window, inclusive (YYYY-MM-DD). Without it, no upper
+            bound. Must not be before `from`.
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The prices of the instrument, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [instrument, instrumentName, count, items]
+                properties:
+                  instrument:
+                    type: string
+                    description: The instrument's UUID, as asked for.
+                  instrumentName:
+                    type: string
+                    description: The instrument's name.
+                  currencyCode:
+                    type: string
+                    description: |
+                      The instrument's trading currency. Absent for a
+                      currency-less series such as an index, whose values are
+                      plain numbers.
+                  count:
+                    type: integer
+                    description: |
+                      How many prices the window holds in all, across every page.
+                  firstDate:
+                    type: string
+                    format: date
+                    description: |
+                      The date of the oldest price of the window. Absent when the
+                      window holds none.
+                  lastDate:
+                    type: string
+                    format: date
+                    description: |
+                      The date of the newest price of the window, and so the date
+                      a valuation at or after it rests on. Absent when the window
+                      holds none.
+                  page:
+                    $ref: "#/components/schemas/Page"
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, value]
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                          description: |
+                            The day the quote is for. At most one price per day is
+                            stored, so the day alone names an entry of the series.
+                        value:
+                          type: number
+                          description: |
+                            The quote, in the instrument's trading currency.
+                        cursor:
+                          type: string
+                          description: |
+                            Send as `cursor` to continue after this price. Only on
+                            a paged request.
+              examples:
+                default:
+                  value:
+                    instrument: 8a1e0c4b-2f5d-4e6a-b1c3-7d9f0a2e4c68
+                    instrumentName: Apple Inc.
+                    currencyCode: USD
+                    count: 3
+                    firstDate: "2026-07-15"
+                    lastDate: "2026-07-17"
+                    page:
+                      limit: 2
+                      total: 3
+                      nextCursor: "c.p2026-07-16.QA"
+                    items:
+                      - date: "2026-07-15"
+                        value: 108.2
+                        cursor: "c.p2026-07-15.QA"
+                      - date: "2026-07-16"
+                        value: 112.4
+                        cursor: "c.p2026-07-16.QA"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /v1/files/{file}/cash-accounts:
     parameters:
       - $ref: "#/components/parameters/File"

@@ -1121,6 +1121,9 @@ public final class McpEnvelope
                             + "dominates the size is the number of instruments, not the metric groups - each instrument "
                             + "carries a handful of figures whatever is asked for: shorten the interval, or use "
                             + "pp_get_instrument_performance for one instrument at a time.";
+            case "pp_list_instrument_prices" -> "A price history is longer than one answer can carry. Ask for a window: "
+                            + "`from` and `to` bound the series and `limit` how much of it comes back; `firstDate` and "
+                            + "`lastDate` say what span is actually there, and `count` how many prices it holds.";
             case "pp_get_overall_performance" -> "This response is larger than one answer can carry, and it cannot be "
                             + "narrowed further. Read the `breakdown` figures you need from what is below, say the "
                             + "rest was cut, and use pp_list_instrument_performance for a per-instrument view.";
