@@ -186,6 +186,20 @@ public class ReadEndpointsTest
             assertThat(e.getErrors().size(), is(2));
             assertThat(e.getErrors().get(1).field(), is("cursor"));
         }
+
+        // a trade cursor is no instrument cursor, even a well-formed one
+        try
+        {
+            SecuritiesHandler.list(client, null, Paging.encode(Paging.Kind.TRADES,
+                            Paging.scopeHash("file=|query="),
+                            "00000000-0000-0000-0000-000000000000|2026-01-02T00:00:00|00000000-0000-0000-0000-000000000001" //$NON-NLS-1$
+                                            + "||100000000|EUR 100000|00000000-0000-0000-0000-000000000002"), null); //$NON-NLS-1$
+            Assert.fail("expected ApiException");
+        }
+        catch (ApiException e)
+        {
+            assertThat(e.getErrors().get(0).field(), is("cursor"));
+        }
     }
 
     /** a uuid is case-insensitive on input: one upper-cased on its way still finds its instrument */

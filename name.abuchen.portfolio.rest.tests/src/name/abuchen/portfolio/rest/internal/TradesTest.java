@@ -11,6 +11,7 @@ import static org.hamcrest.Matchers.not;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import org.junit.Assert;
@@ -24,6 +25,8 @@ import name.abuchen.portfolio.junit.SecurityBuilder;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.PortfolioTransferEntry;
+import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Money;
@@ -601,6 +604,363 @@ public class TradesTest
     }
 
     /**
+     * One page of the trades: cut from the whole list in the order of their
+     * keys, each item with its cursor, a page that says where the next one
+     * continues - and the warnings of the whole list, whichever page is asked
+     * for.
+     */
+    @Test
+    public void testOnePageOfTheTrades()
+    {
+        var client = closedTrade(); // ACME
+        var other = new SecurityBuilder() //
+                        .addPrice("2026-07-01", Values.Quote.factorize(50)) //
+                        .addTo(client);
+        other.setName("BETA");
+        new PortfolioBuilder(client.getAccounts().get(0)) //
+                        .buy(other, "2026-02-01", Values.Share.factorize(10), Values.Amount.factorize(400)) //
+                        .addTo(client);
+
+        // paged, the instrument uuid comes first
+        var expected = client.getSecurities().stream().sorted(Comparator.comparing(Security::getUUID))
+                        .map(Security::getName).toList();
+
+        // a security the collector gives up on: its warning belongs to every page
+        var broken = new SecurityBuilder().addTo(client);
+        broken.setName("BROKEN");
+        new PortfolioBuilder(client.getAccounts().get(0)) //
+                        .buy(broken, "2026-02-01", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .sell(broken, "2026-02-10", Values.Share.factorize(15), Values.Amount.factorize(1500)) //
+                        .addTo(client);
+
+        var first = page(client, "", "1");
+        assertThat(names(first), is(expected.subList(0, 1)));
+        var page = first.getAsJsonObject("page");
+        assertThat(page.get("limit").getAsInt(), is(1));
+        assertThat(page.get("total").getAsInt(), is(2));
+        var cursor = page.get("nextCursor").getAsString();
+        assertThat(first.get("items").getAsJsonArray().get(0).getAsJsonObject().get("cursor").getAsString(),
+                        is(cursor));
+        assertThat(warningCodes(first), is(List.of("missing-holdings-for-sell")));
+        assertThat(first.has("fxWarnings"), is(true));
+
+        var second = page(client, cursor, null);
+        assertThat(names(second), is(expected.subList(1, 2)));
+        assertThat(warningCodes(second), is(List.of("missing-holdings-for-sell")));
+        assertThat(second.getAsJsonObject("page").get("nextCursor").isJsonNull(), is(true));
+        assertThat(second.getAsJsonObject("page").get("limit").isJsonNull(), is(true));
+
+        // past the last item, an empty page
+        var beyond = page(client, second.get("items").getAsJsonArray().get(0).getAsJsonObject().get("cursor")
+                        .getAsString(), "2");
+        assertThat(beyond.get("items").getAsJsonArray().size(), is(0));
+        assertThat(beyond.getAsJsonObject("page").get("total").getAsInt(), is(2));
+
+        // without either parameter, the whole list and no page - as before
+        assertThat(trades(client).has("page"), is(false));
+    }
+
+    /**
+     * Reported in review: every page carries the fx warnings of the whole list,
+     * also a page that holds none of the trades the warning comes from.
+     */
+    @Test
+    public void testEveryPageCarriesTheFxWarningsOfTheWholeList()
+    {
+        var client = closedTrade(); // ACME, in EUR
+        var ars = new SecurityBuilder("ARS").addPrice("2026-07-01", Values.Quote.factorize(130)).addTo(client);
+        ars.setName("ACME ARS");
+        new PortfolioBuilder(client.getAccounts().get(0)) //
+                        .buy(ars, "2026-01-15", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .addTo(client);
+
+        var pages = 0;
+        String cursor = "";
+        while (cursor != null)
+        {
+            var response = page(client, cursor, "1");
+            var warnings = response.get("fxWarnings").getAsJsonArray();
+            assertThat(warnings.size(), is(1));
+            assertThat(warnings.get(0).getAsJsonObject().get("currency").getAsString(), is("ARS"));
+            pages++;
+            var next = response.getAsJsonObject("page").get("nextCursor");
+            cursor = next.isJsonNull() ? null : next.getAsString();
+        }
+        assertThat(pages, is(2));
+    }
+
+    /** a lot sold in two parts makes three trades of one purchase; each has a key of its own */
+    @Test
+    public void testThePartsOfOneLotHaveKeysOfTheirOwn()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addPrice("2026-01-02", Values.Quote.factorize(100)).addTo(client);
+        security.setName("ACME");
+        var account = new AccountBuilder().deposit_("2026-01-01", Values.Amount.factorize(10000)).addTo(client);
+        new PortfolioBuilder(account) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .sell(security, "2026-02-02", Values.Share.factorize(3), Values.Amount.factorize(330)) //
+                        .sell(security, "2026-03-02", Values.Share.factorize(3), Values.Amount.factorize(360)) //
+                        .addTo(client);
+
+        var cursors = new java.util.HashSet<String>();
+        String cursor = "";
+        var count = 0;
+        while (cursor != null)
+        {
+            var response = page(client, cursor, "1");
+            for (var item : response.get("items").getAsJsonArray())
+            {
+                cursors.add(item.getAsJsonObject().get("cursor").getAsString());
+                count++;
+            }
+            var next = response.getAsJsonObject("page").get("nextCursor");
+            cursor = next.isJsonNull() ? null : next.getAsString();
+        }
+
+        assertThat(count, is(3));
+        assertThat(cursors.size(), is(3));
+    }
+
+    @Test
+    public void testPagingRejectsAMalformedCursorOrLimit()
+    {
+        var client = closedTrade();
+
+        for (var bad : List.of(new String[] { "x", null }, new String[] { Paging.encode(Paging.Kind.INSTRUMENTS, Paging.scopeHash(""), "u"),
+                        null }, new String[] { null, "0" }, new String[] { null, "1.5" }))
+        {
+            try
+            {
+                page(client, bad[0], bad[1]);
+                Assert.fail("expected ApiException for cursor " + bad[0] + ", limit " + bad[1]);
+            }
+            catch (ApiException e)
+            {
+                assertThat(e.getStatus(), is(400));
+                assertThat(e.getErrors().get(0).field(), is(bad[0] != null ? "cursor" : "limit"));
+                assertThat(e.getErrors().get(0).code(), is("invalid-value"));
+            }
+        }
+    }
+
+    /**
+     * Reported in review: a trade cursor is good only for the list it came
+     * from - the file, the instrument of a sub-collection, and the filters that
+     * decide which trades it holds. Cost method and currency change only the
+     * figures, so they keep the cursor.
+     */
+    @Test
+    public void testATradeCursorOfAnotherScopeIsRefused()
+    {
+        var client = closedTrade();
+        var other = new SecurityBuilder().addPrice("2026-07-01", Values.Quote.factorize(50)).addTo(client);
+        other.setName("BETA");
+        new PortfolioBuilder(client.getAccounts().get(0)) //
+                        .buy(other, "2026-02-01", Values.Share.factorize(10), Values.Amount.factorize(400)) //
+                        .addTo(client);
+        var factory = new ExchangeRateProviderFactory(client);
+
+        var cursor = TradesHandler.list(client, factory, "file-a", null, null, null, null, null, null, null, "", "1")
+                        .getAsJsonObject().getAsJsonObject("page").get("nextCursor").getAsString();
+
+        // the same list with other figures
+        assertThat(TradesHandler.list(client, factory, "file-a", null, null, "moving-average", null, null, null,
+                        null, cursor, "1").getAsJsonObject().get("items").getAsJsonArray().size(), is(1));
+
+        var uuid = client.getSecurities().get(0).getUUID();
+        List<java.util.function.Supplier<Object>> others = List.of( //
+                        () -> TradesHandler.list(client, factory, "file-b", null, null, null, null, null, null, null,
+                                        cursor, "1"),
+                        () -> TradesHandler.list(client, factory, "file-a", "open", null, null, null, null, null,
+                                        null, cursor, "1"),
+                        () -> TradesHandler.list(client, factory, "file-a", null, null, null, null, null,
+                                        "2026-01-01", null, cursor, "1"),
+                        () -> TradesHandler.forInstrument(client, factory, "file-a", uuid, null, null, null, null,
+                                        null, null, null, cursor, "1"));
+        for (var call : others)
+        {
+            try
+            {
+                call.get();
+                Assert.fail("expected ApiException");
+            }
+            catch (ApiException e)
+            {
+                assertThat(e.getErrors().get(0).field(), is("cursor"));
+                assertThat(e.getErrors().get(0).code(), is("invalid-value"));
+            }
+        }
+    }
+
+    /**
+     * Reported in review: two lots bought at the same time differ in shares and
+     * amount, so their keys do not depend on each other. Removing the one a page
+     * ended with does not renumber the other into the cursor - it comes with the
+     * next page instead of being skipped.
+     */
+    @Test
+    public void testRemovingALotOfTheSameStartSkipsNoOther()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addPrice("2026-01-02", Values.Quote.factorize(100)).addTo(client);
+        security.setName("ACME");
+        var account = new AccountBuilder().deposit_("2026-01-01", Values.Amount.factorize(10000)).addTo(client);
+        new PortfolioBuilder(account) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(5), Values.Amount.factorize(500)) //
+                        .addTo(client);
+        var portfolio = client.getPortfolios().get(0);
+
+        var first = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, "", "1").getAsJsonObject();
+        var item = first.get("items").getAsJsonArray().get(0).getAsJsonObject();
+        var shares = item.get("shares").getAsBigDecimal();
+        var cursor = first.getAsJsonObject("page").get("nextCursor").getAsString();
+
+        var gone = portfolio.getTransactions().stream()
+                        .filter(t -> java.math.BigDecimal.valueOf(t.getShares(), Values.Share.precision())
+                                        .compareTo(shares) == 0)
+                        .findFirst().orElseThrow();
+        portfolio.deleteTransaction(gone, client);
+
+        var next = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, cursor, "1").getAsJsonObject();
+        assertThat(next.get("items").getAsJsonArray().size(), is(1));
+        assertThat(next.get("items").getAsJsonArray().get(0).getAsJsonObject().get("shares").getAsBigDecimal()
+                        .compareTo(shares) != 0, is(true));
+    }
+
+    /**
+     * Reported in review: two lots that agree in every paging field - the same
+     * instrument, portfolio, start, shares and amount - were told apart only by
+     * their order, so removing one renumbered the other under a cursor that had
+     * passed it. They are now told apart by the id of the transaction that
+     * opens them: the remaining one is still on the next page, exactly once.
+     */
+    @Test
+    public void testIdenticalLotsKeepTheirPlaceWhenASiblingIsRemoved()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addPrice("2026-01-02", Values.Quote.factorize(100)).addTo(client);
+        security.setName("ACME");
+        var account = new AccountBuilder().deposit_("2026-01-01", Values.Amount.factorize(20000)).addTo(client);
+        new PortfolioBuilder(account) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .addTo(client);
+        var portfolio = client.getPortfolios().get(0);
+
+        var first = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, "", "1").getAsJsonObject();
+        assertThat(first.get("items").getAsJsonArray().size(), is(1));
+        var cursor = first.getAsJsonObject("page").get("nextCursor").getAsString();
+
+        // the two keys are equal apart from the id of the opening transaction,
+        // so the first page holds the lot with the smaller id - and that is the
+        // one removed here, the case the old order-number tail renumbered
+        var gone = portfolio.getTransactions().stream() //
+                        .filter(t -> t.getSecurity() == security)
+                        .min(Comparator.comparing(Transaction::getUUID)) //
+                        .orElseThrow();
+        portfolio.deleteTransaction(gone, client);
+
+        var next = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, cursor, "1").getAsJsonObject();
+        var items = next.get("items").getAsJsonArray();
+        assertThat(items.size(), is(1));
+        assertThat(items.get(0).getAsJsonObject().get("status").getAsString(), is("open"));
+    }
+
+    /**
+     * A lot transferred whole to another securities account is no copy of the
+     * collector: its opening transaction is still the purchase written in the
+     * account it came from, and its key ends with that purchase's id like any
+     * other lot's. Two alike lots, both transferred: removing the one on the
+     * first page leaves the other on the next page, exactly once - with an
+     * order-number tail the other would take over the number already passed.
+     */
+    @Test
+    public void testALotTransferredWholeKeepsItsPlaceWhenASiblingIsRemoved()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addPrice("2026-01-02", Values.Quote.factorize(100)).addTo(client);
+        security.setName("ACME");
+        var account = new AccountBuilder().deposit_("2026-01-01", Values.Amount.factorize(20000)).addTo(client);
+        var source = new PortfolioBuilder(account) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .buy(security, "2026-01-02", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                        .addTo(client);
+        var target = new PortfolioBuilder(account).addTo(client);
+
+        // one transfer per lot, each moving a whole lot
+        var transfers = new ArrayList<PortfolioTransferEntry>();
+        for (var ii = 0; ii < 2; ii++)
+        {
+            var transfer = new PortfolioTransferEntry(source, target);
+            transfer.setSecurity(security);
+            transfer.setDate(LocalDateTime.parse("2026-01-03T00:00"));
+            transfer.setShares(Values.Share.factorize(10));
+            transfer.setAmount(Values.Amount.factorize(1000));
+            transfer.setCurrencyCode(security.getCurrencyCode());
+            transfer.insert();
+            transfers.add(transfer);
+        }
+
+        var first = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, "", "1").getAsJsonObject();
+        var firstItems = first.get("items").getAsJsonArray();
+        assertThat(firstItems.size(), is(1));
+        assertThat(firstItems.get(0).getAsJsonObject().getAsJsonObject("investmentAccount").get("uuid").getAsString(),
+                        is(target.getUUID()));
+        var cursor = first.getAsJsonObject("page").get("nextCursor").getAsString();
+
+        // the first page holds the lot of the purchase with the smaller id: that
+        // purchase is removed, and with it one transfer, so that the other lot
+        // is still transferred whole
+        var gone = source.getTransactions().stream() //
+                        .filter(t -> t.getType() == PortfolioTransaction.Type.BUY)
+                        .min(Comparator.comparing(Transaction::getUUID)) //
+                        .orElseThrow();
+        source.deleteTransaction(gone, client);
+        source.deleteTransaction(transfers.get(0).getSourceTransaction(), client);
+
+        var next = TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, "per-lot", null,
+                        null, null, null, null, cursor, "1").getAsJsonObject();
+        var items = next.get("items").getAsJsonArray();
+        assertThat(items.size(), is(1));
+        assertThat(items.get(0).getAsJsonObject().get("status").getAsString(), is("open"));
+    }
+
+    /**
+     * A key is written with ASCII digits whatever the default locale: with
+     * native digits the cursor would not read back, and paging would stop
+     * after the first page.
+     */
+    @Test
+    public void testPagingWorksWhateverTheDefaultLocale()
+    {
+        var previous = java.util.Locale.getDefault();
+        try
+        {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ar-EG-u-nu-arab"));
+            var client = closedTrade();
+            var other = new SecurityBuilder().addPrice("2026-07-01", Values.Quote.factorize(50)).addTo(client);
+            other.setName("BETA");
+            new PortfolioBuilder(client.getAccounts().get(0)) //
+                            .buy(other, "2026-02-01", Values.Share.factorize(10), Values.Amount.factorize(400)) //
+                            .addTo(client);
+
+            var cursor = page(client, "", "1").getAsJsonObject("page").get("nextCursor").getAsString();
+            assertThat(page(client, cursor, "1").get("items").getAsJsonArray().size(), is(1));
+        }
+        finally
+        {
+            java.util.Locale.setDefault(previous);
+        }
+    }
+
+    /**
      * A trade counting a transaction dated after the valuation date says so;
      * one that does not carries no such field.
      */
@@ -628,10 +988,24 @@ public class TradesTest
         assertThat(plan.get("shares").getAsDouble(), is(12.0));
     }
 
+    private static JsonObject page(Client client, String cursor, String limit)
+    {
+        return TradesHandler.list(client, new ExchangeRateProviderFactory(client), null, null, null, null, null, null,
+                        null, cursor, limit).getAsJsonObject();
+    }
+
     private static JsonObject period(Client client, String status, String from, String to)
     {
         return TradesHandler.list(client, new ExchangeRateProviderFactory(client), status, null, null, null, null,
                         from, to).getAsJsonObject();
+    }
+
+    private static List<String> warningCodes(JsonObject trades)
+    {
+        var codes = new ArrayList<String>();
+        for (var warning : trades.get("warnings").getAsJsonArray())
+            codes.add(warning.getAsJsonObject().get("code").getAsString());
+        return codes;
     }
 
     private static List<String> names(JsonObject trades)
