@@ -2,6 +2,8 @@ package name.abuchen.portfolio.rest.internal;
 
 import java.util.List;
 
+import name.abuchen.portfolio.money.Values;
+
 /**
  * The values a write would set, spelled for the detail line of the approval
  * prompt. A prompt that names only what is changed - "the target weight of
@@ -22,6 +24,12 @@ public final class ApprovalDetail
 
     private ApprovalDetail()
     {
+    }
+
+    /** a weight in the model's scale, as the application shows one: {@code 25.00%} */
+    public static String weight(int weight)
+    {
+        return Values.WeightPercent.format(weight);
     }
 
     /** what a value was and what it becomes */

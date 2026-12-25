@@ -1492,6 +1492,142 @@
       ]
     },
     {
+      "name": "pp_assign_vehicle",
+      "operationId": "assignVehicle",
+      "method": "PUT",
+      "pathTemplate": "/v1/files/{file}/taxonomies/{taxonomy}/classes/{classification}/vehicles/{vehicle}",
+      "description": "Puts one vehicle into one class of a taxonomy. A PUT, not a POST: sent twice it has done exactly what it did once, so it can be repeated without doubling anything up. `vehicle` is the uuid of an instrument or of a cash account, as pp_list_instruments and pp_list_cash_accounts give them; an investment account has a uuid too but cannot be placed in a class - assign its reference cash account instead. The class id and the taxonomy it belongs to come from pp_list_taxonomies, and both are asked for, because a class id is only unique inside its own taxonomy.\n\n`weight` is the factor the class's report multiplies the vehicle's value by, as a fraction: `1` counts it in full - which is what every existing assignment of a real file does - and `0.6` counts it at 60 %. Left out, a vehicle newly placed takes `1`, the same as its new class mates; nothing here resets a share silently.\n\nThe application asks the user before applying: `403 write-declined` (a no that stands), `423 write-unanswered` (nobody answered within two minutes - nothing changed, retry ok), `429 write-pending` (another change still awaits an answer). Reads are never asked about.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "taxonomy": {
+            "type": "string",
+            "description": "The taxonomy's `id`, from the `items` of pp_list_taxonomies."
+          },
+          "class": {
+            "type": "string",
+            "description": "The class's `id`, from the `classes` of pp_list_taxonomies. Unique only inside the taxonomy named above."
+          },
+          "vehicle": {
+            "type": "string",
+            "description": "The uuid of the instrument or cash account to place, from pp_list_instruments or pp_list_cash_accounts. An investment account cannot be assigned and is refused as such."
+          },
+          "weight": {
+            "type": "number",
+            "maximum": 1,
+            "description": "The factor the class applies to the vehicle's value, as a fraction: `1` counts it in full, `0.6` at 60 %. More than 0 and at most 1 - 0 is refused. Omit it to count the vehicle in full, as every existing assignment of a real file does, or to leave an existing factor alone."
+          }
+        },
+        "required": [
+          "file",
+          "taxonomy",
+          "class",
+          "vehicle"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "taxonomy",
+          "where": "path",
+          "wire": "taxonomy"
+        },
+        {
+          "arg": "class",
+          "where": "path",
+          "wire": "classification"
+        },
+        {
+          "arg": "vehicle",
+          "where": "path",
+          "wire": "vehicle"
+        },
+        {
+          "arg": "weight",
+          "where": "body",
+          "wire": "weight"
+        }
+      ]
+    },
+    {
+      "name": "pp_unassign_vehicle",
+      "operationId": "unassignVehicle",
+      "method": "DELETE",
+      "pathTemplate": "/v1/files/{file}/taxonomies/{taxonomy}/classes/{classification}/vehicles/{vehicle}",
+      "description": "Takes one vehicle out of one class of a taxonomy. It removes the assignment and nothing else: the instrument or cash account stays in the file, with its bookings and its place in every other taxonomy. The same `taxonomy`, `class` and `vehicle` ids as pp_assign_vehicle.\n\nRefused as `not-assigned` when the class does not hold that vehicle - unlike a missing entity there is nothing to go and look up, so that refusal says the class and the vehicle are both fine and only the relation between them was never there. Sending it twice therefore fails the second time.\n\nA write to a file open in the application: the model changes, the file is marked dirty and the open views recalculate, but nothing is saved to disk and there is no undo - putting it back is pp_assign_vehicle.\n\nThe application asks the user before applying: `403 write-declined` (a no that stands), `423 write-unanswered` (nobody answered within two minutes - nothing changed, retry ok), `429 write-pending` (another change still awaits an answer). Reads are never asked about.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "taxonomy": {
+            "type": "string",
+            "description": "The taxonomy's `id`, from the `items` of pp_list_taxonomies."
+          },
+          "class": {
+            "type": "string",
+            "description": "The class's `id`, from the `classes` of pp_list_taxonomies."
+          },
+          "vehicle": {
+            "type": "string",
+            "description": "The uuid of the instrument or cash account to take out."
+          }
+        },
+        "required": [
+          "file",
+          "taxonomy",
+          "class",
+          "vehicle"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "taxonomy",
+          "where": "path",
+          "wire": "taxonomy"
+        },
+        {
+          "arg": "class",
+          "where": "path",
+          "wire": "classification"
+        },
+        {
+          "arg": "vehicle",
+          "where": "path",
+          "wire": "vehicle"
+        }
+      ]
+    },
+    {
       "name": "pp_get_overall_performance",
       "operationId": "getPerformance",
       "method": "GET",

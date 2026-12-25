@@ -34,12 +34,14 @@ public class Messages extends NLS
     public static String ApiWriteDialogTitle;
     public static String ApiWriteDialogWhat;
     public static String ApiWriteDialogWhere;
+    public static String ApiWriteOpAssign;
     public static String ApiWriteOpCreateCashAccount;
     public static String ApiWriteOpCreateInstrument;
     public static String ApiWriteOpCreateInvestmentAccount;
     public static String ApiWriteOpCreateWatchlist;
     public static String ApiWriteOpDelete;
     public static String ApiWriteOpDeleteWatchlist;
+    public static String ApiWriteOpUnassign;
     public static String ApiWriteOpUpdate;
     public static String ApiWriteOpUpdateQuotes;
     public static String ApiWriteOpUpdateWatchlist;

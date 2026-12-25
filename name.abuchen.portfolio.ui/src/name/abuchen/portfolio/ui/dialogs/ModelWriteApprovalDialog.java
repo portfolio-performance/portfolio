@@ -126,6 +126,8 @@ public class ModelWriteApprovalDialog extends Dialog
         // the switch needs no empty string of its own
         switch (request.getOperation())
         {
+            case "pp_assign_vehicle": //$NON-NLS-1$
+                return Messages.ApiWriteOpAssign;
             case "pp_create_instrument": //$NON-NLS-1$
                 return Messages.ApiWriteOpCreateInstrument;
             case "pp_create_investment_account": //$NON-NLS-1$
@@ -134,6 +136,8 @@ public class ModelWriteApprovalDialog extends Dialog
                 return Messages.ApiWriteOpCreateCashAccount;
             case "pp_create_watchlist": //$NON-NLS-1$
                 return Messages.ApiWriteOpCreateWatchlist;
+            case "pp_unassign_vehicle": //$NON-NLS-1$
+                return Messages.ApiWriteOpUnassign;
             case "pp_update_instrument": //$NON-NLS-1$
                 return Messages.ApiWriteOpUpdate;
             case "pp_update_quotes": //$NON-NLS-1$

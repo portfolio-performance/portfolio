@@ -2717,6 +2717,237 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /v1/files/{file}/taxonomies/{taxonomy}/classes/{classification}/vehicles/{vehicle}:
+    put:
+      operationId: assignVehicle
+      tags: [Taxonomies]
+      summary: Put one vehicle into one class
+      description: |
+        Makes sure one instrument or one cash account belongs to one class of a
+        taxonomy. A `PUT`, so sending it twice has done exactly what sending it
+        once did — the second call changes nothing and answers with
+        `created: false, changed: false`.
+
+        A vehicle is an instrument or a cash account. An **investment account has
+        a uuid but cannot be placed** in a class: it is refused as
+        `vehicle-not-assignable`, because what a class divides up is the money and
+        the papers, and a depot is only the drawer they sit in. Assign the depot's
+        reference cash account instead.
+
+        `weight` is the factor the class's report multiplies the vehicle's value
+        by, as a fraction: `1` counts it in full — which is what every existing
+        assignment of a real file does — and `0.6` counts it at 60 %. Left out, a
+        vehicle newly placed takes `1`, the same as its new class mates.
+
+        This writes to a file open in the application. The model changes, the file
+        is marked dirty, and the open parts recalculate - a classification report
+        the user is looking at moves at once. Nothing is written to disk: closing
+        the file without saving discards the change, and there is no undo.
+        While the user has a dialog open, or is part-way through editing a cell,
+        the write is refused `423` until they finish.
+      parameters:
+        - $ref: "#/components/parameters/File"
+        - name: taxonomy
+          in: path
+          required: true
+          description: The taxonomy's `id`, from the `items` of `GET /v1/files/{file}/taxonomies`.
+          schema:
+            type: string
+        - name: classification
+          in: path
+          required: true
+          description: |
+            The class's `id`, from the `classes` of `GET /v1/files/{file}/taxonomies`.
+            Unique only inside the taxonomy named above, so that one is asked for too.
+          schema:
+            type: string
+        - name: vehicle
+          in: path
+          required: true
+          description: |
+            The uuid of the instrument or cash account to place, as
+            `/v1/files/{file}/instruments` or `/v1/files/{file}/cash-accounts`
+            give them.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                weight:
+                  type: number
+                  exclusiveMinimum: 0
+                  maximum: 1
+                  description: |
+                    The factor the class applies to the vehicle's value, as a
+                    fraction: `1` counts it in full, `0.6` at 60 %. More than 0
+                    and at most 1. Omit it - or send `{}` - to count the vehicle
+                    in full, as every existing assignment of a real file does, or
+                    to leave an existing factor alone.
+      responses:
+        "200":
+          description: |
+            The class, the vehicle and the counts around the change. `created` is
+            true only for a vehicle that was not in the class before; `changed` is
+            false when the request only restated what was already stored, and the
+            file then has no new unsaved changes.
+          headers:
+            X-Portfolio-Changed:
+              description: |
+                Whether this call changed the model: `true` when the vehicle was
+                put in or its factor moved, `false` when the request only restated
+                the assignment. It repeats the body's `changed`. Earlier edits may
+                still be unsaved after a `false`.
+              schema:
+                type: string
+                enum: ["true", "false"]
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - taxonomy
+                  - class
+                  - className
+                  - vehicle
+                  - assignedBefore
+                  - assignedAfter
+                  - rank
+                  - created
+                  - changed
+                properties:
+                  taxonomy:
+                    type: object
+                    required: [id, name]
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                  class:
+                    type: string
+                  className:
+                    type: string
+                  vehicle:
+                    type: object
+                    required: [uuid, name, type]
+                    properties:
+                      uuid:
+                        type: string
+                      name:
+                        type: string
+                      type:
+                        type: string
+                        description: |
+                          Which kind of vehicle this is, in the words the rest of
+                          this API uses: `instrument` or `cash-account`.
+                  weight:
+                    type: number
+                    description: |
+                      The share within the class as a fraction, after the change.
+                      Absent when the assignment was removed.
+                  assignedBefore:
+                    type: integer
+                    description: How many vehicles the class held before.
+                  assignedAfter:
+                    type: integer
+                    description: How many it holds now.
+                  rank:
+                    type: integer
+                    description: |
+                      The place within the class, from 0. A vehicle newly placed
+                      comes last, as it does in the application's table.
+                  created:
+                    type: boolean
+                  changed:
+                    type: boolean
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: unassignVehicle
+      tags: [Taxonomies]
+      summary: Take one vehicle out of one class
+      description: |
+        Removes the assignment and nothing else: the instrument or cash account
+        stays in the file, with its bookings and its place in every other
+        taxonomy.
+
+        Refused **`404 not-assigned`** when the class does not hold that vehicle.
+        Unlike a missing entity there is nothing to go and look up, so the refusal
+        says that both things are there and only the relation between them never
+        was - which is also why sending this twice fails the second time.
+
+        A write to a file open in the application, with the same consequences as
+        `PUT` above: the parts recalculate, nothing is saved to disk, and there is
+        no undo.
+      parameters:
+        - $ref: "#/components/parameters/File"
+        - name: taxonomy
+          in: path
+          required: true
+          description: The taxonomy's `id`.
+          schema:
+            type: string
+        - name: classification
+          in: path
+          required: true
+          description: The class's `id`.
+          schema:
+            type: string
+        - name: vehicle
+          in: path
+          required: true
+          description: The uuid of the instrument or cash account to take out.
+          schema:
+            type: string
+      responses:
+        "204":
+          description: |
+            Removed. The assignment that was removed is described in the response
+            to the MCP tool of the same name, and not in this body.
+          headers:
+            X-Portfolio-Changed:
+              description: |
+                Always `true` here: an assignment that is gone is a change, so the
+                file now has unsaved changes. Nothing was written to disk.
+              schema:
+                type: string
+                enum: ["true"]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /v1/files/{file}/performance:
     parameters:
       - $ref: "#/components/parameters/File"
@@ -5114,6 +5345,7 @@ components:
             - invalid-type
             - invalid-value
             - invalid-range
+            - out-of-range
             - too-long
             - unknown-field
             - unknown-parameter
@@ -5127,6 +5359,7 @@ components:
             - unknown-attribute
             - attribute-not-applicable
             - unsupported-attribute-type
+            - vehicle-not-assignable
         message:
           type: string
           description: Human-readable explanation of this one violation.

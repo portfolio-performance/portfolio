@@ -28,7 +28,7 @@ public class McpEnvelopeTest
     private static final McpTool TRADES = McpTools.byName("pp_list_trades").orElseThrow();
     private static final McpTool INSTRUMENTS = McpTools.byName("pp_list_instruments").orElseThrow();
     private static final McpTool UPDATE = McpTools.byName("pp_update_instrument").orElseThrow();
-    private static final McpTool ASSIGN = McpTools.byName("pp_delete_instrument").orElseThrow();
+    private static final McpTool ASSIGN = McpTools.byName("pp_assign_vehicle").orElseThrow();
     private static final McpTool PERFORMANCE = McpTools.byName("pp_list_instrument_performance").orElseThrow();
     private static final McpTool OVERALL = McpTools.byName("pp_get_overall_performance").orElseThrow();
 
