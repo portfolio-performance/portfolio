@@ -14,6 +14,7 @@ import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.CurrencyUnit;
+import name.abuchen.portfolio.util.Isin;
 
 public final class SecuritiesHandler
 {
@@ -60,8 +61,9 @@ public final class SecuritiesHandler
     private static final Map<String, WritableField> WRITABLE_FIELDS = Map.of( //
                     "name", new WritableField(SecuritiesHandler::requireText, //$NON-NLS-1$
                                     (security, value) -> security.setName(value.getAsString()), Security::getName), //
-                    "isin", new WritableField(SecuritiesHandler::allowTextOrNull, //$NON-NLS-1$
-                                    (security, value) -> security.setIsin(stringOrNull(value)), Security::getIsin), //
+                    "isin", new WritableField(SecuritiesHandler::allowIsinOrNull, //$NON-NLS-1$
+                                    (security, value) -> security.setIsin(isinOrNull(value)),
+                                    SecuritiesHandler::storedIsin), //
                     "wkn", new WritableField(SecuritiesHandler::allowTextOrNull, //$NON-NLS-1$
                                     (security, value) -> security.setWkn(stringOrNull(value)), Security::getWkn), //
                     "tickerSymbol", new WritableField(SecuritiesHandler::allowTextOrNull, //$NON-NLS-1$
@@ -275,6 +277,54 @@ public final class SecuritiesHandler
         if (!value.isJsonNull() && !isString(value))
             return new ApiException.FieldError(field, "invalid-type", field + " must be a string or null"); //$NON-NLS-1$ //$NON-NLS-2$
         return null;
+    }
+
+    /**
+     * Validates an ISIN the way the application's ISIN column does: surrounding
+     * whitespace is ignored, and a value that is left must pass
+     * {@link Isin#isValid} - twelve characters and a matching check digit, with
+     * the exemption for internal country codes that check implements. Blank
+     * clears the ISIN like null. Without this the API stored values the user
+     * could not have typed. The stored value itself is always accepted: some
+     * importers store identifiers that fail the check, and sending one back
+     * unchanged must not block the rest of the patch.
+     */
+    private static ApiException.FieldError allowIsinOrNull(Client client, Security security, String field,
+                    JsonElement value)
+    {
+        var typeError = allowTextOrNull(client, security, field, value);
+        if (typeError != null)
+            return typeError;
+
+        var isin = isinOrNull(value);
+        if (isin != null && !isin.equals(security.getIsin()) && !Isin.isValid(isin))
+            return new ApiException.FieldError(field, "invalid-isin", //$NON-NLS-1$
+                            isin + " is not a valid ISIN: it needs twelve characters and a matching check digit"); //$NON-NLS-1$
+
+        return null;
+    }
+
+    /**
+     * Trimmed, and null when nothing is left. The ISIN column stores an empty
+     * string there; the API stores null, which it reads the same way.
+     */
+    private static String isinOrNull(JsonElement value)
+    {
+        var text = stringOrNull(value);
+        if (text == null)
+            return null;
+        var trimmed = text.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /**
+     * The stored ISIN, and null for the empty string the ISIN column stores, so
+     * that clearing an empty ISIN is not reported as a change.
+     */
+    private static String storedIsin(Security security)
+    {
+        var isin = security.getIsin();
+        return isin == null || isin.isBlank() ? null : isin;
     }
 
     /**
