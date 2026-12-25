@@ -133,6 +133,9 @@ identity and enablement.
 `isin`, `wkn`, `tickerSymbol` and `note` are omitted when not set, and a blank value counts as not
 set — for `note` on cash and investment accounts too. A value that is set is returned as stored.
 
+`?query=` narrows the list to the instruments it finds: a name that contains it, or an ISIN, WKN or
+ticker symbol equal to it — ignoring case and surrounding whitespace. A large file holds more
+instruments than one MCP answer carries, so this is how a client gets from a name to a `uuid`. A
 
 ### `PATCH /v1/files/{file}/instruments/{uuid}`
 
