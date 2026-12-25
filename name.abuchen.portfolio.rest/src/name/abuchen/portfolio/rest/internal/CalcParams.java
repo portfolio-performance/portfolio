@@ -49,7 +49,17 @@ public final class CalcParams
             return null;
         }
 
-        return date("openingDate", value, errors); //$NON-NLS-1$
+        var date = date("openingDate", value, errors); //$NON-NLS-1$
+
+        // the engines hold a value for every day since: the year -99999 needs
+        // more memory than the application has
+        if (date != null && date.getYear() < 1)
+        {
+            errors.add(new ApiException.FieldError("openingDate", "invalid-value", //$NON-NLS-1$ //$NON-NLS-2$
+                            "openingDate must not be before 0001-01-01")); //$NON-NLS-1$
+            return null;
+        }
+        return date;
     }
 
     /** the closing date of an interval, defaulting to today when absent */
