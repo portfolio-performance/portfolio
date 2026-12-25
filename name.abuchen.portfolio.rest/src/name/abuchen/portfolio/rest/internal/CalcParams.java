@@ -52,10 +52,36 @@ public final class CalcParams
         return date("openingDate", value, errors); //$NON-NLS-1$
     }
 
-    /** the closing date of an interval, defaulting to today when absent */
-    public static LocalDate closingDate(String value, List<ApiException.FieldError> errors)
+    /**
+     * the closing date of an interval, defaulting to today when absent - to the
+     * day the request read once, so that no answer mixes two days at midnight
+     */
+    public static LocalDate closingDate(String value, LocalDate today, List<ApiException.FieldError> errors)
     {
-        return value == null ? LocalDate.now() : date("closingDate", value, errors); //$NON-NLS-1$
+        return value == null ? today : date("closingDate", value, errors); //$NON-NLS-1$
+    }
+
+    /**
+     * The last day the figures of an interval are measured to: the closing
+     * date, or today when it lies in the future. Since #463 the engines stop
+     * every figure at today - the time-weighted ones, the value breakdown and
+     * the IRR alike - so a transaction dated after today is not counted. A
+     * future closing date stays allowed, and this date is what tells a reader
+     * where the figures actually stopped.
+     */
+    public static LocalDate timeWeightedUntil(LocalDate closingDate, LocalDate today)
+    {
+        return closingDate.isAfter(today) ? today : closingDate;
+    }
+
+    /**
+     * Whether an interval opening on this date has any past to measure. The
+     * time-weighted engine stops at today, and an interval that opens today or
+     * later has no price movement in it: its returns are undefined, not zero.
+     */
+    public static boolean hasAPast(LocalDate openingDate, LocalDate today)
+    {
+        return openingDate.isBefore(today);
     }
 
     /**
