@@ -39,7 +39,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "query": {
             "type": "string",
@@ -101,7 +101,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "uuid": {
             "type": "string",
@@ -144,7 +144,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "uuid": {
             "type": "string",
@@ -282,7 +282,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "uuid": {
             "type": "string",
@@ -325,7 +325,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           }
         },
         "required": [
@@ -358,7 +358,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           }
         },
         "required": [
@@ -391,7 +391,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "uuid": {
             "type": "string",
@@ -434,7 +434,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           }
         },
         "required": [
@@ -467,7 +467,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "uuid": {
             "type": "string",
@@ -510,7 +510,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "date": {
             "type": "string",
@@ -519,7 +519,7 @@
           },
           "reportingCurrency": {
             "type": "string",
-            "description": "Express every amount in this ISO 4217 currency. Defaults to the file's own base currency. A currency pair the file has no exchange rate series for converts at 1:1, and the response names every such pair in `fxWarnings`; an amount that arrived unchanged and is not named there needed no conversion rather than being refused. Ratios are computed in this currency as well, so a return can differ from what the file's own currency reports - the interval's exchange-rate movements are attributed differently, and the performance shows that part as `currencyGains`, which is zero when the reporting currency is the base currency."
+            "description": "Express every amount in this ISO 4217 currency; defaults to the file's base currency. Same currency semantics as on pp_get_overall_performance, including `fxWarnings`."
           }
         },
         "required": [
@@ -562,7 +562,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "openingDate": {
             "type": "string",
@@ -585,7 +585,7 @@
               "moving-average"
             ],
             "default": "fifo",
-            "description": "`fifo` (the default) or `moving-average`. It moves the cost basis that gains are measured against, and with it the split between realized and unrealized gain. It never changes `irr` or a time-weighted return: `irr` always comes from the actual cash flows — on a trade, those of the lots matched first in, first out, as in the application's own trades view. Under `moving-average` a trade's `irr` can therefore disagree in sign with its `profitLoss`; say which basis each figure is on when you report both. Where the moving average cost is undefined — every short trade — `entryValue`, `profitLoss` and `return` come back `null`, never recomputed some other way."
+            "description": "`fifo` (the default) or `moving-average`: the cost basis gains are measured against. It never changes `irr` or a time-weighted return - the details are on pp_list_trades."
           }
         },
         "required": [
@@ -639,21 +639,21 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "openingDate": {
             "type": "string",
             "format": "date",
-            "description": "Start of the period, as YYYY-MM-DD. A transaction dated on this exact day counts as part of the starting position rather than as activity within the period."
+            "description": "Start of the period, as YYYY-MM-DD; a transaction on this day counts as part of the starting position."
           },
           "closingDate": {
             "type": "string",
             "format": "date",
-            "description": "End of the period, as YYYY-MM-DD. Defaults to today, and must be strictly after the opening date. A future date is accepted, but every figure stops at today, as in the application: a transaction dated after today is not counted, and nothing is forecast. The response states the last day measured as `timeWeightedUntil`. A period that opens today or later has nothing to measure, so its returns are null."
+            "description": "End of the period, as YYYY-MM-DD, after the opening date; defaults to today. For a date in the future see pp_get_overall_performance."
           },
           "reportingCurrency": {
             "type": "string",
-            "description": "Express every amount in this ISO 4217 currency. Defaults to the file's own base currency. A currency pair the file has no exchange rate series for converts at 1:1, and the response names every such pair in `fxWarnings`; an amount that arrived unchanged and is not named there needed no conversion rather than being refused. Ratios are computed in this currency as well, so a return can differ from what the file's own currency reports - the interval's exchange-rate movements are attributed differently, and the performance shows that part as `currencyGains`, which is zero when the reporting currency is the base currency."
+            "description": "Express every amount in this ISO 4217 currency; defaults to the file's base currency. Same currency semantics as on pp_get_overall_performance, including `fxWarnings`."
           },
           "costMethod": {
             "type": "string",
@@ -662,7 +662,7 @@
               "moving-average"
             ],
             "default": "fifo",
-            "description": "`fifo` (the default) or `moving-average`. It moves the cost basis that gains are measured against, and with it the split between realized and unrealized gain. It never changes `irr` or a time-weighted return: `irr` always comes from the actual cash flows — on a trade, those of the lots matched first in, first out, as in the application's own trades view. Under `moving-average` a trade's `irr` can therefore disagree in sign with its `profitLoss`; say which basis each figure is on when you report both. Where the moving average cost is undefined — every short trade — `entryValue`, `profitLoss` and `return` come back `null`, never recomputed some other way."
+            "description": "`fifo` (the default) or `moving-average`: the cost basis gains are measured against. It never changes `irr` or a time-weighted return - the details are on pp_list_trades."
           },
           "taxesAndFees": {
             "type": "string",
@@ -752,7 +752,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "uuid": {
             "type": "string",
@@ -761,16 +761,16 @@
           "openingDate": {
             "type": "string",
             "format": "date",
-            "description": "Start of the period, as YYYY-MM-DD. A transaction dated on this exact day counts as part of the starting position rather than as activity within the period."
+            "description": "Start of the period, as YYYY-MM-DD; a transaction on this day counts as part of the starting position."
           },
           "closingDate": {
             "type": "string",
             "format": "date",
-            "description": "End of the period, as YYYY-MM-DD. Defaults to today, and must be strictly after the opening date. A future date is accepted, but every figure stops at today, as in the application: a transaction dated after today is not counted, and nothing is forecast. The response states the last day measured as `timeWeightedUntil`. A period that opens today or later has nothing to measure, so its returns are null."
+            "description": "End of the period, as YYYY-MM-DD, after the opening date; defaults to today. For a date in the future see pp_get_overall_performance."
           },
           "reportingCurrency": {
             "type": "string",
-            "description": "Express every amount in this ISO 4217 currency. Defaults to the file's own base currency. A currency pair the file has no exchange rate series for converts at 1:1, and the response names every such pair in `fxWarnings`; an amount that arrived unchanged and is not named there needed no conversion rather than being refused. Ratios are computed in this currency as well, so a return can differ from what the file's own currency reports - the interval's exchange-rate movements are attributed differently, and the performance shows that part as `currencyGains`, which is zero when the reporting currency is the base currency."
+            "description": "Express every amount in this ISO 4217 currency; defaults to the file's base currency. Same currency semantics as on pp_get_overall_performance, including `fxWarnings`."
           },
           "costMethod": {
             "type": "string",
@@ -779,7 +779,7 @@
               "moving-average"
             ],
             "default": "fifo",
-            "description": "`fifo` (the default) or `moving-average`. It moves the cost basis that gains are measured against, and with it the split between realized and unrealized gain. It never changes `irr` or a time-weighted return: `irr` always comes from the actual cash flows — on a trade, those of the lots matched first in, first out, as in the application's own trades view. Under `moving-average` a trade's `irr` can therefore disagree in sign with its `profitLoss`; say which basis each figure is on when you report both. Where the moving average cost is undefined — every short trade — `entryValue`, `profitLoss` and `return` come back `null`, never recomputed some other way."
+            "description": "`fifo` (the default) or `moving-average`: the cost basis gains are measured against. It never changes `irr` or a time-weighted return - the details are on pp_list_trades."
           },
           "taxesAndFees": {
             "type": "string",
@@ -788,7 +788,7 @@
               "excluded"
             ],
             "default": "included",
-            "description": "`included` (the default) or `excluded`: whether the taxes and fees charged on a purchase or a sale count towards what it cost. It moves cost basis and capital gains together so the two stay comparable, and leaves the fee and tax totals themselves, and every return ratio, alone."
+            "description": "`included` (the default) or `excluded`: whether the charges on a purchase or a sale count towards its cost. It moves cost basis and capital gains, not the fee and tax totals or any return ratio."
           },
           "metrics": {
             "type": "array",
@@ -805,7 +805,7 @@
                 "risk"
               ]
             },
-            "description": "Which groups of figures to include. Defaults to all seven; an unselected group is simply absent, and a selected one means exactly what it means when all are asked for. An empty list names no group and is refused.\n\n- `valuation` — shares held, opening and closing value, the period's cost basis\n- `gains` — realized and unrealized capital gains, each with the part caused by exchange rates\n- `income` — dividends received, how many, and the date of the most recent\n- `expenses` — the fees and taxes charged, net of refunds: positive, but negative when refunds outweigh charges in the period\n- `moneyWeighted` — the annualized internal rate of return\n- `timeWeighted` — the true time-weighted return, plain and annualized\n- `risk` — volatility, semi-volatility, deepest drawdown, longest drawdown in days\n\n`timeWeighted` and `risk` each rest on a day-by-day valuation, computed here for this instrument alone; the two share that work, so both together cost no more than either alone. The other five are cheap. One instrument is rarely too large to return whole, so ask for what you need rather than trimming."
+            "description": "Which groups of figures to include - the very same seven metric groups, meanings and defaults, as documented on pp_list_instrument_performance. An empty list is refused. The day-by-day valuation behind timeWeighted and risk is computed for this instrument alone."
           }
         },
         "required": [
@@ -875,7 +875,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "status": {
             "type": "array",
@@ -918,11 +918,11 @@
               "excluded"
             ],
             "default": "included",
-            "description": "`included` (the default) or `excluded`: whether the taxes and fees charged on a purchase or a sale count towards what it cost. It moves cost basis and capital gains together so the two stay comparable, and leaves the fee and tax totals themselves, and every return ratio, alone."
+            "description": "`included` (the default) or `excluded`: whether the charges on a purchase or a sale count towards its cost. It moves cost basis and capital gains, not the fee and tax totals or any return ratio."
           },
           "reportingCurrency": {
             "type": "string",
-            "description": "Express every amount in this ISO 4217 currency. Defaults to the file's own base currency. A currency pair the file has no exchange rate series for converts at 1:1, and the response names every such pair in `fxWarnings`; an amount that arrived unchanged and is not named there needed no conversion rather than being refused. Ratios are computed in this currency as well, so a return can differ from what the file's own currency reports - the interval's exchange-rate movements are attributed differently, and the performance shows that part as `currencyGains`, which is zero when the reporting currency is the base currency."
+            "description": "Express every amount in this ISO 4217 currency; defaults to the file's base currency. Same currency semantics as on pp_get_overall_performance, including `fxWarnings`."
           },
           "from": {
             "type": "string",
@@ -1019,7 +1019,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Which portfolio file to work in — the `use` value from pp_list_files, sent exactly as it was given. It is the file's stable `id`; a `label` or an `alias` is for display, never an address. Required; there is no default file."
+            "description": "The `use` value from pp_list_files - exact, no default."
           },
           "uuid": {
             "type": "string",
@@ -1039,7 +1039,7 @@
                 "closed"
               ]
             },
-            "description": "`open`, `closed`, or both — the default. A closed trade has been sold out and its result is realized; an open one is still held, so its exit side is a valuation at today's price and the same trade reports different numbers on different days. An empty list names no status and is refused."
+            "description": "`open`, `closed`, or both - the default; as on pp_list_trades."
           },
           "grouping": {
             "type": "string",
@@ -1048,7 +1048,7 @@
               "per-lot"
             ],
             "default": "combined",
-            "description": "`combined` (the default) reports the purchases that one sale closed as a single trade; `per-lot` reports each purchase as a trade of its own. This does not pick a matching strategy — lots are always matched first in, first out."
+            "description": "`combined` (the default) or `per-lot`; as on pp_list_trades."
           },
           "costMethod": {
             "type": "string",
@@ -1057,7 +1057,7 @@
               "moving-average"
             ],
             "default": "fifo",
-            "description": "`fifo` (the default) or `moving-average`. It moves the cost basis that gains are measured against, and with it the split between realized and unrealized gain. It never changes `irr` or a time-weighted return: `irr` always comes from the actual cash flows — on a trade, those of the lots matched first in, first out, as in the application's own trades view. Under `moving-average` a trade's `irr` can therefore disagree in sign with its `profitLoss`; say which basis each figure is on when you report both. Where the moving average cost is undefined — every short trade — `entryValue`, `profitLoss` and `return` come back `null`, never recomputed some other way."
+            "description": "`fifo` (the default) or `moving-average`: the cost basis gains are measured against. It never changes `irr` or a time-weighted return - the details are on pp_list_trades."
           },
           "taxesAndFees": {
             "type": "string",
@@ -1066,21 +1066,21 @@
               "excluded"
             ],
             "default": "included",
-            "description": "`included` (the default) or `excluded`: whether the taxes and fees charged on a purchase or a sale count towards what it cost. It moves cost basis and capital gains together so the two stay comparable, and leaves the fee and tax totals themselves, and every return ratio, alone."
+            "description": "`included` (the default) or `excluded`: whether the charges on a purchase or a sale count towards its cost. It moves cost basis and capital gains, not the fee and tax totals or any return ratio."
           },
           "reportingCurrency": {
             "type": "string",
-            "description": "Express every amount in this ISO 4217 currency. Defaults to the file's own base currency. A currency pair the file has no exchange rate series for converts at 1:1, and the response names every such pair in `fxWarnings`; an amount that arrived unchanged and is not named there needed no conversion rather than being refused. Ratios are computed in this currency as well, so a return can differ from what the file's own currency reports - the interval's exchange-rate movements are attributed differently, and the performance shows that part as `currencyGains`, which is zero when the reporting currency is the base currency."
+            "description": "Express every amount in this ISO 4217 currency; defaults to the file's base currency. Same currency semantics as on pp_get_overall_performance, including `fxWarnings`."
           },
           "from": {
             "type": "string",
             "format": "date",
-            "description": "First day of the period, as YYYY-MM-DD. Only trades still held on or after it are returned - a trade closed before it is left out. Omit it for no lower bound."
+            "description": "First day of the period, as YYYY-MM-DD; keeps the trades still held on or after it, as on pp_list_trades."
           },
           "to": {
             "type": "string",
             "format": "date",
-            "description": "Last day of the period, as YYYY-MM-DD, on or after `from`. Only trades that started on or before it are returned. Together with `from` this keeps the trades held at some point of the period: closed within it, or open through it. Omit it for no upper bound."
+            "description": "Last day of the period, as YYYY-MM-DD; keeps the trades that started on or before it, as on pp_list_trades."
           },
           "cursor": {
             "type": "string",
