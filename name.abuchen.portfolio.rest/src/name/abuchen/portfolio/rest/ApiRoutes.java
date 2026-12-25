@@ -39,6 +39,7 @@ import name.abuchen.portfolio.rest.internal.OpenApiHandler;
 import name.abuchen.portfolio.rest.internal.PairingHandler;
 import name.abuchen.portfolio.rest.internal.PerformanceHandler;
 import name.abuchen.portfolio.rest.internal.PortfoliosHandler;
+import name.abuchen.portfolio.rest.internal.PricesHandler;
 import name.abuchen.portfolio.rest.internal.Progress;
 import name.abuchen.portfolio.rest.internal.Request;
 import name.abuchen.portfolio.rest.internal.Response;
@@ -394,6 +395,15 @@ public final class ApiRoutes
                             InstrumentChangeLog.recordDeletion(file.getLabel(), name);
                             return Response.noContent().withInProcess(removed);
                         }));
+
+        // the stored quotes of one instrument: a series rather than a list of
+        // entities, so it is windowed by date and paged by the date it last
+        // rendered to, and it reads the resolved client like the other reads
+        router.add("GET", "/v1/files/{file}/instruments/{uuid}/prices", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+                        (client, req) -> PricesHandler.list(client, req.pathParam("uuid"), //$NON-NLS-1$
+                                        req.queryParam("from"), req.queryParam("to"), req.queryParam("cursor"), //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                                        req.queryParam("limit"))), //$NON-NLS-1$
+                        "from", "to", "cursor", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 
         router.add("GET", "/v1/files/{file}/cash-accounts", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
                         (client, req) -> AccountsHandler.list(client)));

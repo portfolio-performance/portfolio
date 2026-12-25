@@ -83,7 +83,12 @@ public record Paging(boolean given, String scope, String after, Integer limit)
         TRADES("t", Pattern.compile(UUIDS + "\\|" //$NON-NLS-1$
                         + "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\|" //$NON-NLS-1$
                         + UUIDS + "\\|(" + UUIDS + ")?\\|" //$NON-NLS-1$ //$NON-NLS-2$
-                        + "-?\\d{1,19}\\|[A-Z]{3} -?\\d{1,19}\\|(" + UUIDS + "|\\d{4,})")); //$NON-NLS-1$
+                        + "-?\\d{1,19}\\|[A-Z]{3} -?\\d{1,19}\\|(" + UUIDS + "|\\d{4,})")), //$NON-NLS-1$
+        /**
+         * the date of the last price a page was rendered to: at most one price
+         * per day is stored, so the date alone names an entry of the series
+         */
+        PRICES("p", Pattern.compile("\\d{4}-\\d{2}-\\d{2}")); //$NON-NLS-1$
 
         private final String tag;
         private final Pattern key;
