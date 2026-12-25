@@ -28,13 +28,14 @@ public final class HoldingsHandler
     {
         var errors = new ArrayList<ApiException.FieldError>();
 
-        var date = dateParam == null ? LocalDate.now() : CalcParams.date("date", dateParam, errors); //$NON-NLS-1$
+        var today = LocalDate.now();
+        var date = dateParam == null ? today : CalcParams.date("date", dateParam, errors); //$NON-NLS-1$
         var currency = CalcParams.reportingCurrency(client, currencyParam, errors);
 
         if (!errors.isEmpty())
             throw ApiException.badRequest(errors);
 
         var converter = new CurrencyConverterImpl(factory, currency);
-        return EntityJson.toJson(ClientSnapshot.create(client, converter, date), currency);
+        return EntityJson.toJson(ClientSnapshot.create(client, converter, date), currency, today);
     }
 }
