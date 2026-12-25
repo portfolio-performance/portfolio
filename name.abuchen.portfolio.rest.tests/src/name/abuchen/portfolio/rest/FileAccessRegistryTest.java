@@ -8,6 +8,7 @@ import static org.junit.Assert.fail;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -52,6 +53,18 @@ public class FileAccessRegistryTest
 
         registry.setEnabled("/tmp/a.portfolio", true);
         assertThat(registry.resolve(record.uuid()), instanceOf(FileAccessRegistry.Resolution.Match.class));
+    }
+
+    /** a file id is a uuid and as such case-insensitive on input */
+    @Test
+    public void testResolveMatchesAFileIdInCapitals()
+    {
+        var record = registry.ensureRecord("/tmp/a.portfolio");
+        registry.setEnabled("/tmp/a.portfolio", true);
+
+        var resolution = registry.resolve(record.uuid().toUpperCase(Locale.ROOT));
+        assertThat(resolution, instanceOf(FileAccessRegistry.Resolution.Match.class));
+        assertThat(((FileAccessRegistry.Resolution.Match) resolution).access().uuid(), is(record.uuid()));
     }
 
     @Test

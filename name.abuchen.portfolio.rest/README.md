@@ -129,7 +129,9 @@ identity and enablement.
  "isin": "US0378331005", "wkn": "865985", "tickerSymbol": "AAPL", "note": "…"}
 ```
 
-`isin`, `wkn`, `tickerSymbol` and `note` are omitted when not set.
+`isin`, `wkn`, `tickerSymbol` and `note` are omitted when not set, and a blank value counts as not
+set — for `note` on cash and investment accounts too. A value that is set is returned as stored.
+
 
 ### `PATCH /v1/files/{file}/instruments/{uuid}`
 
