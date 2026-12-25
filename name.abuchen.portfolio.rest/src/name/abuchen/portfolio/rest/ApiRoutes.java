@@ -29,6 +29,7 @@ import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.rest.internal.AccountsHandler;
 import name.abuchen.portfolio.rest.internal.ApiException;
+import name.abuchen.portfolio.rest.internal.FileInfoHandler;
 import name.abuchen.portfolio.rest.internal.FileResolver;
 import name.abuchen.portfolio.rest.internal.FilesHandler;
 import name.abuchen.portfolio.rest.internal.HoldingsHandler;
@@ -408,6 +409,11 @@ public final class ApiRoutes
                         (context, req) -> Response.json(200, HoldingsHandler.list(context.client(), context.factory(),
                                         req.queryParam("date"), req.queryParam("reportingCurrency")))), //$NON-NLS-1$ //$NON-NLS-2$
                         "date", "reportingCurrency"); //$NON-NLS-1$ //$NON-NLS-2$
+        // the file's own facts: what it counts in, the currencies it moves in, and
+        // how many of each kind of thing it holds - the answer to read before
+        // asking for any of the larger reports
+        router.add("GET", "/v1/files/{file}/info", read(resolver, ui, //$NON-NLS-1$ //$NON-NLS-2$
+                        (client, req) -> FileInfoHandler.info(client)));
 
         router.add("GET", "/v1/files/{file}/performance", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, PerformanceHandler.list(context.client(),

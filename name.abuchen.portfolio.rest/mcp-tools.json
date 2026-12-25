@@ -500,6 +500,39 @@
       ]
     },
     {
+      "name": "pp_get_file_info",
+      "operationId": "getFileInfo",
+      "method": "GET",
+      "pathTemplate": "/v1/files/{file}/info",
+      "description": "The file itself, in the cheapest answer this API gives: the currency it counts in, every currency it moves in, the version its XML was read at, and how many of each kind of thing it holds.\n\nWorth reading before anything larger, when a file is not known yet: the counts say whether `pp_list_holdings` will hold a handful of positions or a thousand, and which kinds of thing there are to ask about at all. `baseCurrency` is the currency every report defaults to; `currencies` are the ones the accounts, portfolios and instruments actually use, so a `reportingCurrency` outside that list converts at 1:1 and names itself in `fxWarnings`.\n\nThe counts are an inventory, not a statement of assets: an instrument with no position still counts, and so does a closed account - what is owned and what it is worth on a date is `pp_list_holdings`. `fileVersion` is the format version the file was read at, not a modification date, and it says nothing about a newer copy on disk.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        }
+      ]
+    },
+    {
       "name": "pp_list_holdings",
       "operationId": "listHoldings",
       "method": "GET",

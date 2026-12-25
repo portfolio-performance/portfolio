@@ -819,6 +819,95 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /v1/files/{file}/info:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: getFileInfo
+      tags: [Files]
+      summary: The file's own facts - its currency and what it holds
+      description: |
+        The cheapest answer this API gives, and the one worth reading before
+        anything larger when a file is not known yet: the counts say whether
+        `/holdings` will return a handful of positions or a thousand, and
+        which kinds of thing there are to ask about at all.
+
+        `baseCurrency` is the currency every report defaults to. `currencies`
+        are the ones the accounts, portfolios and instruments actually use, so
+        a `reportingCurrency` outside that list converts at 1:1 and names
+        itself in `fxWarnings`.
+
+        `counts` is an inventory, not a statement of assets: an instrument
+        without a position still counts, and so does a closed account. What is
+        owned and what it is worth on a date is `/holdings`. `fileVersion` is
+        the format version the file was read at - not a modification date, and
+        nothing about it says whether a newer copy lies on disk.
+      responses:
+        "200":
+          description: The file's facts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [baseCurrency, currencies, fileVersion, counts]
+                properties:
+                  baseCurrency:
+                    type: string
+                    description: The currency every amount defaults to.
+                  currencies:
+                    type: array
+                    description: |
+                      Every currency the file moves in, the base currency among
+                      them.
+                    items:
+                      type: string
+                  fileVersion:
+                    type: integer
+                    description: The XML format version the file was read at.
+                  counts:
+                    type: object
+                    description: |
+                      How many of each kind of thing the file keeps. A thing
+                      that exists without ever having been used counts too.
+                    required:
+                    - instruments
+                    - cashAccounts
+                    - investmentAccounts
+                    - investmentPlans
+                    - watchlists
+                    - taxonomies
+                    - classes
+                    properties:
+                      instruments:
+                        type: integer
+                      cashAccounts:
+                        type: integer
+                      investmentAccounts:
+                        type: integer
+                      investmentPlans:
+                        type: integer
+                      watchlists:
+                        type: integer
+                      taxonomies:
+                        type: integer
+                      classes:
+                        type: integer
+                        description: Every class of every taxonomy, roots among them.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /v1/files/{file}/holdings:
     parameters:
       - $ref: "#/components/parameters/File"
