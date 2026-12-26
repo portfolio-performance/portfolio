@@ -1096,7 +1096,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
         // Taxes listed above it are bookings of their own.
         var taxesBlock = new Block(lines -> {
             var pClosing = Pattern.compile("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. Abschluss.* [SH]$");
-            var pTaxes = Pattern.compile("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. (Kapitalertrags(s)?teuer|Solid\\.\\-Zuschlag) .* S$");
+            var pTaxes = Pattern.compile("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. (Kapitalertrags(s)?teuer|Solid\\.\\-Zuschlag|Kirchensteuer) .* S$");
 
             var spans = new ArrayList<LineSpan>();
             for (var ii = 0; ii < lines.length && !pClosing.matcher(lines[ii]).matches(); ii++)
@@ -1117,7 +1117,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         // @formatter:on
                         .section("day", "month", "note", "amount") //
                         .documentContext("currency", "nr", "year") //
-                        .match("^[\\d]{2}\\.[\\d]{2}\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. (?<note>Kapitalertrags(s)?teuer|Solid\\.\\-Zuschlag) (.* )?(?<amount>[\\.,\\d]+) S$") //
+                        .match("^[\\d]{2}\\.[\\d]{2}\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. (?<note>Kapitalertrags(s)?teuer|Solid\\.\\-Zuschlag|Kirchensteuer) (.* )?(?<amount>[\\.,\\d]+) S$") //
                         .assign((t, v) -> {
                             dateTranactionHelper(t, v);
 
