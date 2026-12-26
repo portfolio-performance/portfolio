@@ -470,6 +470,8 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                 }
             }
 
+            context.put("baseCurrency", asCurrencyCode(baseCurrency));
+
             // Create patter of security names
             for (String[] security : securityList)
             {
