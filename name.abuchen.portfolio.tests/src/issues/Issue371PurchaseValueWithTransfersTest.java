@@ -84,7 +84,7 @@ public class Issue371PurchaseValueWithTransfersTest
         assertThat(record.getIrr(), closeTo(0.1509824601974703, 0.0001));
         assertThat(record.getTrueTimeWeightedRateOfReturn(), closeTo(0.7268226559893225, 0.0001));
         assertThat(record.getTrueTimeWeightedRateOfReturnAnnualized(), closeTo(0.11538182151129361, 0.0001));
-        assertThat(record.getDrawdown().getMaxDrawdown(), closeTo(0.003300330033003359, 0.0001));
+        assertThat(record.getDrawdown().getMaxDrawdown(), closeTo(0.004170837504170799, 0.0001));
         assertThat(record.getDrawdown().getMaxDrawdownDuration().getDays(), is(1410L));
         assertThat(record.getVolatility().getStandardDeviation(), closeTo(0.5133051461982191, 0.0001));
         assertThat(record.getVolatility().getSemiDeviation(), closeTo(0.017855872674043684, 0.0001));

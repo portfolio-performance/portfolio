@@ -37,6 +37,7 @@ public final class Risk
         private Interval intervalMaxDD;
         private Interval recoveryTime;
         private double[] drawdownDataSerie;
+        private LocalDate peakDate;
 
         public Drawdown(double[] values, LocalDate[] dates, int startAt)
         {
@@ -100,6 +101,8 @@ public final class Risk
 
             if (currentRecoveryTime != null && currentRecoveryTime.isLongerThan(recoveryTime))
                 recoveryTime = currentRecoveryTime;
+
+            peakDate = lastPeakDate;
         }
 
         public Interval getLongestRecoveryTime()
@@ -110,6 +113,24 @@ public final class Risk
         public double getMaxDrawdown()
         {
             return maxDD;
+        }
+
+        /**
+         * Returns the decline from the highest value to the last value as
+         * positive number, i.e. with the same sign as
+         * {@link #getMaxDrawdown()}.
+         */
+        public double getCurrentDrawdown()
+        {
+            return Math.abs(drawdownDataSerie[drawdownDataSerie.length - 1]);
+        }
+
+        /**
+         * Returns the date on which the highest value was first reached.
+         */
+        public LocalDate getPeakDate()
+        {
+            return peakDate;
         }
 
         public Interval getIntervalOfMaxDrawdown()

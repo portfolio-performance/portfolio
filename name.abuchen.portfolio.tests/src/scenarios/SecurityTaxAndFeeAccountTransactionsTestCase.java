@@ -153,7 +153,7 @@ public class SecurityTaxAndFeeAccountTransactionsTestCase
         assertThat(record.getTrueTimeWeightedRateOfReturn(), closeTo(-0.046943437929795495, 0.0001));
         assertThat(record.getTrueTimeWeightedRateOfReturnAnnualized(), closeTo(-0.4322733920528049, 0.0001));
         assertThat(record.getDrawdown().getMaxDrawdown(), closeTo(0.06274131274131266, 0.0001));
-        assertThat(record.getDrawdown().getMaxDrawdownDuration().getDays(), is(17L));
+        assertThat(record.getDrawdown().getMaxDrawdownDuration().getDays(), is(24L));
         assertThat(record.getVolatility().getStandardDeviation(), closeTo(0.06268369541611717, 0.0001));
         assertThat(record.getVolatility().getSemiDeviation(), closeTo(0.04665934705209871, 0.0001));
         assertThat(record.getSumOfDividends(), is(Money.of("EUR", 0L)));

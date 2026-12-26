@@ -244,6 +244,12 @@ public class PerformanceIndex
 
             if (startAt == totals.length)
                 startAt = totals.length - 1;
+            else if (startAt > 0)
+            {
+                // start one data point earlier (as getFirstHoldingInterval
+                // does) so that a loss on the first day with holdings counts
+                startAt--;
+            }
 
             drawdown = new Drawdown(accumulated, dates, startAt);
         }
