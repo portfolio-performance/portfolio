@@ -77,7 +77,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("type").optional() //
                         .match("^(Gesch.ftsart:|Wertpapier Abrechnung) (?<type>(Kauf|Verkauf|R.cknahme Fonds)) .*$") //
                         .assign((t, v) -> {
-                            if ("Verkauf".equals(v.get("type")) || "Rücknahme Fonds".equals(v.get("type")))
+                            if (!"Kauf".equals(v.get("type")))
                                 t.setType(PortfolioTransaction.Type.SELL);
                         })
 
@@ -93,8 +93,8 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                                         .match("^(?<name1>.*)$") //
                                                         .match("^Kurs: [\\.,\\d]+ (?<currency>[A-Z]{3})[\\s]*$") //
                                                         .assign((t, v) -> {
-                                                            if (!v.get("name1").startsWith("Kurs:")  //
-                                                                            || !v.get("name1").startsWith("Fondsgesellschaft:")) //
+                                                            if (!v.get("name1").startsWith("Kurs:") //
+                                                                            && !v.get("name1").startsWith("Fondsgesellschaft:")) //
                                                                 v.put("name", trim(v.get("name")) + " "+ trim(v.get("name1")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
@@ -297,8 +297,8 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                                         .match("^(Dividende|Ertrag): [\\.,\\d]+ (?<currency>[A-Z]{3})[\\s]*$") //
                                                         .assign((t, v) -> {
                                                             if (!v.get("name1").startsWith("Dividende:") //
-                                                                            || !v.get("name1").startsWith("Ertrag:") //
-                                                                            || !v.get("name1").startsWith("Fondsgesellschaft:")) //
+                                                                            && !v.get("name1").startsWith("Ertrag:") //
+                                                                            && !v.get("name1").startsWith("Fondsgesellschaft:")) //
                                                                 v.put("name", trim(v.get("name")) + " " + trim(v.get("name1")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
@@ -315,8 +315,8 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                                         .match("^(Dividende|Ertrag): [\\.,\\d]+ (?<currency>[A-Z]{3})[\\s]*$") //
                                                         .assign((t, v) -> {
                                                             if (!v.get("name1").startsWith("Dividende:") //
-                                                                            || !v.get("name1").startsWith("Ertrag:") //
-                                                                            || !v.get("name1").startsWith("Fondsgesellschaft:")) //
+                                                                            && !v.get("name1").startsWith("Ertrag:") //
+                                                                            && !v.get("name1").startsWith("Fondsgesellschaft:")) //
                                                                 v.put("name", trim(v.get("name")) + " " + trim(v.get("name1")));
 
                                                             t.setSecurity(getOrCreateSecurity(v));
@@ -382,8 +382,8 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
 
                         .oneOf( //
                                         // @formatter:off
-                                    // Valuta 30.04.2021
-                                    // @formatter:on
+                                        // Valuta 30.04.2021
+                                        // @formatter:on
                                         section -> section //
                                                         .attributes("date") //
                                                         .match("^Valuta (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})[\\s]*$") //
@@ -420,7 +420,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                                         .assign((t, v) -> t.setExDate(asDate(v.get("exDate")))), //
                                         section -> section //
                                                         .attributes("exDate") //
-                                                        .match("^Ex-Datum (?<exDate>[\\d]{1,2}\\. .* [\\d]{4}).*$") //
+                                                        .match("^Ex\\-Datum (?<exDate>[\\d]{1,2}\\. .* [\\d]{4}).*$") //
                                                         .assign((t, v) -> t.setExDate(asDate(v.get("exDate")))))
 
                         .oneOf( //
@@ -459,7 +459,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("amount", "currency") //
-                                                        .match("^Gutschrift Valuta .* (?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+).*$") //
+                                                        .match("^Gutschrift Valuta .* (?<currency>[A-Z]{3}) (?<amount>[\\.'\\d]+).*$") //
                                                         .assign((t, v) -> {
                                                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                                                             t.setAmount(asAmount(v.get("amount")));
@@ -493,7 +493,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("fxGross", "termCurrency", "exchangeRate", "baseCurrency") //
                                                         .match("^Brutto(betrag|ertrag): (?<fxGross>[\\.,\\d]+) (?<termCurrency>[A-Z]{3}).*$") //
-                                                        .match("^Devisenkurs: (?<exchangeRate>[\\.,\\d]+) \\(\\d{2}\\.\\d{2}\\.\\d{4}\\)\\s+[\\.,\\d]+ (?<baseCurrency>[A-Z]{3}).*$") //
+                                                        .match("^Devisenkurs: (?<exchangeRate>[\\.,\\d]+) \\([\\d]{2}\\.[\\d]{2}\\.[\\d]{4}\\)[\\s]+[\\.,\\d]+ (?<baseCurrency>[A-Z]{3}).*$") //
                                                         .assign((t, v) -> {
                                                             var rate = asExchangeRate(v);
                                                             type.getCurrentContext().putType(rate);
@@ -527,7 +527,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("note") //
-                                                        .match("^.*(?<note>Abrechnungsnr. .*)$") //
+                                                        .match("^.*(?<note>Abrechnungsnr\\. .*)$") //
                                                         .assign((t, v) -> t.setNote(trim(v.get("note")))),
                                         // @formatter:off
                                         // Unsere Referenz: 17518731738 Gebenstorf, 11. September 2024
@@ -560,15 +560,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .match("^Belastung KESt bei aussch.ttungsgleichen Ertr.gen .*$") //
                         .assign((t, v) -> t.setNote(concatenate(t.getNote(), "Ausschüttungsgleicher Ertrag", " | ")))
 
-                        .wrap((t, ctx) -> {
-                            // @formatter:off
-                            // If we have multiple entries in the document, then
-                            // the "noTax" flag must be removed.
-                            // @formatter:on
-                            type.getCurrentContext().remove("noTax");
-
-                            return new TransactionItem(t);
-                        });
+                        .wrap(TransactionItem::new);
 
         addTaxesSectionsTransaction(pdfTransaction, type);
         addFeesSectionsTransaction(pdfTransaction, type);
@@ -593,7 +585,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         // Belastung Valuta 30.09.2024 CHF 100.04
                         // @formatter:on
                         .section("date", "amount", "currency") //
-                        .match("^Belastung Valuta (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) (?<currency>[A-Z]{3}) (?<amount>[\\.'\\d]+).*$")
+                        .match("^Belastung Valuta (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) (?<currency>[A-Z]{3}) (?<amount>[\\.'\\d]+).*$") //
                         .assign((t, v) -> {
                             t.setDateTime(asDate(v.get("date")));
                             t.setAmount(asAmount(v.get("amount")));
@@ -606,7 +598,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("note") //
-                                                        .match("^.*(?<note>Abrechnungsnr. .*)$") //
+                                                        .match("^.*(?<note>Abrechnungsnr\\. .*)$") //
                                                         .assign((t, v) -> t.setNote(trim(v.get("note")))),
                                         // @formatter:off
                                         // Unsere Referenz: 17495598455 Gebenstorf, 17. September 2024
@@ -691,8 +683,8 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         // @formatter:off
                         // Abrechnungsnummer/-datum: 45664992 - 16.03.2023
                         // @formatter:on
-                        .section("note1", "note2").optional()
-                        .match("^(?<note1>Abrechnungsnummer)\\/\\-datum: (?<note2>[\\d]+) \\- .*$")
+                        .section("note1", "note2").optional() //
+                        .match("^(?<note1>Abrechnungsnummer)\\/\\-datum: (?<note2>[\\d]+) \\- .*$") //
                         .assign((t, v) -> t.setNote(trim(v.get("note1")) + ": " + trim(v.get("note2"))))
 
                         // @formatter:off
@@ -718,7 +710,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
 
     private void addNonImportableTransaction()
     {
-        final var type = new DocumentType("Gesch.ftsart: Freier Erhalt"); //
+        final var type = new DocumentType("Gesch.ftsart: Freier Erhalt");
         this.addDocumentTyp(type);
 
         var pdfTransaction = new Transaction<PortfolioTransaction>();
@@ -815,16 +807,20 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:off
                                         // 92586 Hof Kontoauszug Nr.  12/2020
                                         // @formatter:on
-                                        .section("nr", "year") //
-                                        .match("^.* Kontoauszug Nr\\. ([\\s]+)?(?<nr>[\\d]+)\\/(?<year>[\\d]{4})$") //
-                                        .assign((ctx, v) -> {
-                                            ctx.put("nr", v.get("nr"));
-                                            ctx.put("year", v.get("year"));
-                                        }));
+                                        .section("year") //
+                                        .match("^.* Kontoauszug Nr\\. ([\\s]+)?[\\d]+\\/(?<year>[\\d]{4})$") //
+                                        .assign((ctx, v) -> ctx.put("year", v.get("year")))
+
+                                        // @formatter:off
+                                        // neuer Kontostand vom 30.12.2020                      8.362,81 H
+                                        // @formatter:on
+                                        .section("referenceDate").optional() //
+                                        .match("^.*neuer Kontostand vom (?<referenceDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .*$") //
+                                        .assign((ctx, v) -> ctx.put("referenceDate", v.get("referenceDate"))));
 
         this.addDocumentTyp(type);
 
-        var depositRemovalBlock = new Block("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. .* [S|H]$");
+        var depositRemovalBlock = new Block("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. .* [SH]$");
         type.addBlock(depositRemovalBlock);
         depositRemovalBlock.set(new Transaction<AccountTransaction>()
 
@@ -842,9 +838,10 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         // 23.05. 23.05. Überweisungsgutschr. PN:932                                                   500,00 H
                         // 23.05. 23.05. SEPA-Überweisung PN:932                                             500,00 S
                         // @formatter:on
-                        .section("day", "month", "note", "amount", "type").optional() //
-                        .documentContext("currency", "nr", "year") //
-                        .match("^(?i)[\\d]{2}\\.[\\d]{2}\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. " //
+                        .section("bookingMonth", "day", "month", "note", "amount", "type").optional() //
+                        .documentContext("currency", "year") //
+                        .documentContextOptionally("referenceDate") //
+                        .match("^(?i)[\\d]{2}\\.(?<bookingMonth>[\\d]{2})\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. " //
                                         + "(?<note>Einnahmen" //
                                         + "|BASISLASTSCHRIFT" //
                                         + "|DAUERAUFTRAG" //
@@ -861,9 +858,9 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         + "|UEBERTRAG) " //
                                         + ".* " //
                                         + "(?<amount>[\\.,\\d]+) " //
-                                        + "(?<type>[S|H])$") //
-                        .match("^(?![\\s]+ [Dividende]).*$") //
-                        .match("^(?![\\s]+ [Dividende]).*$") //
+                                        + "(?<type>[SH])$") //
+                        .match("^(?![\\s]+ Dividende).*$") //
+                        .match("^(?![\\s]+ Dividende).*$") //
                         .assign((t, v) -> {
                             // @formatter:off
                             // Is type --> "H" change from DEPOSIT to REMOVAL
@@ -871,7 +868,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                             if ("H".equals(v.get("type")))
                                 t.setType(AccountTransaction.Type.DEPOSIT);
 
-                            dateTranactionHelper(t, v);
+                            dateTransactionHelper(t, v);
 
                             t.setCurrencyCode(v.get("currency"));
                             t.setAmount(asAmount(v.get("amount")));
@@ -918,9 +915,10 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         //  DEU 495522500131 EUR 5,52
                         //  Umsatz vom 23.04.2024 MC Hauptkarte
                         // @formatter:on
-                        .section("day", "month", "note", "note2", "amount", "type").optional() //
-                        .documentContext("currency", "nr", "year") //
-                        .match("^(?i)[\\d]{2}\\.[\\d]{2}\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. (?<note>.*) PN:4444 (?<amount>[\\.,\\d]+) (?<type>[S|H])$") //
+                        .section("bookingMonth", "day", "month", "note", "note2", "amount", "type").optional() //
+                        .documentContext("currency", "year") //
+                        .documentContextOptionally("referenceDate") //
+                        .match("^(?i)[\\d]{2}\\.(?<bookingMonth>[\\d]{2})\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. (?<note>.*) PN:4444 (?<amount>[\\.,\\d]+) (?<type>[SH])$") //
                         .match("^.*$") //
                         .match("^ (?<note2>.*)$") //
                         .assign((t, v) -> {
@@ -930,7 +928,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                             if ("H".equals(v.get("type")))
                                 t.setType(AccountTransaction.Type.DEPOSIT);
 
-                            dateTranactionHelper(t, v);
+                            dateTransactionHelper(t, v);
 
                             t.setCurrencyCode(v.get("currency"));
                             t.setAmount(asAmount(v.get("amount")));
@@ -958,11 +956,12 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         // 16.05. 16.05. Steuererstattung durch PN:967                                                   0,27 H
                         //               Steuerausgleich            Kundennummer    1234567
                         // @formatter:on
-                        .section("day", "month", "amount") //
-                        .documentContext("currency", "nr", "year") //
-                        .match("^[\\d]{2}\\.[\\d]{2}\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. Steuererstattung .* (?<amount>[\\.,\\d]+) H$") //
+                        .section("bookingMonth", "day", "month", "amount") //
+                        .documentContext("currency", "year") //
+                        .documentContextOptionally("referenceDate") //
+                        .match("^[\\d]{2}\\.(?<bookingMonth>[\\d]{2})\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. Steuererstattung .* (?<amount>[\\.,\\d]+) H$") //
                         .assign((t, v) -> {
-                            dateTranactionHelper(t, v);
+                            dateTransactionHelper(t, v);
 
                             t.setCurrencyCode(v.get("currency"));
                             t.setAmount(asAmount(v.get("amount")));
@@ -974,7 +973,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
 
                         .wrap(TransactionItem::new));
 
-        var interestBlock = new Block("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. Abschluss.* [S|H]$");
+        var interestBlock = new Block("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. Abschluss.* [SH]$");
         type.addBlock(interestBlock);
         interestBlock.set(new Transaction<AccountTransaction>()
 
@@ -987,16 +986,17 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         //          14,60000% einger. Kontoüberziehung    3112       1,00S
                                         // @formatter:on
                                         section -> section //
-                                                        .attributes("day", "month", "amount1", "amount2", "note") //
-                                                        .documentContext("currency", "nr", "year") //
-                                                        .match("^[\\d]{2}\\.[\\d]{2}\\. (?<day>[\\d]{2}).(?<month>[\\d]{2}). Abschluss .* [\\.,\\d]+ S$") //
+                                                        .attributes("bookingMonth", "day", "month", "amount1", "amount2", "note") //
+                                                        .documentContext("currency", "year") //
+                                                        .documentContextOptionally("referenceDate") //
+                                                        .match("^[\\d]{2}\\.(?<bookingMonth>[\\d]{2})\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. Abschluss .* [\\.,\\d]+ S$") //
                                                         .match("^.*[\\.,\\d]+% einger\\. Konto.berziehung .* (?<amount1>[\\.,\\d]+)S$") //
                                                         .match("^.*[\\.,\\d]+% einger\\. Konto.berziehung .* (?<amount2>[\\.,\\d]+)S$") //
                                                         .match("^.*(?<note>Entgelte vom [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} .* [\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
                                                         .assign((t, v) -> {
                                                             t.setType(Type.INTEREST_CHARGE);
 
-                                                            dateTranactionHelper(t, v);
+                                                            dateTransactionHelper(t, v);
 
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount1")) + asAmount(v.get("amount2")));
@@ -1007,14 +1007,15 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         // 30.04. 30.04. Abschluss lt. Anlage 1 PN:905 0,11 S
                                         // @formatter:on
                                         section -> section //
-                                                        .attributes("day", "month", "amount", "type") //
-                                                        .documentContext("currency", "nr", "year") //
-                                                        .match("^[\\d]{2}\\.[\\d]{2}\\. (?<day>[\\d]{2}).(?<month>[\\d]{2}). Abschluss lt\\. Anlage [\\d] .* (?<amount>[\\.,\\d]+) (?<type>[S|H])$") //
+                                                        .attributes("bookingMonth", "day", "month", "amount", "type") //
+                                                        .documentContext("currency", "year") //
+                                                        .documentContextOptionally("referenceDate") //
+                                                        .match("^[\\d]{2}\\.(?<bookingMonth>[\\d]{2})\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. Abschluss lt\\. Anlage [\\d] .* (?<amount>[\\.,\\d]+) (?<type>[SH])$") //
                                                         .assign((t, v) -> {
                                                             if ("S".equals(v.get("type")))
                                                                 t.setType(Type.INTEREST_CHARGE);
 
-                                                            dateTranactionHelper(t, v);
+                                                            dateTransactionHelper(t, v);
 
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
@@ -1074,7 +1075,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                             return null;
                         }));
 
-        var feesBlock = new Block("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. .* [S|H]$");
+        var feesBlock = new Block("^[\\d]{2}\\.[\\d]{2}\\. [\\d]{2}\\.[\\d]{2}\\. .* [SH]$");
         type.addBlock(feesBlock);
         feesBlock.set(new Transaction<AccountTransaction>()
 
@@ -1090,12 +1091,13 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         //          Kontoführungsentgelt        3112       1,95S
                         // Abschluss vom 01.10.2020 bis 31.12.2020
                         // @formatter:on
-                        .section("day", "month", "type", "amount1", "amount2", "amount3", "note").optional() //
-                        .documentContext("currency", "nr", "year") //
-                        .match("^[\\d]{2}\\.[\\d]{2}\\. (?<day>[\\d]{2}).(?<month>[\\d]{2}). (Abschluss) .* [\\.,\\d]+ (?<type>[S|H])$") //
-                        .match("^[\\s]+ Buchungen Online .* (?<amount1>[\\.,\\d]+)[S|H]$") //
-                        .match("^[\\s]+ Buchungen automatisch .* (?<amount2>[\\.,\\d]+)[S|H]$") //
-                        .match("^[\\s]+ Kontof.hrungsentgelt .* (?<amount3>[\\.,\\d]+)[S|H]$") //
+                        .section("bookingMonth", "day", "month", "type", "amount1", "amount2", "amount3", "note").optional() //
+                        .documentContext("currency", "year") //
+                        .documentContextOptionally("referenceDate") //
+                        .match("^[\\d]{2}\\.(?<bookingMonth>[\\d]{2})\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. (Abschluss) .* [\\.,\\d]+ (?<type>[SH])$") //
+                        .match("^[\\s]+ Buchungen Online .* (?<amount1>[\\.,\\d]+)[SH]$") //
+                        .match("^[\\s]+ Buchungen automatisch .* (?<amount2>[\\.,\\d]+)[SH]$") //
+                        .match("^[\\s]+ Kontof.hrungsentgelt .* (?<amount3>[\\.,\\d]+)[SH]$") //
                         .match("^[\\s]+ (?<note>Abschluss vom [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} .* [\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
                         .assign((t, v) -> {
                             // @formatter:off
@@ -1104,7 +1106,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                             if ("H".equals(v.get("type")))
                                 t.setType(AccountTransaction.Type.FEES_REFUND);
 
-                            dateTranactionHelper(t, v);
+                            dateTransactionHelper(t, v);
 
                             t.setCurrencyCode(v.get("currency"));
                             t.setAmount(asAmount(v.get("amount1")) + asAmount(v.get("amount2")) + asAmount(v.get("amount3")));
@@ -1117,11 +1119,12 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         //          Kontoführungsentgelt        2345       1,95S
                         // Abschluss vom 30.07.2021 bis 31.08.2021
                         // @formatter:on
-                        .section("day", "month", "type", "amount1", "amount2", "note").optional() //
-                        .documentContext("currency", "nr", "year") //
-                        .match("^[\\d]{2}\\.[\\d]{2}\\. (?<day>[\\d]{2}).(?<month>[\\d]{2}). (Abschluss) .* [\\.,\\d]+ (?<type>[S|H])$") //
-                        .match("^[\\s]+ Buchungen automatisch .* (?<amount1>[\\.,\\d]+)[S|H]$") //
-                        .match("^[\\s]+ Kontof.hrungsentgelt .* (?<amount2>[\\.,\\d]+)[S|H]$") //
+                        .section("bookingMonth", "day", "month", "type", "amount1", "amount2", "note").optional() //
+                        .documentContext("currency", "year") //
+                        .documentContextOptionally("referenceDate") //
+                        .match("^[\\d]{2}\\.(?<bookingMonth>[\\d]{2})\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. (Abschluss) .* [\\.,\\d]+ (?<type>[SH])$") //
+                        .match("^[\\s]+ Buchungen automatisch .* (?<amount1>[\\.,\\d]+)[SH]$") //
+                        .match("^[\\s]+ Kontof.hrungsentgelt .* (?<amount2>[\\.,\\d]+)[SH]$") //
                         .match("^[\\s]+ (?<note>Abschluss vom [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} .* [\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
                         .assign((t, v) -> {
                             // @formatter:off
@@ -1130,7 +1133,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                             if ("H".equals(v.get("type")))
                                 t.setType(AccountTransaction.Type.FEES_REFUND);
 
-                            dateTranactionHelper(t, v);
+                            dateTransactionHelper(t, v);
 
                             t.setCurrencyCode(v.get("currency"));
                             t.setAmount(asAmount(v.get("amount1")) + asAmount(v.get("amount2")));
@@ -1158,9 +1161,12 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:off
                                         // Auszug  13/001 vom 31.05.2023
                                         // @formatter:on
-                                        .section("year") //
-                                        .match("^Auszug .*[\\d]+\\/[\\d]+ vom [\\d]{2}\\.[\\d]{2}\\.(?<year>[\\d]{4})$") //
-                                        .assign((ctx, v) -> ctx.put("year", v.get("year"))));
+                                        .section("referenceDate", "year") //
+                                        .match("^Auszug .*[\\d]+\\/[\\d]+ vom (?<referenceDate>[\\d]{2}\\.[\\d]{2}\\.(?<year>[\\d]{4}))$") //
+                                        .assign((ctx, v) -> {
+                                            ctx.put("referenceDate", v.get("referenceDate"));
+                                            ctx.put("year", v.get("year"));
+                                        }));
 
         this.addDocumentTyp(type);
 
@@ -1173,11 +1179,13 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
 
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
 
-                        .section("date", "note", "amount") //
+                        .section("day", "month", "note", "amount") //
                         .documentContext("currency", "year") //
-                        .match("^(?<date>[\\d]{2}\\.[\\d]{2}) (?<note>Gutschrift) .* [\\d]{4} .* (?<amount>[\\.,\\d]+)$") //
+                        .documentContextOptionally("referenceDate") //
+                        .match("^(?<day>[\\d]{2})\\.(?<month>[\\d]{2}) (?<note>Gutschrift) .* [\\d]{4} .* (?<amount>[\\.,\\d]+)$") //
                         .assign((t, v) -> {
-                            t.setDateTime(asDate(v.get("date") + "." + v.get("year")));
+                            dateTransactionHelper(t, v);
+
                             t.setCurrencyCode(v.get("currency"));
                             t.setAmount(asAmount(v.get("amount")));
                             t.setNote(v.get("note"));
@@ -1218,7 +1226,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("n").optional() //
                         .match("^Zu (?<n>Lasten) .* \\-[\\.,\\d]+ [A-Z]{3}.*$") //
                         .match("^Belastung KESt bei aussch.ttungsgleichen Ertr.gen .*$") //
-                        .assign((t, v) -> type.getCurrentContext().putBoolean("noTax", true));
+                        .assign((t, v) -> v.getTransactionContext().putBoolean("noTax", true));
 
         transaction //
 
@@ -1228,7 +1236,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Kapitalertrags(s)?teuer [\\.,\\d]+([\\s]+)?% .* (?<tax>[\\.,\\d]+)\\- (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1238,7 +1246,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Solidarit.tszuschlag [\\.,\\d]+([\\s]+)?% .* (?<tax>[\\.,\\d]+)\\- (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1248,7 +1256,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Kirchensteuer [\\.,\\d]+([\\s]+)?% .* (?<tax>[\\.,\\d]+)\\- (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1258,7 +1266,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Quellensteuer: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1268,7 +1276,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Auslands\\-KESt: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1278,7 +1286,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^KESt ausl.ndische Dividende: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1288,7 +1296,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^KESt: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1298,7 +1306,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Umsatzsteuer: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1308,7 +1316,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Kursgewinn\\-KESt: \\-(?<tax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1318,7 +1326,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Verrechnungssteuer [\\.,\\d]+([\\s]+)?% .*(?<currency>[A-Z]{3}) \\-(?<tax>[\\.'\\d]+)[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1328,7 +1336,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("tax", "currency").optional() //
                         .match("^Umsatzabgabe (?<currency>[A-Z]{3}) \\-(?<tax>[\\.'\\d]+)[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processTaxEntries(t, v, type);
                         })
 
@@ -1338,7 +1346,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("withHoldingTax", "currency").optional() //
                         .match("^Einbehaltene Quellensteuer [\\.,\\d]+ % .* [\\.,\\d]+ [A-Z]{3} (?<withHoldingTax>[\\.,\\d]+)\\- (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processWithHoldingTaxEntries(t, v, "withHoldingTax", type);
                         })
 
@@ -1348,7 +1356,7 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         .section("creditableWithHoldingTax", "currency").optional() //
                         .match("^Anrechenbare Quellensteuer [\\.,\\d]+ % .* [\\.,\\d]+ [A-Z]{3} (?<creditableWithHoldingTax>[\\.,\\d]+) (?<currency>[A-Z]{3})[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
+                            if (!v.getTransactionContext().getBoolean("noTax"))
                                 processWithHoldingTaxEntries(t, v, "creditableWithHoldingTax", type);
                         });
     }
@@ -1478,28 +1486,39 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
     }
 
     /**
-     * Helper method to set the date of an AccountTransaction based on the provided ParsedData.
+     * Sets the date of a statement booking. The booking lines only contain day
+     * and month. The booking day is never after the reference date (date of the
+     * closing balance or of the statement), so a later month belongs to the
+     * previous year. The value date may lie in the year before or after the
+     * booking day, e.g. a value date of 30.12. for a booking of 02.01.
      *
-     * This method checks if the transaction's "nr" field is "01" and if the month is less than 3 (January or February).
-     * If both conditions are met, it assumes the transaction should be recorded in the next year.
-     * Otherwise, it uses the year provided in the ParsedData.
-     *
-     * @param t The AccountTransaction object to set the date for.
-     * @param v The ParsedData object containing the date information.
+     * @param t
+     *            The AccountTransaction object to set the date for.
+     * @param v
+     *            The ParsedData object with day, month, year and optionally the
+     *            bookingMonth (if the line has a value date of its own) and
+     *            the referenceDate.
      */
-    private void dateTranactionHelper(AccountTransaction t, ParsedData v)
+    private void dateTransactionHelper(AccountTransaction t, ParsedData v)
     {
-        final var SPECIAL_NR = "01";
-        final var THRESHOLD_MONTH = 3;
-
-        var nr = v.get("nr");
         var month = Integer.parseInt(v.get("month"));
+        var bookingMonth = v.get("bookingMonth") != null ? Integer.parseInt(v.get("bookingMonth")) : month;
         var year = Integer.parseInt(v.get("year"));
 
-        if (SPECIAL_NR.equals(nr) && month < THRESHOLD_MONTH)
+        if (v.get("referenceDate") != null)
         {
-            year++;
+            var reference = asDate(v.get("referenceDate"));
+
+            year = reference.getYear();
+
+            if (bookingMonth > reference.getMonthValue())
+                year--;
         }
+
+        if (month - bookingMonth > 6)
+            year--;
+        else if (bookingMonth - month > 6)
+            year++;
 
         t.setDateTime(asDate(v.get("day") + "." + v.get("month") + "." + year));
     }
