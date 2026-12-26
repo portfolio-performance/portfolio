@@ -1,10 +1,14 @@
 package name.abuchen.portfolio.datatransfer.pdf;
 
+import java.util.ArrayList;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.LineSpan;
+import name.abuchen.portfolio.datatransfer.pdf.PDFParser.SplittingStrategy;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Transaction;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
@@ -24,12 +28,23 @@ import name.abuchen.portfolio.money.Values;
  *
  *           Trade confirmation reports use the date format DD-MM-YY and
  *           the currency of the respective account (CAD or USD).
+ *
+ *           Trades listed in "TRADES TO SETTLE AFTER MONTH END" are not imported,
+ *           because they are not yet part of the account activities and balances.
  * @formatter:on
  */
 
 @SuppressWarnings("nls")
 public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
 {
+    private static final String ACTIVITIES_START = "^[\\d]{2}\\. ACTIVITY DETAILS$";
+    private static final String ACTIVITIES_END = "^Closing balance \\-.*$";
+    private static final String ACTIVITY_LINE = "^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4} .*$";
+
+    // The name of the security is printed in the line above the activity if the
+    // activity line itself only contains the ticker symbol.
+    private static final String SECURITY_NAME_LINE = "^(?![\\d]{2}\\-[\\d]{2}\\-[\\d]{4} ).+?\\|?[\\s]*PORTFOLIO.*$";
+
     public QuestradeGroupPDFExtractor(Client client)
     {
         super(client);
@@ -50,7 +65,7 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
 
     private void addBuyTransaction()
     {
-        var sectionRange = new Block("^[\\d]{2}\\. ACTIVITY DETAILS$", "^Closing balance \\-.*$") //
+        var sectionRange = new Block(ACTIVITIES_START, ACTIVITIES_END) //
                         .asRange(section -> section //
                                         // @formatter:off
                                         // Combined in Combined in ¹Combined in CAD
@@ -63,7 +78,7 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
 
         var pdfTransaction = new Transaction<BuySellEntry>();
 
-        var firstRelevantLine = new Block("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4} Buy \\..*$");
+        var firstRelevantLine = new Block(activityBlocks("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4} Buy \\..*$"));
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 
@@ -81,6 +96,16 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> t.setDate(asDate(v.get("date"), Locale.US)))
 
                         .oneOf( //
+                                        // @formatter:off
+                                        // ISHARES CORE EQUITY ETF|PORTFOLIO
+                                        // 01-17-2023 01-19-2023 Buy .XEQT UNITS|WE ACTED AS AGENT|AVG PRICE - ASK 19 25.320 (481.08) - (481.08) - - - -
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("name", "tickerSymbol") //
+                                                        .match("^(?<name>.+?)\\|?[\\s]*PORTFOLIO.*$") //
+                                                        .match("^.* Buy \\.(?<tickerSymbol>[A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})?) UNITS\\|WE ACTED AS AGENT\\|AVG PRICE - ASK.*$") //
+                                                        .documentRange("currency") //
+                                                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
                                         // @formatter:off
                                         // 01-17-2023 01-19-2023 Buy .XEQT UNITS|WE ACTED AS AGENT|AVG PRICE - ASK 19 25.320 (481.08) - (481.08) - - - -
                                         // @formatter:on
@@ -128,7 +153,7 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("amount") //
                                                         .documentRange("currency") //
-                                                        .match(".*WE ACTED AS AGENT [\\.,\\d]+ [\\.,\\d]+ \\([\\.,\\d]+\\) \\([\\.,\\d]+\\) \\((?<amount>[\\.,\\d]+)\\).*$") //
+                                                        .match("^.*WE ACTED AS AGENT [\\.,\\d]+ [\\.,\\d]+ \\([\\.,\\d]+\\) \\([\\.,\\d]+\\) \\((?<amount>[\\.,\\d]+)\\).*$") //
                                                         .assign((t, v) -> {
                                                             t.setCurrencyCode(v.get("currency"));
                                                             t.setAmount(asAmount(v.get("amount")));
@@ -245,22 +270,41 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
 
         var pdfTransaction = new Transaction<AccountTransaction>();
 
-        var firstRelevantLine = new Block("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4}[\\s]*\\.[A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})? UNITS?([\\s]|\\|)DIST.*$");
+        var firstRelevantLine = new Block(activityBlocks("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4}[\\s]*\\.[A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})? UNITS?([\\s]|\\|)DIST.*$"));
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 
         pdfTransaction //
+
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS))
 
-                        // @formatter:off
-                        // 01-07-2025 01-07-2025    .VEQT UNIT DIST      ON      29 SHS REC 12/30/24 PAY - - - - 20.69 - - - -
-                        // 09-29-2023 09-29-2023    .XEQT UNITS DIST      ON     95 SHS REC 09/26/23 - - - - 23.55 - - - -
-                        // 03-31-2023 03-31-2023    .XEQT UNITS|DIST      ON     19 SHS|REC 03/23/23 - - - - 1.67 - - - -
-                        // @formatter:on
-                        .section("tickerSymbol") //
-                        .documentContext("currency") //
-                        .match("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4}[\\s]*\\.(?<tickerSymbol>[A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})?) UNITS?([\\s]|\\|)DIST.*$") //
-                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
+                        .oneOf( //
+                                        // @formatter:off
+                                        // VANGUARD ALL-EQUITY ETF PORTFOLIO ETF
+                                        // 01-07-2025 01-07-2025    .VEQT UNIT DIST      ON      29 SHS REC 12/30/24 PAY - - - - 20.69 - - - -
+                                        //
+                                        // ISHARES CORE EQUITY ETF PORTFOLIO
+                                        // 09-29-2023 09-29-2023    .XEQT UNITS DIST      ON     95 SHS REC 09/26/23 - - - - 23.55 - - - -
+                                        //
+                                        // ISHARES CORE EQUITY ETF|PORTFOLIO
+                                        // 03-31-2023 03-31-2023    .XEQT UNITS|DIST      ON     19 SHS|REC 03/23/23 - - - - 1.67 - - - -
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("name", "tickerSymbol") //
+                                                        .documentContext("currency") //
+                                                        .match("^(?<name>.+?)\\|?[\\s]*PORTFOLIO.*$") //
+                                                        .match("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4}[\\s]*\\.(?<tickerSymbol>[A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})?) UNITS?([\\s]|\\|)DIST.*$") //
+                                                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
+                                        // @formatter:off
+                                        // 01-07-2025 01-07-2025    .VEQT UNIT DIST      ON      29 SHS REC 12/30/24 PAY - - - - 20.69 - - - -
+                                        // 09-29-2023 09-29-2023    .XEQT UNITS DIST      ON     95 SHS REC 09/26/23 - - - - 23.55 - - - -
+                                        // 03-31-2023 03-31-2023    .XEQT UNITS|DIST      ON     19 SHS|REC 03/23/23 - - - - 1.67 - - - -
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("tickerSymbol") //
+                                                        .documentContext("currency") //
+                                                        .match("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4}[\\s]*\\.(?<tickerSymbol>[A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})?) UNITS?([\\s]|\\|)DIST.*$") //
+                                                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))))
 
                         // @formatter:off
                         // 01-07-2025 01-07-2025    .VEQT UNIT DIST      ON      29 SHS REC 12/30/24 PAY - - - - 20.69 - - - -
@@ -268,7 +312,7 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
                         // 03-31-2023 03-31-2023    .XEQT UNITS|DIST      ON     19 SHS|REC 03/23/23 - - - - 1.67 - - - -
                         // @formatter:on
                         .section("date") //
-                        .match("^(?<date>[\\d]{2}\\-[\\d]{2}\\-[\\d]{4}) [\\d]{2}\\-[\\d]{2}\\-[\\d]{4}[\\s]*\\.(?<tickerSymbol>[A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})?) UNITS?([\\s]|\\|)DIST.*$") //
+                        .match("^(?<date>[\\d]{2}\\-[\\d]{2}\\-[\\d]{4}) [\\d]{2}\\-[\\d]{2}\\-[\\d]{4}[\\s]*\\.[A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})? UNITS?([\\s]|\\|)DIST.*$") //
                         .assign((t, v) -> t.setDateTime(asDate(v.get("date"), Locale.US)))
 
                         // @formatter:off
@@ -298,6 +342,8 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
                         // 09-29-2023 09-29-2023    .XEQT UNITS DIST      ON     95 SHS REC 09/26/23 - - - - 23.55 - - - -
                         // 03-31-2023 03-31-2023    .XEQT UNITS|DIST      ON     19 SHS|REC 03/23/23 - - - - 1.67 - - - -
                         // @formatter:on
+                        // REC is the record date, not the ex-date. The document
+                        // does not state the ex-date, so it is left empty.
                         .section("note") //
                         .match("^[\\d]{2}\\-[\\d]{2}\\-[\\d]{4} [\\d]{2}\\-[\\d]{2}\\-[\\d]{4}[\\s]*\\.[A-Z0-9]{1,6}(?:\\.[A-Z]{1,4})? UNITS?([\\s]|\\|)DIST.* [\\.,\\d]+ SHS([\\s]|\\|)(?<note>REC [\\d]{2}\\/[\\d]{2}\\/[\\d]{2})( PAY)? .*$") //
                         .assign((t, v) -> t.setNote(v.get("note")))
@@ -380,6 +426,49 @@ public class QuestradeGroupPDFExtractor extends AbstractPDFExtractor
                             if (asAmount(v.get("fee")) != 0)
                                 processFeeEntries(t, v, type);
                         });
+    }
+
+    /**
+     * Splits the activity details into activities. An activity starts with a
+     * line matching the given pattern and ends before the next activity line or
+     * the closing balance. If the line above contains the name of the security,
+     * it belongs to the activity. Lines outside the activity details are
+     * ignored, e.g. trades that settle after month end.
+     */
+    private static SplittingStrategy activityBlocks(String startsWith)
+    {
+        var activitiesStart = Pattern.compile(ACTIVITIES_START);
+        var activitiesEnd = Pattern.compile(ACTIVITIES_END);
+        var activityLine = Pattern.compile(ACTIVITY_LINE);
+        var securityNameLine = Pattern.compile(SECURITY_NAME_LINE);
+        var startPattern = Pattern.compile(startsWith);
+
+        return lines -> {
+            var spans = new ArrayList<LineSpan>();
+            var isActivityDetails = false;
+
+            for (var ii = 0; ii < lines.length; ii++)
+            {
+                if (activitiesStart.matcher(lines[ii]).matches())
+                    isActivityDetails = true;
+                else if (activitiesEnd.matcher(lines[ii]).matches())
+                    isActivityDetails = false;
+
+                if (!isActivityDetails || !startPattern.matcher(lines[ii]).matches())
+                    continue;
+
+                var endLine = ii;
+                while (endLine + 1 < lines.length && !activityLine.matcher(lines[endLine + 1]).matches()
+                                && !activitiesEnd.matcher(lines[endLine + 1]).matches())
+                    endLine++;
+
+                var startLine = securityNameLine.matcher(lines[ii - 1]).matches() ? ii - 1 : ii;
+
+                spans.add(new LineSpan(startLine, endLine));
+            }
+
+            return spans;
+        };
     }
 
     @Override
