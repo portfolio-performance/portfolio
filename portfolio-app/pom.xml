@@ -113,6 +113,19 @@
 				<protobuf.execution.phase>none</protobuf.execution.phase>
 			</properties>
 		</profile>
+		<profile>
+			<!--
+				swtbot: drives the running application with SWTBot. Meant to be run before a
+				release, not with every build.
+
+				Activating a profile turns off the default one, so always name both, i.e.
+				-Pdefault,swtbot or -Plocal-dev,swtbot
+			-->
+			<id>swtbot</id>
+			<modules>
+				<module>../name.abuchen.portfolio.ui.swtbot</module>
+			</modules>
+		</profile>
 	</profiles>
 
 	<build>

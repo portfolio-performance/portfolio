@@ -126,8 +126,9 @@ name.abuchen.portfolio.ui        # User interface layer
 portfolio-product                # Application packaging
 
 Test Infrastructure:
-name.abuchen.portfolio.tests     # Core module tests
-name.abuchen.portfolio.ui.tests  # UI module tests
+name.abuchen.portfolio.tests      # Core module tests
+name.abuchen.portfolio.ui.tests   # UI module tests
+name.abuchen.portfolio.ui.swtbot  # SWTBot tests of the running application
 ```
 
 **Finding Your Way**
