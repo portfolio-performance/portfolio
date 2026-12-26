@@ -31,16 +31,22 @@ import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countIt
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countSecurities;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countSkippedItems;
 import static org.hamcrest.CoreMatchers.hasItem;
+import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.collection.IsEmptyCollection.empty;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.function.UnaryOperator;
 
 import org.junit.Test;
 
 import name.abuchen.portfolio.Messages;
+import name.abuchen.portfolio.datatransfer.Extractor.InputFile;
 import name.abuchen.portfolio.datatransfer.TestExtractorHelper;
 import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
 import name.abuchen.portfolio.model.Client;
@@ -68,7 +74,7 @@ public class TradeRepublicCSVExtractorTest
         //   + 8 GIFT + 7 TAXES(EARNINGS) + 9 TAX_REFUND + 5 DEPOSIT(TRANSFER_INBOUND)
         //   + 3 REMOVAL(OUTBOUND) + 2 DIVIDEND_EQUIVALENT_PAYMENT
         //   + 1 DISTRIBUTION(DIVIDEND) + 17 REMOVAL(TRANSFER_INSTANT_OUTBOUND)
-        //   + 16 REMOVAL(CARD_TRANSACTION) + 2 DEPOSIT(BENEFITS_SAVEBACK)
+        //   + 16 REMOVAL(CARD_TRANSACTION) + 2 INTEREST(BENEFITS_SAVEBACK)
         //   + 3 TAX_REFUND(SEC_ACCOUNT) + 3 TAXES(PRE_DETERMINED_TAX_BASE)
         //   + 1 FEES(SELL split) + 10 FEES(INPAYMENT) + 1 failure (TransactionItem
         //   with failure message) = 161
@@ -350,8 +356,8 @@ public class TradeRepublicCSVExtractorTest
                         hasAmount("EUR", 300.00), hasGrossValue("EUR", 300.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
-        // BENEFITS_SAVEBACK 2026-04-01: amount=4.51, no security -> DEPOSIT
-        assertThat(results, hasItem(deposit( //
+        // BENEFITS_SAVEBACK 2026-04-01: amount=4.51, no security -> INTEREST
+        assertThat(results, hasItem(interest( //
                         hasDate("2026-04-01"), hasShares(0.00), //
                         hasSource(filename), //
                         hasAmount("EUR", 4.51), hasGrossValue("EUR", 4.51), //
@@ -761,5 +767,204 @@ public class TradeRepublicCSVExtractorTest
                         hasNote("Tax Optimisation"), //
                         hasAmount("EUR", 4.21), hasGrossValue("EUR", 4.21), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testTransactionReport07() throws IOException
+    {
+        var client = new Client();
+        var extractor = new TradeRepublicCSVExtractor(client);
+        var errors = new ArrayList<Exception>();
+        var filename = "TransactionExport07.csv";
+
+        var results = TestExtractorHelper.runExtractor(extractor, client, getClass(), filename, errors);
+
+        assertThat(errors, empty());
+
+        // BONUS rows: a bonus is income without a security, booked as interest,
+        // so the withheld tax is a tax unit of the interest (issue #6405)
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(2L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+
+        new AssertImportActions().check(results, "EUR");
+
+        // BONUS 2025-10-24: amount=10.00, tax=-2.00 -> interest of 10.00 gross,
+        // the tax of 2.00 leaves 8.00 on the account
+        assertThat(results, hasItem(interest( //
+                        hasDate("2025-10-24T10:00:00"), hasShares(0.00), //
+                        hasSource(filename), //
+                        hasNote("Cash bonus"), //
+                        hasAmount("EUR", 8.00), hasGrossValue("EUR", 10.00), //
+                        hasTaxes("EUR", 2.00), hasFees("EUR", 0.00))));
+
+        // BONUS 2025-11-12: no tax -> stays a single interest
+        assertThat(results, hasItem(interest( //
+                        hasDate("2025-11-12T09:30:00"), hasShares(0.00), //
+                        hasSource(filename), //
+                        hasNote("Cash bonus"), //
+                        hasAmount("EUR", 25.00), hasGrossValue("EUR", 25.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testTransactionReport08() throws IOException
+    {
+        var client = new Client();
+        var extractor = new TradeRepublicCSVExtractor(client);
+        var errors = new ArrayList<Exception>();
+        var filename = "TransactionExport08.csv";
+
+        var results = TestExtractorHelper.runExtractor(extractor, client, getClass(), filename, errors);
+
+        assertThat(errors, empty());
+
+        // bond maturity that was cancelled and booked again (issue #6114):
+        // the CASH rows of the maturity carry no shares, only the
+        // CORPORATE_ACTION rows do; the interest was corrected twice; the
+        // reversal of the first maturity is paired with that sale and removed
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(2L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(2L));
+        assertThat(results.size(), is(1 + 2 + 1 + 2));
+
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("XS0000000009"), hasWkn(null), hasTicker(null), //
+                        hasName("Okt. 2024"), //
+                        hasCurrencyCode("EUR"))));
+
+        // BUY 2024-05-14: 4.94 nominal, amount=-4.99, fee=-1.00
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2024-05-14T14:18:20.420"), hasShares(4.94), //
+                        hasSource(filename), //
+                        hasAmount("EUR", 5.99), hasGrossValue("EUR", 4.99), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 1.00))));
+
+        // the maturity booked 2024-10-31 (its 4.94 shares come from the
+        // CORPORATE_ACTION row before it) is reversed on 2025-01-17: the
+        // reversal and its FINAL_MATURITY_CANCELLED row are paired with the
+        // sale and removed, the sale does not appear in the results
+
+        // CASH/FINAL_MATURITY 2025-01-20 booked again: the CORPORATE_ACTION row
+        // keeps the date 2024-10-31, it is paired by its booking time
+        assertThat(results, hasItem(sale( //
+                        hasDate("2025-01-20T09:30:20.237615"), hasShares(4.94), //
+                        hasSource(filename), //
+                        hasNote("Final Maturity for ISIN XS0000000009"), //
+                        hasAmount("EUR", 4.94), hasGrossValue("EUR", 4.94), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // interest: +0.11, -0.11, +11.01, -11.01, +0.11 -> the corrections
+        // cancel out with the payments before them, 0.11 remains
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2025-01-22T15:12:07.184390"), hasShares(0.00), //
+                        hasSource(filename), //
+                        hasNote("Interest Payment for ISIN XS0000000009"), //
+                        hasAmount("EUR", 0.11), hasGrossValue("EUR", 0.11), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testTransactionReport09() throws IOException
+    {
+        var client = new Client();
+        var extractor = new TradeRepublicCSVExtractor(client);
+        var errors = new ArrayList<Exception>();
+        var filename = "TransactionExport09.csv";
+
+        var results = TestExtractorHelper.runExtractor(extractor, client, getClass(), filename, errors);
+
+        assertThat(errors, empty());
+
+        // CARD_ORDERING_FEE with the fee only in the fee column (issue #6459)
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+
+        new AssertImportActions().check(results, "EUR");
+
+        // CARD_ORDERING_FEE 2026-12-02: amount=0, fee=-5.00 -> FEES of 5.00,
+        // no transaction of 0.00
+        assertThat(results, hasItem(fee( //
+                        hasDate("2026-12-02T18:10:49.481784"), hasShares(0.00), //
+                        hasSource(filename), //
+                        hasNote("Trade Republic Card"), //
+                        hasAmount("EUR", 5.00), hasGrossValue("EUR", 5.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testTransactionReport06WithByteOrderMark() throws IOException
+    {
+        var client = new Client();
+        var extractor = new TradeRepublicCSVExtractor(client);
+        var errors = new ArrayList<Exception>();
+        var filename = "TransactionExport06.csv";
+
+        // same file as saved by an editor that writes a byte order mark
+        var inputFile = modifiedCopy(filename, content -> "\uFEFF" + content);
+        var results = TestExtractorHelper.runExtractor(extractor, client, List.of(inputFile), errors);
+
+        assertThat(errors, empty());
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "EUR");
+
+        assertThat(results, hasItem(taxes( //
+                        hasDate("2026-02-15"), hasShares(0.00), //
+                        hasSource(filename), //
+                        hasNote("Tax Optimisation"), //
+                        hasAmount("EUR", 4.21), hasGrossValue("EUR", 4.21), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testMalformedFileIsReportedAsError() throws IOException
+    {
+        var client = new Client();
+        var extractor = new TradeRepublicCSVExtractor(client);
+        var errors = new ArrayList<Exception>();
+        var filename = "TransactionExport06.csv";
+
+        // an unclosed quote makes the CSV parser fail while reading the
+        // records
+        var inputFile = modifiedCopy(filename, content -> content.replace("Tax Optimisation", "\"Tax Optimisation"));
+        var results = TestExtractorHelper.runExtractor(extractor, client, List.of(inputFile), errors);
+
+        assertThat(errors.size(), is(1));
+        assertThat(errors.get(0), instanceOf(IOException.class));
+        assertThat(results, empty());
+    }
+
+    private InputFile modifiedCopy(String filename, UnaryOperator<String> modification) throws IOException
+    {
+        var resource = TestExtractorHelper.loadResourceAsInputFile(getClass(), filename);
+        var content = Files.readString(resource.getFile().toPath(), StandardCharsets.UTF_8);
+
+        var file = Files.createTempFile("pp-test-", "-" + filename).toFile();
+        file.deleteOnExit();
+        Files.writeString(file.toPath(), modification.apply(content), StandardCharsets.UTF_8);
+
+        return new InputFile(file)
+        {
+            @Override
+            public String getName()
+            {
+                return filename;
+            }
+        };
     }
 }
