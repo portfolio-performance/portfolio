@@ -8,6 +8,7 @@ import java.util.List;
 import org.eclipse.jface.action.Action;
 import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.Separator;
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.KeyEvent;
@@ -21,6 +22,7 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.dialogs.transactions.AccountTransactionDialog;
 import name.abuchen.portfolio.ui.dialogs.transactions.AccountTransferDialog;
 import name.abuchen.portfolio.ui.dialogs.transactions.OpenDialogAction;
@@ -29,6 +31,7 @@ import name.abuchen.portfolio.ui.dialogs.transactions.SecurityTransferDialog;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.util.BookmarkMenu;
 import name.abuchen.portfolio.ui.util.SimpleAction;
+import name.abuchen.portfolio.ui.util.swt.ActiveShell;
 import name.abuchen.portfolio.ui.views.actions.ConvertBuySellToDeliveryAction;
 import name.abuchen.portfolio.ui.views.actions.ConvertDeliveryToBuySellAction;
 import name.abuchen.portfolio.ui.views.actions.ConvertTransferToDepositRemovalAction;
@@ -165,7 +168,22 @@ public class TransactionContextMenu
 
         if (allDelivery)
         {
-            manager.add(new ConvertDeliveryToBuySellAction(owner.getClient(), txCollection));
+            manager.add(new ConvertDeliveryToBuySellAction(owner.getClient(), txCollection)
+            {
+                @Override
+                public void run()
+                {
+                    try
+                    {
+                        super.run();
+                    }
+                    catch (IllegalArgumentException e)
+                    {
+                        PortfolioPlugin.log(e);
+                        MessageDialog.openError(ActiveShell.get(), Messages.LabelError, e.getMessage());
+                    }
+                }
+            });
         }
     }
 

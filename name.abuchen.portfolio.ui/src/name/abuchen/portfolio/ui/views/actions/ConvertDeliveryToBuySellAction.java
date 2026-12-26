@@ -13,6 +13,7 @@ import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransaction.Type;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.ui.Messages;
 
 public class ConvertDeliveryToBuySellAction extends Action
@@ -53,22 +54,39 @@ public class ConvertDeliveryToBuySellAction extends Action
             setText(Messages.MenuConvertToBuySell);
     }
 
+    /**
+     * Throws an exception if a delivery with the given type and amount cannot
+     * be converted.
+     */
+    public static void check(Portfolio portfolio, Type type, Money amount)
+    {
+        if (!amount.isPositive())
+            throw new IllegalArgumentException(type == PortfolioTransaction.Type.DELIVERY_OUTBOUND && amount.isZero()
+                            ? Messages.MsgHintUseOutboundDeliveryForZeroTotal
+                            : MessageFormat.format(Messages.MsgDialogInputRequired, Messages.ColumnTotal));
+
+        // check if the transaction currency fits to the reference account
+        var account = portfolio.getReferenceAccount();
+        if (!amount.getCurrencyCode().equals(account.getCurrencyCode()))
+            throw new IllegalArgumentException(MessageFormat.format(Messages.MsgErrorConvertToBuySellCurrencyMismatch,
+                            amount.getCurrencyCode(), account.getCurrencyCode(), account.getName()));
+    }
+
     @Override
     public void run()
     {
+        // check first in order to convert either all or no transactions
+        for (TransactionPair<PortfolioTransaction> transaction : transactionList)
+        {
+            var tx = transaction.getTransaction();
+            check((Portfolio) transaction.getOwner(), tx.getType(), tx.getMonetaryAmount());
+        }
+
         for (TransactionPair<PortfolioTransaction> transaction : transactionList)
         {
             Portfolio portfolio = (Portfolio) transaction.getOwner();
             Account account = portfolio.getReferenceAccount();
             PortfolioTransaction deliveryTransaction = transaction.getTransaction();
-
-            // check if the transaction currency fits to the reference account
-            // (and if not, fail fast)
-
-            if (!deliveryTransaction.getCurrencyCode().equals(account.getCurrencyCode()))
-                throw new IllegalArgumentException(MessageFormat.format(
-                                Messages.MsgErrorConvertToBuySellCurrencyMismatch,
-                                deliveryTransaction.getCurrencyCode(), account.getCurrencyCode(), account.getName()));
 
             // delete existing transaction
             transaction.getOwner().deleteTransaction(deliveryTransaction, client);

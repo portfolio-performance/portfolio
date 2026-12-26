@@ -56,12 +56,12 @@ import name.abuchen.portfolio.ui.util.viewers.DateTimeEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.DateTimeLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ExDateEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
+import name.abuchen.portfolio.ui.util.viewers.SharesEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.SharesLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
 import name.abuchen.portfolio.ui.util.viewers.StringEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.TransactionOwnerListEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.TransactionTypeEditingSupport;
-import name.abuchen.portfolio.ui.util.viewers.ValueEditingSupport;
 import name.abuchen.portfolio.ui.views.columns.IsinColumn;
 import name.abuchen.portfolio.ui.views.columns.SymbolColumn;
 import name.abuchen.portfolio.ui.views.columns.WknColumn;
@@ -353,7 +353,7 @@ public final class TransactionsViewer implements ModificationListener
         ColumnViewerSorter.create(e -> BuySellEntry
                         .portfolioTransactionOrSelf(((TransactionPair<?>) e).getTransaction()).getShares())
                         .attachTo(column);
-        new ValueEditingSupport(Transaction.class, "shares", Values.Share) //$NON-NLS-1$
+        new SharesEditingSupport() //
                         .setCanEditCheck(e -> ((TransactionPair<?>) e).getTransaction() instanceof PortfolioTransaction
                                         || (((TransactionPair<?>) e).getTransaction() instanceof AccountTransaction
                                                         && ((AccountTransaction) ((TransactionPair<?>) e)
