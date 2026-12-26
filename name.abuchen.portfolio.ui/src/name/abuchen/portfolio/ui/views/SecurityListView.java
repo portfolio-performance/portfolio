@@ -38,6 +38,7 @@ import name.abuchen.portfolio.events.ChangeEventConstants;
 import name.abuchen.portfolio.events.SecurityCreatedEvent;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.LimitPrice;
+import name.abuchen.portfolio.model.LimitPriceRelativeResolver;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
@@ -266,6 +267,8 @@ public class SecurityListView extends AbstractFinanceView
                             }).sum();
         }
 
+        private LimitPriceRelativeResolver limitPriceResolver;
+
         private boolean isLimitPriceExceeded(Security security)
         {
             for (Object attribute : security.getAttributes().getMap().values())
@@ -274,7 +277,14 @@ public class SecurityListView extends AbstractFinanceView
                     continue;
 
                 SecurityPrice latest = security.getSecurityPrice(LocalDate.now());
-                if (latest != null && limit.isExceeded(latest))
+                if (latest == null)
+                    continue;
+
+                if (limitPriceResolver == null)
+                    limitPriceResolver = new LimitPriceRelativeResolver(getClient());
+
+                var resolved = limitPriceResolver.resolve(limit, security);
+                if (resolved.isPresent() && resolved.get().isExceeded(latest))
                     return true;
             }
 

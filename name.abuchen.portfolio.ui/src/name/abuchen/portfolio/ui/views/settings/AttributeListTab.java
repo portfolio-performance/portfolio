@@ -170,7 +170,7 @@ public class AttributeListTab implements AbstractTabbedView.Tab, ModificationLis
             // when selected element provides additional information (e.g.
             // settings) in information pane: display it automatically
             if (selectedElement instanceof AttributeType attributeType //
-                            && attributeType.getType() == LimitPrice.class //
+                            && LimitPrice.class.isAssignableFrom(attributeType.getType()) //
                             && view.isPaneHidden())
             {
                 view.flipPane();

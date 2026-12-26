@@ -23,6 +23,7 @@ public class AttributeCodecTest
         assertThat(AttributeCodec.wireType(AttributeFieldType.PERCENTPLAIN), is("number"));
         assertThat(AttributeCodec.wireType(AttributeFieldType.SHARE), is("shares"));
         assertThat(AttributeCodec.wireType(AttributeFieldType.LIMIT_PRICE), is("limit-price"));
+        assertThat(AttributeCodec.wireType(AttributeFieldType.LIMIT_PRICE_RELATIVE), is("limit-price-relative"));
     }
 
     @Test
@@ -32,6 +33,7 @@ public class AttributeCodecTest
         assertThat(AttributeCodec.isSupported(AttributeFieldType.IMAGE), is(false));
         assertThat(AttributeCodec.isSupported(AttributeFieldType.BOOKMARK), is(false));
         assertThat(AttributeCodec.isSupported(AttributeFieldType.LIMIT_PRICE), is(false));
+        assertThat(AttributeCodec.isSupported(AttributeFieldType.LIMIT_PRICE_RELATIVE), is(false));
     }
 
     @Test

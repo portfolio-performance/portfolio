@@ -35,8 +35,9 @@ public final class AttributeCodec
         }
     }
 
-    private static final Set<AttributeFieldType> SUPPORTED = EnumSet.complementOf(EnumSet
-                    .of(AttributeFieldType.LIMIT_PRICE, AttributeFieldType.BOOKMARK, AttributeFieldType.IMAGE));
+    private static final Set<AttributeFieldType> SUPPORTED = EnumSet.complementOf(EnumSet.of(
+                    AttributeFieldType.LIMIT_PRICE, AttributeFieldType.LIMIT_PRICE_RELATIVE,
+                    AttributeFieldType.BOOKMARK, AttributeFieldType.IMAGE));
 
     private AttributeCodec()
     {
@@ -66,6 +67,9 @@ public final class AttributeCodec
             // on the wire would invite a factor-100 misreading against PERCENT
             case PERCENTPLAIN -> "number";
             case LIMIT_PRICE -> "limit-price";
+            // listed for completeness; not API-encodable (see SUPPORTED) because
+            // the percent is only meaningful resolved against a reference price
+            case LIMIT_PRICE_RELATIVE -> "limit-price-relative";
             case BOOKMARK -> "bookmark";
             case IMAGE -> "image";
         };

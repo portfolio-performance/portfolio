@@ -1862,6 +1862,7 @@ public class ClientFactory
             xstreamWriter.addImmutableType(AttributeType.class, false);
             xstreamWriter.addImmutableType(SecurityPrice.class, false);
             xstreamWriter.addImmutableType(LimitPrice.class, false);
+            xstreamWriter.addImmutableType(LimitPriceRelative.class, false);
             xstreamWriter.addImmutableType(Taxonomy.class, false);
             xstreamWriter.addImmutableType(Assignment.class, false);
             xstreamWriter.addImmutableType(Dashboard.class, false);
@@ -1929,6 +1930,7 @@ public class ClientFactory
         xstream.aliasField("v", SecurityPrice.class, "value");
 
         xstream.alias("limitPrice", LimitPrice.class);
+        xstream.alias("limitPriceRelative", LimitPriceRelative.class);
 
         xstream.alias("cpi", ConsumerPriceIndex.class); // NOSONAR
         xstream.useAttributeFor(ConsumerPriceIndex.class, "year"); // NOSONAR

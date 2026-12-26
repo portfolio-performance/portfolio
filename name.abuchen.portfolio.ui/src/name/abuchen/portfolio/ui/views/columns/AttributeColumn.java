@@ -28,6 +28,7 @@ import name.abuchen.portfolio.model.Bookmark;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.InvestmentPlan;
 import name.abuchen.portfolio.model.LimitPrice;
+import name.abuchen.portfolio.model.LimitPriceRelativeResolver;
 import name.abuchen.portfolio.model.LimitPriceSettings;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
@@ -163,10 +164,12 @@ public class AttributeColumn extends Column
     public static final class LimitPriceComparator implements Comparator<Object>
     {
         private final AttributeType attribute;
+        private final LimitPriceRelativeResolver resolver;
 
-        private LimitPriceComparator(AttributeType attribute)
+        private LimitPriceComparator(AttributeType attribute, LimitPriceRelativeResolver resolver)
         {
             this.attribute = attribute;
+            this.resolver = resolver;
         }
 
         @Override
@@ -213,11 +216,16 @@ public class AttributeColumn extends Column
             if (l == null)
                 return null;
 
+            Optional<LimitPrice> resolved = resolver.resolve(l, s);
+            if (resolved.isEmpty())
+                return new Pair<>(l.getRelationalOperator().getOperatorString(), () -> null);
+
             SecurityPrice p = s.getSecurityPrice(LocalDate.now());
             if (p == null)
                 return new Pair<>(l.getRelationalOperator().getOperatorString(), () -> null); // no price, no distance
 
-            return new Pair<>(l.getRelationalOperator().getOperatorString(), () -> calculateNormalizedDistance(l, p));
+            return new Pair<>(l.getRelationalOperator().getOperatorString(),
+                            () -> calculateNormalizedDistance(resolved.get(), p));
         }
 
         public static Double calculateNormalizedDistance(LimitPrice limit, SecurityPrice latest)
@@ -232,11 +240,13 @@ public class AttributeColumn extends Column
     {
         private final AttributeType attribute;
         private final LimitPriceSettings settings;
+        private final LimitPriceRelativeResolver resolver;
 
-        private LimitPriceLabelProvider(AttributeType attribute)
+        private LimitPriceLabelProvider(AttributeType attribute, LimitPriceRelativeResolver resolver)
         {
             this.attribute = attribute;
             this.settings = new LimitPriceSettings(attribute.getProperties());
+            this.resolver = resolver;
         }
 
         @Override
@@ -258,7 +268,9 @@ public class AttributeColumn extends Column
             if (settings.getShowAbsoluteDiff() || settings.getShowRelativeDiff())
             {
                 SecurityPrice latestSecurityPrice = security.getSecurityPrice(LocalDate.now());
-                return settings.getFullLabel(limit, latestSecurityPrice);
+                return resolver.resolve(limit, security) //
+                                .map(r -> settings.getFullLabel(r, latestSecurityPrice)) //
+                                .orElseGet(limit::toString);
             }
             else
             {
@@ -282,7 +294,9 @@ public class AttributeColumn extends Column
             if (latestSecurityPrice == null)
                 return null;
 
-            return getColor(limit, latestSecurityPrice);
+            return resolver.resolve(limit, security) //
+                            .map(r -> getColor(r, latestSecurityPrice)) //
+                            .orElse(null);
         }
 
         private Color getColor(LimitPrice limit, SecurityPrice latestSecurityPrice)
@@ -368,7 +382,7 @@ public class AttributeColumn extends Column
      */
     private static final String ACCOUNT_ID = ID + "account$"; //$NON-NLS-1$
 
-    private AttributeColumn(String idPrefix, final AttributeType attribute)
+    private AttributeColumn(String idPrefix, final AttributeType attribute, LimitPriceRelativeResolver resolver)
     {
         super(idPrefix + attribute.getId(), attribute.getColumnLabel(), // $NON-NLS-1$
                         attribute.isNumber() ? SWT.RIGHT : SWT.LEFT, 80);
@@ -383,11 +397,11 @@ public class AttributeColumn extends Column
             setLabelProvider(new BooleanLabelProvider(attribute));
             new BooleanAttributeEditingSupport(attribute).attachTo(this);
         }
-        else if (attribute.getType() == LimitPrice.class)
+        else if (LimitPrice.class.isAssignableFrom(attribute.getType()))
         {
             setStyle(SWT.RIGHT);
-            setLabelProvider(new LimitPriceLabelProvider(attribute));
-            setComparator(new LimitPriceComparator(attribute));
+            setLabelProvider(new LimitPriceLabelProvider(attribute, resolver));
+            setComparator(new LimitPriceComparator(attribute, resolver));
             new AttributeEditingSupport(attribute).attachTo(this);
         }
         else if (attribute.getType() == Bookmark.class)
@@ -472,6 +486,8 @@ public class AttributeColumn extends Column
 
     private static List<Column> create(Client client, Class<? extends Attributable> target, String idPrefix)
     {
+        LimitPriceRelativeResolver resolver = new LimitPriceRelativeResolver(client);
+
         return client.getSettings() //
                         .getAttributeTypes() //
                         .filter(a -> a.supports(target)) //
@@ -480,7 +496,7 @@ public class AttributeColumn extends Column
                             List<Column> columns = new ArrayList<>();
 
                             // primary column
-                            Column column = new AttributeColumn(idPrefix, attribute);
+                            Column column = new AttributeColumn(idPrefix, attribute, resolver);
                             column.setVisible(false);
                             columns.add(column);
 
