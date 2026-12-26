@@ -11,8 +11,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -57,8 +55,6 @@ public class UpdatePricesJob extends AbstractClientJob
     private final Predicate<Security> filter;
 
     private boolean suppressAuthenticationDialog = false;
-
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
     public UpdatePricesJob(Client client, Set<Target> target)
     {
@@ -158,7 +154,8 @@ public class UpdatePricesJob extends AbstractClientJob
         var throttle = new RecalculationThrottle(currentMillis());
 
         // start periodic UI updates
-        ScheduledFuture<?> periodicUpdate = scheduler.scheduleAtFixedRate(() -> {
+        var scheduler = Executors.newSingleThreadScheduledExecutor();
+        scheduler.scheduleAtFixedRate(() -> {
             fireSnapshot(request);
 
             long now = currentMillis();
@@ -195,7 +192,7 @@ public class UpdatePricesJob extends AbstractClientJob
         }
         finally
         {
-            periodicUpdate.cancel(false);
+            scheduler.shutdown();
             markUnfinishedAsSkipped(tasks);
             if (request.getAndResetDirty())
                 request.getClient().markDirty();
