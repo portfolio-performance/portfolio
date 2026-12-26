@@ -89,6 +89,7 @@ public class CSVPortfolioTransactionExtractorTest
         Client client = new Client();
         Security security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         client.addSecurity(security);
 
         CSVExtractor extractor = new CSVPortfolioTransactionExtractor(client);
@@ -130,6 +131,7 @@ public class CSVPortfolioTransactionExtractorTest
         Client client = new Client();
         Security security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         client.addSecurity(security);
 
         CSVExtractor extractor = new CSVPortfolioTransactionExtractor(client);
@@ -182,6 +184,7 @@ public class CSVPortfolioTransactionExtractorTest
         Client client = new Client();
         Security security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         client.addSecurity(security);
 
         CSVExtractor extractor = new CSVPortfolioTransactionExtractor(client);
@@ -224,6 +227,7 @@ public class CSVPortfolioTransactionExtractorTest
         Client client = new Client();
         Security security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         client.addSecurity(security);
 
         CSVExtractor extractor = new CSVPortfolioTransactionExtractor(client);
@@ -262,6 +266,7 @@ public class CSVPortfolioTransactionExtractorTest
         Client client = new Client();
         Security security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         security.setCurrencyCode("USD");
         client.addSecurity(security);
 
@@ -439,6 +444,7 @@ public class CSVPortfolioTransactionExtractorTest
         var client = new Client();
         var security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         client.addSecurity(security);
 
         var extractor = new CSVPortfolioTransactionExtractor(client);
@@ -465,6 +471,7 @@ public class CSVPortfolioTransactionExtractorTest
         var client = new Client();
         var security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         client.addSecurity(security);
 
         var extractor = new CSVPortfolioTransactionExtractor(client);
@@ -491,6 +498,7 @@ public class CSVPortfolioTransactionExtractorTest
         var client = new Client();
         var security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         client.addSecurity(security);
 
         var extractor = new CSVPortfolioTransactionExtractor(client);
@@ -517,6 +525,7 @@ public class CSVPortfolioTransactionExtractorTest
         var client = new Client();
         var security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         client.addSecurity(security);
 
         var extractor = new CSVPortfolioTransactionExtractor(client);
@@ -542,6 +551,7 @@ public class CSVPortfolioTransactionExtractorTest
         var client = new Client();
         var security = new Security();
         security.setTickerSymbol("SAP.DE");
+        security.setIsin("DE0007164600");
         client.addSecurity(security);
 
         var extractor = new CSVPortfolioTransactionExtractor(client);

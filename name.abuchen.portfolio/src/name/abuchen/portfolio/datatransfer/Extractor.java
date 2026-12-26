@@ -582,9 +582,22 @@ public interface Extractor
     {
         private Security security;
 
+        /** Null unless the security is a placeholder. */
+        private SecurityCache.Ambiguity ambiguity;
+
         public SecurityItem(Security security)
         {
             this.security = security;
+        }
+
+        public SecurityCache.Ambiguity getAmbiguity()
+        {
+            return ambiguity;
+        }
+
+        public void setAmbiguity(SecurityCache.Ambiguity ambiguity)
+        {
+            this.ambiguity = ambiguity;
         }
 
         @Override
@@ -632,7 +645,7 @@ public interface Extractor
 
     public static class SecurityUpdateItem extends Item
     {
-        private final Security security;
+        private Security security;
         private final List<SecurityUpdate> updates;
 
         public SecurityUpdateItem(Security security, List<SecurityUpdate> updates)
@@ -674,7 +687,7 @@ public interface Extractor
         @Override
         public void setSecurity(Security security)
         {
-            throw new UnsupportedOperationException();
+            this.security = security;
         }
 
         @Override
@@ -738,7 +751,7 @@ public interface Extractor
         @Override
         public void setSecurity(Security security)
         {
-            throw new UnsupportedOperationException();
+            this.security = security;
         }
 
         @Override

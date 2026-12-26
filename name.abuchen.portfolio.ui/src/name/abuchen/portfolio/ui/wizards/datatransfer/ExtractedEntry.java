@@ -1,6 +1,7 @@
 package name.abuchen.portfolio.ui.wizards.datatransfer;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -91,6 +92,9 @@ public class ExtractedEntry
     {
         this.status.clear();
         this.maxCode = Status.Code.OK;
+
+        // set by DetectDuplicatesAction, but the security may have changed
+        this.item.setInvestmentPlanItem(false);
     }
 
     public ExtractedEntry getSecurityDependency()
@@ -111,5 +115,31 @@ public class ExtractedEntry
     public void setSecurityOverride(Security securityOverride)
     {
         this.securityOverride = securityOverride;
+    }
+
+    /** Returns an action which restores the original securities. */
+    static Runnable applySecurityOverrides(List<ExtractedEntry> entries)
+    {
+        var originals = new IdentityHashMap<Extractor.Item, Security>();
+
+        for (ExtractedEntry entry : entries)
+        {
+            // the security entry itself keeps the new security
+            if (entry.securityOverride == null || entry.item instanceof Extractor.SecurityItem)
+                continue;
+
+            var original = entry.item.getSecurity();
+            try
+            {
+                entry.item.setSecurity(entry.securityOverride);
+                originals.put(entry.item, original);
+            }
+            catch (UnsupportedOperationException e)
+            {
+                // e.g. account transfers: checked as extracted
+            }
+        }
+
+        return () -> originals.forEach(Extractor.Item::setSecurity);
     }
 }

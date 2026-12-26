@@ -378,6 +378,8 @@ public class ExtractedItemsTable
         if (atLeastOneNotImported)
         {
             manager.add(new SimpleAction(Messages.LabelDoImport, a -> {
+                var securityOverridesReset = false;
+
                 for (Object element : tableViewer.getStructuredSelection().toList())
                 {
                     var entry = (ExtractedEntry) element;
@@ -387,20 +389,30 @@ public class ExtractedItemsTable
                     {
                         entries.stream().filter(e -> e.getSecurityDependency() == entry)
                                         .forEach(e -> e.setSecurityOverride(null));
+                        securityOverridesReset = true;
                     }
                 }
 
-                tableViewer.refresh();
+                if (securityOverridesReset)
+                    notifyEntriesChanged();
+                else
+                    tableViewer.refresh();
             }));
         }
 
         // if exactly one security is selected, offer to use an alternative
 
-        if (selection.size() == 1 && selection.getFirstElement() instanceof ExtractedEntry entry
-                        && entry.getItem() instanceof Extractor.SecurityItem)
+        if (selection.size() == 1 && selection.getFirstElement() instanceof ExtractedEntry entry)
         {
-            manager.add(new Separator());
-            manager.add(new SimpleAction(Messages.LabelUseExistingSecurity, a -> selectExistingSecurity(entry)));
+            var securityEntry = entry.getItem() instanceof Extractor.SecurityItem ? entry
+                            : AmbiguousSecurityCheck.getAmbiguousSecurityDependency(entry);
+
+            if (securityEntry != null)
+            {
+                manager.add(new Separator());
+                manager.add(new SimpleAction(Messages.LabelUseExistingSecurity,
+                                a -> selectExistingSecurity(securityEntry)));
+            }
         }
 
         manager.add(new Separator());
@@ -442,24 +454,32 @@ public class ExtractedItemsTable
                 for (Object element : tableViewer.getStructuredSelection().toList())
                     applier.accept(((ExtractedEntry) element).getItem(), subject);
 
-                if (onEntriesChanged != null)
-                    onEntriesChanged.run();
-                else
-                    tableViewer.refresh();
+                notifyEntriesChanged();
             }));
         }
     }
 
     private void selectExistingSecurity(ExtractedEntry entry)
     {
-        var labelProvider = LabelProvider.createTextImageProvider(o -> ((Security) o).getName(),
+        var labelProvider = LabelProvider.createTextImageProvider(
+                        o -> AmbiguousSecurityCheck.getLabelWithCurrency((Security) o),
                         o -> LogoManager.instance().getDefaultColumnImage(o, client.getSettings()));
         ListSelectionDialog dialog = new ListSelectionDialog(Display.getDefault().getActiveShell(), labelProvider);
         dialog.setTitle(Messages.LabelSecurities);
         dialog.setMultiSelection(false);
 
-        dialog.setElements(client.getSecurities().stream().filter(s -> s.getCurrencyCode() != null)
-                        .filter(s -> !s.isExchangeRate()).sorted(new Security.ByName()).toList());
+        // not filtered: the checks report a candidate without currency
+        var ambiguity = AmbiguousSecurityCheck.getAmbiguity(entry);
+        if (ambiguity != null)
+        {
+            dialog.setMessage(Messages.MsgSecurityChooseCandidate);
+            dialog.setElements(ambiguity.candidates().stream().sorted(new Security.ByName()).toList());
+        }
+        else
+        {
+            dialog.setElements(client.getSecurities().stream().filter(s -> s.getCurrencyCode() != null)
+                            .filter(s -> !s.isExchangeRate()).sorted(new Security.ByName()).toList());
+        }
 
         if (dialog.open() == Window.OK)
         {
@@ -469,9 +489,17 @@ public class ExtractedItemsTable
                 entry.setImported(false);
                 entries.stream().filter(e -> e.getSecurityDependency() == entry)
                                 .forEach(e -> e.setSecurityOverride((Security) selected[0]));
-                tableViewer.refresh();
+                notifyEntriesChanged();
             }
         }
+    }
+
+    private void notifyEntriesChanged()
+    {
+        if (onEntriesChanged != null)
+            onEntriesChanged.run();
+        else
+            tableViewer.refresh();
     }
 
     abstract static class FormattedLabelProvider extends StyledCellLabelProvider // NOSONAR
