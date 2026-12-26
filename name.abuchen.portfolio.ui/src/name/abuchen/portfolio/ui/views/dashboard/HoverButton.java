@@ -48,8 +48,7 @@ public class HoverButton
 
         // SWT sends enter and exit events only to the control under the
         // pointer, not to its parents. A filter also catches the children of
-        // the watched controls, for example the cells of a heatmap, which are
-        // recreated on every update.
+        // the watched controls, even if they are created later.
         var display = leadingControl.getDisplay();
         display.addFilter(SWT.MouseEnter, mouseFilter);
         display.addFilter(SWT.MouseExit, mouseFilter);
