@@ -335,6 +335,14 @@ fails until the new route either has a tool or is listed as one that deliberatel
 under a different scheme is refused as a wrong scheme rather than as a missing token, and the
 preference page says which of the two happened.
 
+`Router.match` answers with the **most specific** route of the ones that match, not the first
+registered: a route with fewer placeholders wins. A literal segment therefore reserves a name for
+free — `GET /v1/files/{file}/instruments/attribute-types` is never answered by
+`GET /v1/files/{file}/instruments/{uuid}` with `attribute-types` taken as a uuid, whichever is
+added first. Registration order only breaks a tie between routes of equal specificity. A new literal
+route does take its name away from a placeholder route that answered it before, so check for
+overlaps when adding one.
+
 The drift tests compare the specification with the code; the `openapi-compat` Maven profile
 compares it with the published contract. It runs [oasdiff](https://github.com/oasdiff/oasdiff)
 against `openapi.yaml` as tagged `rest-api-v1.0.0`, and fails on anything that would break a
