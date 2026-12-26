@@ -214,6 +214,7 @@ public class EditReportingPeriodsDialog extends Dialog
         var period = (ReportingPeriod) selection.getFirstElement();
 
         var dialog = new ReportingPeriodDialog(getShell(), period);
+        dialog.setExistingPeriods(periods.stream().filter(p -> !p.equals(period)).toList());
         if (dialog.open() != Window.OK)
             return;
 
@@ -221,16 +222,9 @@ public class EditReportingPeriodsDialog extends Dialog
         if (edited.equals(period))
             return;
 
-        // keep the position of the edited period; if the edited period
-        // already exists, the list keeps only the existing entry
-        var index = periods.indexOf(period);
-        if (periods.contains(edited))
-            periods.remove(index);
-        else
-            periods.set(index, edited);
+        periods.set(periods.indexOf(period), edited);
 
-        // a period can be edited several times: map the original to the
-        // latest version
+        // a period can be edited several times
         replacements.replaceAll((original, current) -> current.equals(period) ? edited : current);
         replacements.putIfAbsent(period, edited);
 

@@ -84,8 +84,7 @@ public final class ReportingPeriodDropDown extends DropDown implements IMenuList
                 if (periods.stream().findAny().isEmpty())
                     periods.add(selected);
 
-                // the selected period follows its edit; if it was deleted,
-                // the first period is selected
+                // the selected period may have been edited or deleted
                 var current = dialog.getReplacement(selected);
                 if (!periods.contains(current))
                     current = periods.stream().findFirst().get();
