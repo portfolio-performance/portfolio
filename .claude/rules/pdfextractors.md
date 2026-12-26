@@ -92,8 +92,21 @@ Beside general good practices for regular expressions, keep in mind:
 | Amount | 751,68 | `[\\.,\\d]+` or `[\\.\\d]+,[\\d]{2}` |
 | Amount | 74'120.00 | `[\\.'\\d]+` |
 | Amount | 20 120.00 | `[\\.\\d\\s]+` |
+| Amount directly after free text (e.g. a security name) | AVENIR RENDEMENT (PART I) 472,70 | `[\\d]{1,3}(\\s[\\d]{3})*,[\\d]{2}` |
 | Currency | EUR | `[A-Z]{3}` |
 | Currency Symbol | € or $ | `\\p{Sc}` |
+
+**Amounts directly after free text** — when a free-text value such as a security name is directly followed by an amount with space grouping, do not use `[\\.\\d\\s]+` for the amount: a number at the end of the text would be merged into it. Use the strict pattern `[\\d]{1,3}(\\s[\\d]{3})*,[\\d]{2}` and a reluctant `(?<name>.*?)` instead, see `NatixisInterepargnePDFExtractor`. This only keeps numbers with four or more digits (e.g. a year) in the name. A number with one to three digits remains ambiguous, because `500 472,70` is also a valid amount.
+
+## Securities without identifier
+
+Some documents contain only the security name, without ISIN, WKN or ticker symbol (e.g. French employee savings plans).
+
+- Create the security with name and currency only (`getOrCreateSecurity(v)`). Do not invent or hard-code identifiers (e.g. a name-to-ISIN mapping table).
+- Existing securities are then matched by the exact name (case-sensitive). Always extract the name verbatim from the transaction line — never from summaries or holdings overviews, which may spell the same security differently.
+- In the import dialog, `CheckSecurityIdentifierAction` marks a new security without identifier with a warning. The security and its transactions are then not selected for import until the user either confirms the security ("Import") or assigns an existing one ("Use existing security..."). The check applies to all importers, including CSV.
+- The check is intentionally not part of `AssertImportActions`, therefore extractor tests are not affected.
+- In tests, assert the missing identifiers explicitly: `hasIsin(null), hasWkn(null), hasTicker(null)`.
 
 ## Conventions
 

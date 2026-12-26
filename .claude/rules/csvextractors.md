@@ -19,6 +19,7 @@ The rules for bookings, messages and test assertions are the same as for PDF imp
 - Only implement transaction types, columns and formats that occur in a real export. Do not add alternatives for exports you have not seen.
 - Labels and error messages that the user sees go into `Messages` and all `messages*.properties` (see `AGENTS.md`).
 - Find securities through the `SecurityCache` with the identifiers of the row (ISIN, WKN, ticker). Do not hard-code a mapping from tickers to ISINs.
+- If the export has no identifier at all, create the security with name and currency only; see "Securities without identifier" in `pdfextractors.md`. The import dialog marks such new securities with a warning and does not select them or their transactions by default.
 
 ## Reading the file
 
