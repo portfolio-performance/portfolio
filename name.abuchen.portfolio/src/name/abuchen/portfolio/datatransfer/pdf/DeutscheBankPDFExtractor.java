@@ -23,7 +23,6 @@ import name.abuchen.portfolio.money.Values;
 @SuppressWarnings("nls")
 public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
 {
-    private static final String SKIP_TRANSACTION = "skipTransaction";
 
     public DeutscheBankPDFExtractor(Client client)
     {
@@ -132,19 +131,14 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("shares") //
                                                         .match("^.* Nominal [A-Z]{3} (?<shares>[\\.,\\d]+)$") //
-                                                        .assign((t, v) -> {
-                                                            // @formatter:off
-                                                            // Percentage quotation, workaround for bonds
-                                                            // @formatter:on
-                                                            var shares = asBigDecimal(v.get("shares"));
-                                                            t.setShares(Values.Share.factorize(shares.doubleValue() / 100));
-                                                        }))
+                                                        // Percentage quotation, workaround for bonds
+                                                        .assign((t, v) -> t.setShares(asBondNominal(v.get("shares")))))
                         // @formatter:off
                         // 09:05 MEZ 1447743358 618 14,80 9.146,40 9.120,93
                         // @formatter:on
                         .section("time").optional() //
                         .match("^(?<time>[\\d]{2}:[\\d]{2}) MEZ [\\d]+ [\\d]{3} [\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+$") //
-                        .assign((t, v) -> type.getCurrentContext().put("time", v.get("time")))
+                        .assign((t, v) -> v.getTransactionContext().putString("time", v.get("time")))
 
                         .oneOf(
                                         // @formatter:off
@@ -154,8 +148,10 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                         .attributes("date") //
                                                         .match("^Schlusstag (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .*$") //
                                                         .assign((t, v) -> {
-                                                            if (type.getCurrentContext().get("time") != null)
-                                                                t.setDate(asDate(v.get("date"), type.getCurrentContext().get("time")));
+                                                            var time = v.getTransactionContext().getString("time");
+
+                                                            if (time != null)
+                                                                t.setDate(asDate(v.get("date"), time));
                                                             else
                                                                 t.setDate(asDate(v.get("date")));
                                                         }),
@@ -234,14 +230,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                             t.setNote(concatenate(t.getNote(), v.get("note3"), " "));
                                                         }))
 
-                        .wrap(t -> {
-                            // If we have multiple entries in the document, with
-                            // fee and fee refunds, then the "noProvision" flag
-                            // must be removed.
-                            type.getCurrentContext().remove("noProvision");
-
-                            return new BuySellEntryItem(t);
-                        });
+                        .wrap(BuySellEntryItem::new);
 
         addTaxesSectionsTransaction(pdfTransaction, type);
         addFeesSectionsTransaction(pdfTransaction, type);
@@ -273,7 +262,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("name", "wkn", "currency") //
                                                         .match("^(?<name>.*), WKN (?<wkn>[A-Z0-9]{6}).*$")//
-                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ [\\.,\\d]+ (?<currency>[A-Z]{3}) [\\.,\\d]+ [A-Z]{3}") //
+                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ [\\.,\\d]+ (?<currency>[A-Z]{3}) [\\.,\\d]+ [A-Z]{3}$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
 
                                         // @formatter:off
@@ -285,7 +274,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("name", "wkn", "currency") //
                                                         .match("^(?<name>.*), WKN (?<wkn>[A-Z0-9]{6}).*$")//
-                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+ (?<currency>[A-Z]{3})") //
+                                                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+ (?<currency>[A-Z]{3})$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
                         )
                         // @formatter:off
@@ -315,14 +304,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                         })
 
-                        .wrap(t -> {
-                            // If we have multiple entries in the document, with
-                            // fee and fee refunds, then the "noProvision" flag
-                            // must be removed.
-                            type.getCurrentContext().remove("noProvision");
-
-                            return new BuySellEntryItem(t);
-                        });
+                        .wrap(BuySellEntryItem::new);
 
         addTaxesSectionsTransaction(pdfTransaction, type);
         addFeesSectionsTransaction(pdfTransaction, type);
@@ -381,13 +363,8 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("shares") //
                                                         .match("^(?<shares>[\\.,\\d]+) [A-Z]{3} [A-Z0-9]{6} [A-Z]{2}[A-Z0-9]{9}[0-9]$") //
-                                                        .assign((t, v) -> {
-                                                            // @formatter:off
-                                                            // Percentage quotation, workaround for bonds
-                                                            // @formatter:on
-                                                            var shares = asBigDecimal(v.get("shares"));
-                                                            t.setShares(Values.Share.factorize(shares.doubleValue() / 100));
-                                                        }))
+                                                        // Percentage quotation, workaround for bonds
+                                                        .assign((t, v) -> t.setShares(asBondNominal(v.get("shares")))))
 
                         // @formatter:off
                         // Gutschrift mit Wert 15.12.2014 64,88 EUR
@@ -444,29 +421,26 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                         .match("^Bruttoertrag (?<fxGross>[\\.,\\d]+) [A-Z]{3}[\\s]*$") //
                                                         .match("^Umrechnungskurs (?<termCurrency>[A-Z]{3}) zu (?<baseCurrency>[A-Z]{3}) (?<exchangeRate>[\\.,\\d]+)$") //
                                                         .assign((t, v) -> {
-                                                            if (!type.getCurrentContext().getBoolean("negative"))
-                                                            {
-                                                                var rate = asExchangeRate(v);
-                                                                type.getCurrentContext().putType(rate);
+                                                            var rate = asExchangeRate(v);
+                                                            type.getCurrentContext().putType(rate);
 
-                                                                var fxGross = Money.of(rate.getTermCurrency(),
-                                                                                asAmount(v.get("fxGross")));
-                                                                var gross = rate.convert(rate.getBaseCurrency(),
-                                                                                fxGross);
+                                                            var fxGross = Money.of(rate.getTermCurrency(),
+                                                                            asAmount(v.get("fxGross")));
+                                                            var gross = rate.convert(rate.getBaseCurrency(),
+                                                                            fxGross);
 
-                                                                // @formatter:off
-                                                                // Even though this is a forex transaction, the security may be
-                                                                // held in the native currency. In that case, the GROSS_VALUE
-                                                                // unit needs to be set. In the foreign currency that is.
-                                                                // @formatter:on
-                                                                if (t.getSecurity().getCurrencyCode()
-                                                                                .equals(t.getCurrencyCode()))
-                                                                    checkAndSetGrossUnit(gross, fxGross, t,
-                                                                                    type.getCurrentContext());
-                                                                else
-                                                                    checkAndSetGrossUnit(fxGross, gross, t,
-                                                                                    type.getCurrentContext());
-                                                            }
+                                                            // @formatter:off
+                                                            // Even though this is a forex transaction, the security may be
+                                                            // held in the native currency. In that case, the GROSS_VALUE
+                                                            // unit needs to be set. In the foreign currency that is.
+                                                            // @formatter:on
+                                                            if (t.getSecurity().getCurrencyCode()
+                                                                            .equals(t.getCurrencyCode()))
+                                                                checkAndSetGrossUnit(gross, fxGross, t,
+                                                                                type.getCurrentContext());
+                                                            else
+                                                                checkAndSetGrossUnit(fxGross, gross, t,
+                                                                                type.getCurrentContext());
                                                         }))
 
                         .conclude(ExtractorUtils.fixGrossValueA())
@@ -501,7 +475,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                         .section("wkn", "isin", "name", "currency") //
                         .find("St.ck WKN ISIN")
                         .match("^[\\.,\\d]+ (?<wkn>[A-Z0-9]{6}) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
-                        .match("(?<name>.*)") //
+                        .match("^(?<name>.*)$") //
                         .match("^Vorabpauschale Jahreswert .* [\\.,\\d]+ (?<currency>[A-Z]{3}).*$") //
                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
 
@@ -557,7 +531,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                         )
 
                         .wrap(t -> {
-                            if (t.getCurrencyCode() == null || t.getAmount() == 0)
+                            if (t.getCurrencyCode() != null && t.getAmount() == 0)
                                 return new SkippedItem(new TransactionItem(t), Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
 
                             return new TransactionItem(t);
@@ -654,8 +628,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                             // Saldo der Abschlussposten
                                                             // @formatter:on
                                                             if ("Saldo der Abschlussposten".equals(v.get("note1")))
-                                                                type.getCurrentContext().put(SKIP_TRANSACTION,
-                                                                                Messages.MsgErrorTransactionSkipIfDetailsMissing);
+                                                                v.skipTransaction(Messages.MsgErrorTransactionSkipIfDetailsMissing);
 
                                                             // @formatter:off
                                                             // If we have security transaction, then we skip the transaction
@@ -667,8 +640,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                             // 2023 2023 ZINSEN/DIVIDENDEN/ERTRAEGE FIL/DEPOT-NR:
                                                             // @formatter:on
                                                             if (v.get("note1").contains("WERTPAPIER") || v.get("note1").contains("DEPOT-NR:") || v.get("note1").contains("STK/NOM"))
-                                                                type.getCurrentContext().put(SKIP_TRANSACTION,
-                                                                                Messages.MsgErrorTransactionSkipIfDetailsMissing);
+                                                                v.skipTransaction(Messages.MsgErrorTransactionSkipIfDetailsMissing);
                                                         }),
                                         // @formatter:off
                                         // 01.12. 01.12. SEPA Dauerauftrag an - 40,00
@@ -735,8 +707,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                             // Saldo der Abschlussposten
                                                             // @formatter:on
                                                                 if ("Saldo der Abschlussposten".equals(v.get("note1")))
-                                                                type.getCurrentContext().put(SKIP_TRANSACTION,
-                                                                                Messages.MsgErrorTransactionSkipIfDetailsMissing);
+                                                                v.skipTransaction(Messages.MsgErrorTransactionSkipIfDetailsMissing);
 
                                                             // @formatter:off
                                                             // If we have security transaction, then we skip the transaction
@@ -748,28 +719,14 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                             // 2023 2023 ZINSEN/DIVIDENDEN/ERTRAEGE FIL/DEPOT-NR:
                                                             // @formatter:on
                                                             if (v.get("note1").contains("WERTPAPIER") || v.get("note1").contains("DEPOT-NR:") || v.get("note1").contains("STK/NOM"))
-                                                                type.getCurrentContext().put(SKIP_TRANSACTION,
-                                                                                Messages.MsgErrorTransactionSkipIfDetailsMissing);
+                                                                v.skipTransaction(Messages.MsgErrorTransactionSkipIfDetailsMissing);
                                                         }))
 
                     .wrap((t, ctx) -> {
-                        var item = new TransactionItem(t);
-
                         if (t.getCurrencyCode() != null && t.getAmount() == 0)
                             ctx.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
 
-                        if (type.getCurrentContext().containsKey(SKIP_TRANSACTION))
-                        {
-                            var skipped = new SkippedItem(item, type.getCurrentContext().get(SKIP_TRANSACTION));
-                            // If we have multiple entries in the document,
-                            // then the SKIP_TRANSACTION flag must be
-                            // removed.
-                            type.getCurrentContext().remove(SKIP_TRANSACTION);
-
-                            return skipped;
-                        }
-
-                        return item;
+                        return new TransactionItem(t);
                     }));
 
         // @formatter:off
@@ -919,7 +876,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                 checkAndSetFee(fee, t, type.getCurrentContext());
                             }
 
-                            type.getCurrentContext().putBoolean("noProvision", true);
+                            v.getTransactionContext().putBoolean("noProvision", true);
                         })
 
                         // @formatter:off
@@ -933,7 +890,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                             var fee = Money.of(asCurrencyCode(v.get("currency")), asAmount(v.get("fee")));
                             var discount = Money.of(asCurrencyCode(v.get("discountCurrency")),asAmount(v.get("discount")));
 
-                            if (!type.getCurrentContext().getBoolean("noProvision"))
+                            if (!v.getTransactionContext().getBoolean("noProvision"))
                             {
                                 if (fee.subtract(discount).isPositive())
                                 {
@@ -941,7 +898,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                     checkAndSetFee(fee, t, type.getCurrentContext());
                                 }
 
-                                type.getCurrentContext().putBoolean("noProvision", true);
+                                v.getTransactionContext().putBoolean("noProvision", true);
                             }
                         })
 
@@ -956,7 +913,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                             var fee = Money.of(asCurrencyCode(v.get("currency")), asAmount(v.get("fee")));
                             var discount = Money.of(asCurrencyCode(v.get("discountCurrency")), asAmount(v.get("discount")));
 
-                            if (!type.getCurrentContext().getBoolean("noProvision"))
+                            if (!v.getTransactionContext().getBoolean("noProvision"))
                             {
                                 if (fee.subtract(discount).isPositive())
                                 {
@@ -964,18 +921,18 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                     checkAndSetFee(fee, t, type.getCurrentContext());
                                 }
 
-                                type.getCurrentContext().putBoolean("noProvision", true);
+                                v.getTransactionContext().putBoolean("noProvision", true);
                             }
                         })
 
                         // @formatter:off
-                        // ISIN DE0008476524 Kurs EUR 319,49
                         // Ihre Referenz DBM01 Ausgabeaufschlag 5,00 %
+                        // Kurswert EUR 204,89
                         // Preisnachlass EUR -4,88
                         // @formatter:on
-                        .section("currency", "amount", "discountCurrency", "discount", "percentageFee").optional() //
-                        .match("^.* Kurs (?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+)$") //
+                        .section("percentageFee", "currency", "amount", "discountCurrency", "discount").optional() //
                         .match("^.* Ausgabeaufschlag (?<percentageFee>[\\.,\\d]+) %$") //
+                        .match("^Kurswert (?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+)$") //
                         .match("^Preisnachlass (?<discountCurrency>[A-Z]{3}) \\-(?<discount>[\\.,\\d]+)$") //
                         .assign((t, v) -> {
                             var percentageFee = asBigDecimal(v.get("percentageFee"));
@@ -1007,10 +964,10 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                         // @formatter:on
                         .section("percentageFee", "amount", "currency").optional() //
                         .match("^.*, WKN [A-Z0-9]{6}, .* (?<percentageFee>[\\.,\\d]+)%$")//
-                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3}) [\\.,\\d]+ [A-Z]{3}$") //
+                        .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ [\\.,\\d]+ [A-Z]{3} (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
                         .assign((t, v) -> {
                             var percentageFee = asBigDecimal(v.get("percentageFee")); // 5.00
-                            var amount = asBigDecimal(v.get("amount")); // 279.38
+                            var amount = asBigDecimal(v.get("amount")); // 44.98
 
                             if (percentageFee.compareTo(BigDecimal.ZERO) != 0)
                             {
@@ -1038,7 +995,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                         .section("currency", "fee").optional() //
                         .match("^Provision (?<currency>[A-Z]{3}) (\\-)?(?<fee>[\\.,\\d]+)[\\s]*$") //
                         .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noProvision"))
+                            if (!v.getTransactionContext().getBoolean("noProvision"))
                                 processFeeEntries(t, v, type);
                         })
 
