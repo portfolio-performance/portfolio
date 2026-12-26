@@ -628,7 +628,6 @@ public class ClientPerformanceSnapshot
                     case INTEREST:
                     case DEPOSIT:
                     case TAX_REFUND:
-                    case SELL:
                     case FEES_REFUND:
                         value.subtract(t.getMonetaryAmount().with(converter.at(t.getDateTime())));
                         break;
@@ -636,8 +635,13 @@ public class ClientPerformanceSnapshot
                     case FEES:
                     case INTEREST_CHARGE:
                     case TAXES:
-                    case BUY:
                         value.add(t.getMonetaryAmount().with(converter.at(t.getDateTime())));
+                        break;
+                    case SELL:
+                        value.subtract(determineTradeAmount(t));
+                        break;
+                    case BUY:
+                        value.add(determineTradeAmount(t));
                         break;
                     case TRANSFER_IN:
                         value.subtract(determineTransferAmount(t));
@@ -691,5 +695,25 @@ public class ClientPerformanceSnapshot
         m.add(t.getMonetaryAmount().with(converter.at(t.getDateTime())));
         m.add(other.getMonetaryAmount().with(converter.at(t.getDateTime())));
         return m.divide(2).toMoney();
+    }
+
+    /**
+     * Determine the monetary amount when buying or selling a security. The
+     * capital gains are calculated with the exchange rate of the transaction,
+     * while fees and taxes are listed as separate categories. Use the same
+     * amounts here. Otherwise, the difference between the exchange rate of the
+     * transaction and the historical rate would not show up in any category.
+     */
+    private Money determineTradeAmount(AccountTransaction t)
+    {
+        // files of older versions might contain only one side of the trade
+        if (t.getCrossEntry() == null)
+            return t.getMonetaryAmount().with(converter.at(t.getDateTime()));
+
+        var trade = (PortfolioTransaction) t.getCrossEntry().getCrossTransaction(t);
+        var grossValue = trade.getGrossValue(converter);
+        var feesAndTaxes = trade.getUnitSum(Unit.Type.FEE, converter).add(trade.getUnitSum(Unit.Type.TAX, converter));
+
+        return trade.getType().isPurchase() ? grossValue.add(feesAndTaxes) : grossValue.subtract(feesAndTaxes);
     }
 }
