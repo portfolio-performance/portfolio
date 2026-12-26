@@ -31,7 +31,7 @@ public class DataSeriesSet
     {
         this.useCase = useCase;
 
-        ColorWheel wheel = new ColorWheel(30);
+        ColorWheel wheel = new ColorWheel(ColorWheel.MAX_SIZE);
         switch (useCase)
         {
             case STATEMENT_OF_ASSETS:
