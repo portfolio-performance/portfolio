@@ -3,13 +3,18 @@ package name.abuchen.portfolio.ui.util.swt;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
+import org.eclipse.swt.custom.StackLayout;
+import org.eclipse.swt.custom.StyleRange;
+import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.events.KeyAdapter;
 import org.eclipse.swt.events.KeyEvent;
 import org.eclipse.swt.events.MouseAdapter;
@@ -23,6 +28,8 @@ import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Link;
+import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.TabFolder;
 import org.eclipse.swt.widgets.TabItem;
 import org.eclipse.swt.widgets.Text;
@@ -31,6 +38,7 @@ import name.abuchen.portfolio.datatransfer.pdf.PDFInputFile;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
+import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.DesktopAPI;
 
 public class PDFViewer extends Composite
@@ -48,6 +56,25 @@ public class PDFViewer extends Composite
     private Button nextButton;
     private Button zoomInButton;
     private Button zoomOutButton;
+
+    private Text textWidget;
+
+    // Text cannot color ranges, hence a second widget with the same content
+    private StyledText highlightWidget;
+    private Composite textStack;
+    private StackLayout textStackLayout;
+    private Button highlightButton;
+
+    private final List<int[]> highlights;
+    private Text searchField;
+    private Button searchPrevButton;
+    private Button searchNextButton;
+    private Label searchLabel;
+
+    // offsets differ per widget: Text uses the line delimiter of the platform
+    private List<Integer> matches = new ArrayList<>();
+    private List<Integer> highlightMatches = new ArrayList<>();
+    private int currentMatch = -1;
     private Composite pageNavComposite;
     private int currentPageIndex = 0;
     private int totalPages = 0;
@@ -110,10 +137,16 @@ public class PDFViewer extends Composite
     private int scrollStartX;
     private int scrollStartY;
 
-    public PDFViewer(Composite parent, int style, PDFInputFile inputFile)
+    /**
+     * @param highlights
+     *            highlighted parts of the text as {start, length}; modified by
+     *            the viewer and owned by the caller to outlive the widget
+     */
+    public PDFViewer(Composite parent, int style, PDFInputFile inputFile, List<int[]> highlights)
     {
         super(parent, style);
         this.inputFile = inputFile;
+        this.highlights = highlights;
         setLayout(new GridLayout(1, false));
 
         // File name header — click to open the document in the OS default
@@ -242,17 +275,105 @@ public class PDFViewer extends Composite
         pdfTab.setControl(pdfScrolled);
 
         // Text view
-        var textScrolled = new ScrolledComposite(tabFolder, SWT.H_SCROLL | SWT.V_SCROLL);
-        textScrolled.setExpandHorizontal(true);
-        textScrolled.setExpandVertical(true);
-        var textWidget = new Text(textScrolled, SWT.READ_ONLY | SWT.MULTI);
+        var textComposite = new Composite(tabFolder, SWT.NONE);
+        textComposite.setLayout(new GridLayout(1, false));
+
+        var searchRow = new Composite(textComposite, SWT.NONE);
+        searchRow.setLayout(new GridLayout(5, false));
+        searchRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+        searchField = new Text(searchRow, SWT.SEARCH | SWT.ICON_SEARCH | SWT.ICON_CANCEL);
+        searchField.setMessage(Messages.LabelSearch);
+        searchField.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+        searchPrevButton = new Button(searchRow, SWT.PUSH);
+        searchPrevButton.setText("<"); //$NON-NLS-1$
+        searchPrevButton.setEnabled(false);
+        searchPrevButton.addListener(SWT.Selection, e -> showMatch(currentMatch - 1));
+
+        searchNextButton = new Button(searchRow, SWT.PUSH);
+        searchNextButton.setText(">"); //$NON-NLS-1$
+        searchNextButton.setEnabled(false);
+        searchNextButton.addListener(SWT.Selection, e -> showMatch(currentMatch + 1));
+
+        searchLabel = new Label(searchRow, SWT.NONE);
+        searchLabel.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, false, false));
+
+        highlightButton = new Button(searchRow, SWT.TOGGLE);
+        highlightButton.setText("\u270E"); // pencil //$NON-NLS-1$
+        highlightButton.setToolTipText(Messages.LabelHighlightText);
+
+        textStack = new Composite(textComposite, SWT.NONE);
+        textStackLayout = new StackLayout();
+        textStack.setLayout(textStackLayout);
+        textStack.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+
+        var text = inputFile.getText() != null ? inputFile.getText() : ""; //$NON-NLS-1$
+
+        textWidget = new Text(textStack, SWT.READ_ONLY | SWT.MULTI | SWT.H_SCROLL | SWT.V_SCROLL);
         textWidget.setData(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.CODE);
-        textWidget.setText(inputFile.getText() != null ? inputFile.getText() : ""); //$NON-NLS-1$
-        textScrolled.setContent(textWidget);
+        textWidget.setText(text);
+
+        highlightWidget = new StyledText(textStack, SWT.READ_ONLY | SWT.MULTI | SWT.H_SCROLL | SWT.V_SCROLL);
+        highlightWidget.setData(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.CODE);
+        highlightWidget.setText(text);
+
+        highlightButton.setSelection(!highlights.isEmpty());
+        textStackLayout.topControl = highlights.isEmpty() ? textWidget : highlightWidget;
+        applyStyles();
+
+        highlightButton.addListener(SWT.Selection, e -> switchTextWidget());
+
+        highlightWidget.addListener(SWT.MouseDoubleClick, e -> toggleHighlight());
+
+        var contextMenu = new Menu(highlightWidget);
+
+        var copyItem = new MenuItem(contextMenu, SWT.PUSH);
+        copyItem.setText(Messages.LabelCopyToClipboard);
+        copyItem.addListener(SWT.Selection, e -> {
+            if (highlightWidget.getSelectionCount() == 0)
+                highlightWidget.selectAll();
+
+            highlightWidget.copy();
+        });
+
+        var highlightItem = new MenuItem(contextMenu, SWT.PUSH);
+        highlightItem.setText(Messages.LabelHighlightText);
+        highlightItem.addListener(SWT.Selection, e -> toggleHighlight());
+
+        var removeItem = new MenuItem(contextMenu, SWT.PUSH);
+        removeItem.setText(Messages.LabelRemoveHighlighting);
+        removeItem.addListener(SWT.Selection, e -> {
+            highlights.clear();
+            applyStyles();
+        });
+
+        highlightWidget.setMenu(contextMenu);
+
+        searchField.addListener(SWT.Modify, e -> search());
+
+        // otherwise return presses the default button and escape closes the
+        // dialog before the key listener is called
+        searchField.addTraverseListener(e -> {
+            if (e.detail == SWT.TRAVERSE_RETURN || e.detail == SWT.TRAVERSE_ESCAPE)
+                e.doit = false;
+        });
+
+        searchField.addKeyListener(new KeyAdapter()
+        {
+            @Override
+            public void keyPressed(KeyEvent e)
+            {
+                if (e.character == SWT.ESC)
+                    searchField.setText(""); //$NON-NLS-1$
+                else if (e.character == SWT.CR || e.character == SWT.LF)
+                    showMatch(currentMatch + ((e.stateMask & SWT.SHIFT) != 0 ? -1 : 1));
+            }
+        });
 
         var textTab = new TabItem(tabFolder, SWT.NONE);
         textTab.setText(Messages.PDFImportWizardManualEntryTextView);
-        textTab.setControl(textScrolled);
+        textTab.setControl(textComposite);
 
         // Default to PDF tab
         tabFolder.setSelection(0);
@@ -626,5 +747,138 @@ public class PDFViewer extends Composite
     {
         zoomInButton.setEnabled(currentSwtImage != null && zoomLevel < MAX_ZOOM);
         zoomOutButton.setEnabled(currentSwtImage != null && zoomLevel > 1.0);
+    }
+
+    private void switchTextWidget()
+    {
+        var plain = textWidget.getText();
+        var styled = highlightWidget.getText();
+
+        // set the top index last: setting the selection scrolls
+        if (highlightButton.getSelection())
+        {
+            var selection = textWidget.getSelection();
+            textStackLayout.topControl = highlightWidget;
+            textStack.layout();
+            applyStyles();
+            highlightWidget.setSelection(TextSearch.convertOffset(plain, selection.x, styled),
+                            TextSearch.convertOffset(plain, selection.y, styled));
+            highlightWidget.setTopIndex(textWidget.getTopIndex());
+        }
+        else
+        {
+            var selection = highlightWidget.getSelection();
+            textStackLayout.topControl = textWidget;
+            textStack.layout();
+            textWidget.setSelection(TextSearch.convertOffset(styled, selection.x, plain),
+                            TextSearch.convertOffset(styled, selection.y, plain));
+            textWidget.setTopIndex(highlightWidget.getTopIndex());
+        }
+    }
+
+    private void search()
+    {
+        matches = TextSearch.findMatches(textWidget.getText(), searchField.getText());
+        highlightMatches = TextSearch.findMatches(highlightWidget.getText(), searchField.getText());
+        showMatch(0);
+    }
+
+    private void toggleHighlight()
+    {
+        var selection = highlightWidget.getSelection();
+        if (selection.y <= selection.x)
+            return;
+
+        var updated = TextSearch.toggle(highlights, selection.x, selection.y - selection.x);
+        highlights.clear();
+        highlights.addAll(updated);
+
+        // the selection would cover the highlighting
+        highlightWidget.setSelection(selection.y);
+        applyStyles();
+    }
+
+    /** The index wraps around at both ends. */
+    private void showMatch(int index)
+    {
+        var length = searchField.getText().length();
+
+        var count = textStackLayout.topControl == highlightWidget ? highlightMatches.size() : matches.size();
+        currentMatch = count == 0 ? -1 : Math.floorMod(index, count);
+
+        if (textStackLayout.topControl == highlightWidget)
+            applyStyles();
+
+        if (currentMatch >= 0)
+        {
+            if (textStackLayout.topControl == highlightWidget)
+            {
+                if (currentMatch < highlightMatches.size())
+                {
+                    var offset = highlightMatches.get(currentMatch);
+                    highlightWidget.setSelection(offset, offset + length);
+                    highlightWidget.showSelection();
+                }
+            }
+            else
+            {
+                var offset = matches.get(currentMatch);
+                textWidget.setSelection(offset, offset + length);
+                textWidget.showSelection();
+            }
+        }
+        else if (textStackLayout.topControl == highlightWidget)
+        {
+            highlightWidget.setSelection(0, 0);
+        }
+        else
+        {
+            textWidget.setSelection(0, 0);
+        }
+
+        searchLabel.setText(count == 0 ? "" : (currentMatch + 1) + "/" + count); //$NON-NLS-1$ //$NON-NLS-2$
+        searchLabel.getParent().layout(true);
+
+        searchPrevButton.setEnabled(count > 1);
+        searchNextButton.setEnabled(count > 1);
+    }
+
+    private void applyStyles()
+    {
+        var matchLength = searchField.getText().length();
+        var ranges = new ArrayList<StyleRange>();
+
+        var matchRanges = new ArrayList<int[]>();
+        for (var ii = 0; ii < highlightMatches.size(); ii++)
+        {
+            var range = new int[] { highlightMatches.get(ii), matchLength };
+            matchRanges.add(range);
+
+            var style = new StyleRange(range[0], range[1], null, null);
+            if (ii == currentMatch)
+            {
+                style.foreground = Colors.BLACK;
+                style.background = Colors.ICON_ORANGE;
+            }
+            else
+            {
+                // no colors: the theme may use a dark background
+                style.underline = true;
+            }
+
+            ranges.add(style);
+        }
+
+        // StyledText does not support overlapping ranges
+        for (var part : TextSearch.subtract(highlights, matchRanges))
+            ranges.add(new StyleRange(part[0], part[1], Colors.BLACK, Colors.YELLOW));
+
+        ranges.sort((left, right) -> Integer.compare(left.start, right.start));
+
+        // StyledText rejects ranges outside of the text
+        var charCount = highlightWidget.getCharCount();
+        ranges.removeIf(range -> range.start < 0 || range.start + range.length > charCount || range.length <= 0);
+
+        highlightWidget.setStyleRanges(ranges.toArray(new StyleRange[0]));
     }
 }

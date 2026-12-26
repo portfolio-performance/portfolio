@@ -100,6 +100,7 @@ public class ManualTransactionEntryPage extends AbstractWizardPage
     private final UnrecognizedPDFCache debugCache;
 
     private final List<ExtractedEntry> entries = new ArrayList<>();
+    private final List<int[]> textHighlights = new ArrayList<>();
 
     // widgets are created lazily and disposed again whenever the user leaves
     // the page (see #disposeControl), i.e. they are null while the page is not
@@ -141,7 +142,7 @@ public class ManualTransactionEntryPage extends AbstractWizardPage
         if (inputFile.isTextFile())
             createTextPane(sash);
         else
-            pdfViewer = new PDFViewer(sash, SWT.NONE, inputFile);
+            pdfViewer = new PDFViewer(sash, SWT.NONE, inputFile, textHighlights);
         createRightPane(sash);
 
         sash.setWeights(sashWeights);
