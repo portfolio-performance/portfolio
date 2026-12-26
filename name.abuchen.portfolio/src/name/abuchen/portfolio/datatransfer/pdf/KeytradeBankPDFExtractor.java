@@ -39,7 +39,7 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
 
     private void addBuySellTransaction()
     {
-        final DocumentType type = new DocumentType("(Kauf" //
+        final var type = new DocumentType("(Kauf" //
                         + "|Achat" //
                         + "|Aankoop" //
                         + "|Verkauf" //
@@ -47,9 +47,9 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
                         + "|Verkoop)");
         this.addDocumentTyp(type);
 
-        Transaction<BuySellEntry> pdfTransaction = new Transaction<>();
+        var pdfTransaction = new Transaction<BuySellEntry>();
 
-        Block firstRelevantLine = new Block("^(Num.ro.*)?(Kauf" //
+        var firstRelevantLine = new Block("^(Num.ro.*)?(Kauf" //
                         + "|Achat" //
                         + "|Aankoop" //
                         + "|Vente" //
@@ -167,13 +167,13 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("gross", "termCurrency", "baseCurrency", "exchangeRate") //
                                                         .match("^Bruttobetrag (?<gross>[\\.,\\d]+) [\\w]{3}.*$") //
-                                                        .match("^Wechselkurs (?<termCurrency>[\\w]{3})\\/(?<baseCurrency>[\\w]{3}) (?<exchangeRate>[\\.,\\d]+) [\\.,\\d]+ [\\w]{3}$") //
+                                                        .match("^Wechselkurs (?<baseCurrency>[\\w]{3})\\/(?<termCurrency>[\\w]{3}) (?<exchangeRate>[\\.,\\d]+) [\\.,\\d]+ [\\w]{3}$") //
                                                         .assign((t, v) -> {
                                                             ExtrExchangeRate rate = asExchangeRate(v);
                                                             type.getCurrentContext().putType(rate);
 
-                                                            Money gross = Money.of(rate.getBaseCurrency(), asAmount(v.get("gross")));
-                                                            Money fxGross = rate.convert(rate.getTermCurrency(), gross);
+                                                            Money gross = Money.of(rate.getTermCurrency(), asAmount(v.get("gross")));
+                                                            Money fxGross = rate.convert(rate.getBaseCurrency(), gross);
 
                                                             checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
                                                         }),
@@ -218,14 +218,14 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
 
     private void addDividendeTransaction()
     {
-        final DocumentType type = new DocumentType("(Einkommensart" //
+        final var type = new DocumentType("(Einkommensart" //
                         + "|Nature des revenus" //
                         + "|Coupon)");
         this.addDocumentTyp(type);
 
-        Transaction<AccountTransaction> pdfTransaction = new Transaction<>();
+        var pdfTransaction = new Transaction<AccountTransaction>();
 
-        Block firstRelevantLine = new Block("^(Betrag:|Montant:|Coupon).*$");
+        var firstRelevantLine = new Block("^(Betrag:|Montant:|Coupon).*$");
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 
@@ -298,6 +298,19 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
                                                         .match("^(Date valeur|Valuta datum): (?<date>[\\d]{2}\\/[\\d]{2}\\/[\\d]{4}).*$") //
                                                         .assign((t, v) -> t.setDateTime(asDate(v.get("date")))))
 
+                        // Some documents only state the record date (e.g. "Guthaben Kupons Record date 08/12/2016"
+                        // or "Record date: 20/12/2022"). It is not the ex-date, therefore the ex-date stays empty.
+
+                        // @formatter:off
+                        // Guthaben Kupons Ex-Kupon 29/06/2020
+                        // CREDIT COUPONS Ex-coupon 01/02/2021
+                        // Ex-coupon: 04/01/2021
+                        // Ex-coupon: 15/11/2021 I
+                        // @formatter:on
+                        .section("exDate").optional() //
+                        .match("^(.* )?Ex\\-(Kupon|coupon)(:)? (?<exDate>[\\d]{2}\\/[\\d]{2}\\/[\\d]{4}).*$") //
+                        .assign((t, v) -> t.setExDate(asDate(v.get("exDate"))))
+
                         .oneOf( //
                                         // @formatter:off
                                         // Nettoguthaben 5,67 EUR Datum  01/07/2020
@@ -331,14 +344,14 @@ public class KeytradeBankPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("gross", "baseCurrency", "exchangeRate", "termCurrency") //
-                                                        .match("^Bruttobetrag (?<gross>[\\.,\\d]+) (?<baseCurrency>[\\w]{3}).*$") //
-                                                        .match("^Wechselkurs (?<exchangeRate>[\\.,\\d]+) [\\.,\\d]+ (?<termCurrency>[\\w]{3})$") //
+                                                        .match("^Bruttobetrag (?<gross>[\\.,\\d]+) (?<termCurrency>[\\w]{3}).*$") //
+                                                        .match("^Wechselkurs (?<exchangeRate>[\\.,\\d]+) [\\.,\\d]+ (?<baseCurrency>[\\w]{3})$") //
                                                         .assign((t, v) -> {
                                                             ExtrExchangeRate rate = asExchangeRate(v);
                                                             type.getCurrentContext().putType(rate);
 
-                                                            Money gross = Money.of(rate.getBaseCurrency(), asAmount(v.get("gross")));
-                                                            Money fxGross = rate.convert(rate.getTermCurrency(), gross);
+                                                            Money gross = Money.of(rate.getTermCurrency(), asAmount(v.get("gross")));
+                                                            Money fxGross = rate.convert(rate.getBaseCurrency(), gross);
 
                                                             checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
                                                         }),
