@@ -32,8 +32,10 @@ public class ReportingPeriodDialog extends Dialog
 {
     private final ReportingPeriod template;
     private ReportingPeriod result;
+    private List<ReportingPeriod> existingPeriods = List.of();
 
     private Label message;
+    private Label hint;
 
     private Button radioLast;
     private Spinner years;
@@ -75,14 +77,16 @@ public class ReportingPeriodDialog extends Dialog
         this.template = template != null && canPresetFrom(template) ? template : new ReportingPeriod.LastX(1, 0);
     }
 
-    /**
-     * Returns false for periods the dialog has no option for (in the past, in
-     * the future). They can be used by dashboard widgets and could be restored
-     * from a file, but they cannot preset the dialog.
-     */
+    // dashboard widgets use Past and Future, but the dialog has no option
     private static boolean canPresetFrom(ReportingPeriod template)
     {
         return !(template instanceof ReportingPeriod.Past) && !(template instanceof ReportingPeriod.Future);
+    }
+
+    /** Sets the periods that cannot be confirmed with OK. */
+    public void setExistingPeriods(List<ReportingPeriod> periods)
+    {
+        this.existingPeriods = List.copyOf(periods);
     }
 
     @Override
@@ -104,8 +108,7 @@ public class ReportingPeriodDialog extends Dialog
         message = new Label(editArea, SWT.CENTER);
         message.setData(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.HEADING2);
 
-        Label hint = new Label(editArea, SWT.CENTER | SWT.WRAP);
-        hint.setText(Messages.LabelReportingDialogHint);
+        hint = new Label(editArea, SWT.CENTER | SWT.WRAP);
 
         radioLast = new Button(editArea, SWT.RADIO);
         radioLast.setText(Messages.LabelReportingDialogLast);
@@ -274,6 +277,25 @@ public class ReportingPeriodDialog extends Dialog
         return composite;
     }
 
+    @Override
+    protected void createButtonsForButtonBar(Composite parent)
+    {
+        super.createButtonsForButtonBar(parent);
+        updateAvailability();
+    }
+
+    private void updateAvailability()
+    {
+        var isAvailable = result == null || !existingPeriods.contains(result);
+
+        hint.setText(isAvailable ? Messages.LabelReportingDialogHint : Messages.LabelReportingDialogAlreadyExists);
+
+        // the dialog area is created before the buttons
+        var button = getButton(OK);
+        if (button != null)
+            button.setEnabled(isAvailable);
+    }
+
     private void deselectSelectedRadioButtons(final Button radio)
     {
         radioBtnList.stream() //
@@ -431,6 +453,8 @@ public class ReportingPeriodDialog extends Dialog
         {
             message.setText(result == null ? "" : result.toInterval(LocalDate.now()).toString()); //$NON-NLS-1$
         }
+
+        updateAvailability();
     }
 
     public ReportingPeriod getReportingPeriod()
