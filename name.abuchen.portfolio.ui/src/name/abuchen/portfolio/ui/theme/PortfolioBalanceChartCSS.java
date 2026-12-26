@@ -23,6 +23,10 @@ public final class PortfolioBalanceChartCSS
         public ElementAdapter(PortfolioBalanceChart chart, CSSEngine engine)
         {
             super(chart, engine);
+
+            // the engine only forgets SWT widgets by itself; anything else it
+            // would keep forever, and with the chart the whole client
+            chart.getControl().addDisposeListener(e -> engine.handleWidgetDisposed(chart));
         }
         public PortfolioBalanceChart getPortfolioChart()
         {
