@@ -644,6 +644,8 @@ public class Messages extends NLS
     public static String LabelCleanHTML;
     public static String LabelClientClearCustomItems;
     public static String LabelClientFilter;
+    public static String LabelClientFilterClearDashboard;
+    public static String LabelClientFilterDashboard;
     public static String LabelClientFilterDialogMessage;
     public static String LabelClientFilterDialogTitle;
     public static String LabelClientFilterEditTooltip;

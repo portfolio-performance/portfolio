@@ -599,6 +599,13 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
         if (contextMenu != null)
             contextMenu.dispose();
+
+        for (Column column : columns)
+        {
+            var options = column.getOptions();
+            if (options != null)
+                options.dispose();
+        }
     }
 
     public Stream<Column> getColumns()

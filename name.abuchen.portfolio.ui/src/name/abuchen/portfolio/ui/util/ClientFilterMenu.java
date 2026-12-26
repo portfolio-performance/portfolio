@@ -1,16 +1,20 @@
 package name.abuchen.portfolio.ui.util;
 
+import java.lang.ref.WeakReference;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -34,7 +38,10 @@ import name.abuchen.portfolio.model.ConfigurationSet.WellKnownConfigurationSets;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.snapshot.filter.ClientFilter;
 import name.abuchen.portfolio.snapshot.filter.PortfolioClientFilter;
+import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
+import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.dialogs.EditClientFilterDialog;
 import name.abuchen.portfolio.ui.dialogs.ListSelectionDialog;
 import name.abuchen.portfolio.ui.util.action.MenuContribution;
@@ -42,6 +49,8 @@ import name.abuchen.portfolio.ui.util.viewers.LocaleSenstiveViewerComparator;
 
 public final class ClientFilterMenu implements IMenuListener
 {
+    private static final Map<Client, List<WeakReference<ClientFilterMenu>>> MENUS = new WeakHashMap<>();
+
     public static class Item
     {
         /** unique and stable identifier for a filter */
@@ -101,9 +110,14 @@ public final class ClientFilterMenu implements IMenuListener
         }
     }
 
+    private record ReloadResult(boolean selectedChanged, Set<String> changedFilterIds)
+    {
+    }
+
     private final Client client;
     private final IPreferenceStore preferences;
     private final List<Consumer<ClientFilter>> listeners = new ArrayList<>();
+    private final List<Consumer<Set<String>>> definitionListeners = new ArrayList<>();
 
     private List<Item> defaultItems = new ArrayList<>();
     private LinkedList<Item> customItems = new LinkedList<>();
@@ -131,6 +145,7 @@ public final class ClientFilterMenu implements IMenuListener
         });
 
         loadCustomItems();
+        register(this);
     }
 
     public ClientFilterMenu(Client client, IPreferenceStore preferences, Consumer<ClientFilter> listener)
@@ -139,16 +154,204 @@ public final class ClientFilterMenu implements IMenuListener
         this.listeners.add(listener);
     }
 
+    private static void register(ClientFilterMenu menu)
+    {
+        synchronized (MENUS)
+        {
+            var menus = MENUS.computeIfAbsent(menu.client, c -> new ArrayList<>());
+            menus.removeIf(ref -> ref.get() == null);
+            menus.add(new WeakReference<>(menu));
+        }
+    }
+
+    private static List<ClientFilterMenu> getRegisteredMenus(Client client)
+    {
+        List<ClientFilterMenu> result = new ArrayList<>();
+        synchronized (MENUS)
+        {
+            var menus = MENUS.get(client);
+            if (menus == null)
+                return result;
+
+            var iterator = menus.iterator();
+            while (iterator.hasNext())
+            {
+                ClientFilterMenu menu = iterator.next().get();
+                if (menu == null)
+                    iterator.remove();
+                else
+                    result.add(menu);
+            }
+        }
+        return result;
+    }
+
     private void loadCustomItems()
     {
+        reloadCustomItems();
+    }
+
+    /**
+     * Replaces the cached custom items with the persisted definitions while
+     * keeping the shared list instance and the current selection intact.
+     */
+    private ReloadResult reloadCustomItems()
+    {
+        Item previous = selectedItem;
+        boolean wasCustomSelected = customItems.contains(previous);
+
+        Map<String, Item> existing = new HashMap<>();
+        customItems.forEach(item -> existing.put(item.getId(), item));
+
+        Set<String> changedFilterIds = new HashSet<>();
+        List<Item> loaded = new ArrayList<>();
         filterConfig.getConfigurations().forEach(conf -> {
-            buildItem(conf.getUUID(), conf.getName(), conf.getData(), client).ifPresent(i -> customItems.add(i));
+            buildItem(conf.getUUID(), conf.getName(), conf.getData(), client).ifPresent(item -> {
+                Item old = existing.remove(item.getId());
+                if (old != null && Objects.equals(old.getLabel(), item.getLabel())
+                                && Objects.equals(old.getUUIDs(), item.getUUIDs()))
+                {
+                    loaded.add(old);
+                }
+                else
+                {
+                    changedFilterIds.add(item.getId());
+                    loaded.add(item);
+                }
+            });
         });
+        changedFilterIds.addAll(existing.keySet());
+
+        customItems.clear();
+        customItems.addAll(loaded);
+
+        if (!wasCustomSelected)
+            return new ReloadResult(false, changedFilterIds);
+
+        String previousId = previous.getId();
+        Item refreshed = customItems.stream().filter(item -> item.getId().equals(previousId)).findAny().orElse(null);
+        if (refreshed == null)
+        {
+            selectedItem = defaultItems.get(0);
+            return new ReloadResult(true, changedFilterIds);
+        }
+
+        selectedItem = refreshed;
+        return new ReloadResult(previous != refreshed, changedFilterIds);
+    }
+
+    private void persistCustomItems()
+    {
+        // keep in mind: filters could be deleted or filter data changed. So
+        // first delete all stored filters and store current ones
+        filterConfig.clear();
+        customItems.forEach(cf -> filterConfig.add(new Configuration(cf.getId(), cf.getLabel(), cf.getUUIDs())));
+    }
+
+    /**
+     * Stores the current custom items and refreshes all other menus of the same
+     * client. Used by views that edit the shared custom items directly.
+     */
+    public void storeCustomItems()
+    {
+        persistCustomItems();
+        refreshMenus(this, false);
+    }
+
+    /**
+     * Unregisters this menu from cross-menu refreshes. Must be called when the
+     * owning view or widget is disposed.
+     */
+    public void dispose()
+    {
+        synchronized (MENUS)
+        {
+            var menus = MENUS.get(client);
+            if (menus != null)
+            {
+                menus.removeIf(ref -> {
+                    ClientFilterMenu menu = ref.get();
+                    return menu == null || menu == this;
+                });
+                if (menus.isEmpty())
+                    MENUS.remove(client);
+            }
+        }
+
+        listeners.clear();
+        definitionListeners.clear();
+    }
+
+    private void refreshMenus(ClientFilterMenu source, boolean notifySource)
+    {
+        List<ClientFilterMenu> menus = getRegisteredMenus(client);
+        List<ReloadResult> results = new ArrayList<>(menus.size());
+
+        // reload all menus before notifying any listener so that update tasks
+        // started by a listener already see the new filter definitions
+        for (ClientFilterMenu menu : menus)
+        {
+            try
+            {
+                results.add(menu.reloadCustomItems());
+            }
+            catch (RuntimeException e)
+            {
+                PortfolioPlugin.log(e);
+                results.add(new ReloadResult(false, Collections.emptySet()));
+            }
+        }
+
+        for (int ii = 0; ii < menus.size(); ii++)
+        {
+            ClientFilterMenu menu = menus.get(ii);
+            ReloadResult result = results.get(ii);
+
+            if (result.selectedChanged() || (notifySource && menu == source))
+                notifySelectedListeners(menu);
+
+            if (menu != source && !result.changedFilterIds().isEmpty())
+                notifyDefinitionListeners(menu, result.changedFilterIds());
+        }
+
+        client.touch();
+    }
+
+    private static void notifySelectedListeners(ClientFilterMenu menu)
+    {
+        for (var listener : new ArrayList<>(menu.listeners))
+        {
+            try
+            {
+                listener.accept(menu.selectedItem.filter);
+            }
+            catch (RuntimeException e)
+            {
+                PortfolioPlugin.log(e);
+            }
+        }
+    }
+
+    private static void notifyDefinitionListeners(ClientFilterMenu menu, Set<String> changedFilterIds)
+    {
+        for (var listener : new ArrayList<>(menu.definitionListeners))
+        {
+            try
+            {
+                listener.accept(changedFilterIds);
+            }
+            catch (RuntimeException e)
+            {
+                PortfolioPlugin.log(e);
+            }
+        }
     }
 
     @Override
     public void menuAboutToShow(IMenuManager manager)
     {
+        reloadCustomItems();
+
         defaultItems.forEach(item -> {
             manager.add(new MenuContribution(item.label, () -> {
                 selectedItem = item;
@@ -171,6 +374,8 @@ public final class ClientFilterMenu implements IMenuListener
 
     public void editCustomFilter()
     {
+        reloadCustomItems();
+
         if (customItems.isEmpty())
         {
             MessageDialog.openInformation(Display.getDefault().getActiveShell(), Messages.LabelInfo, MessageFormat
@@ -185,25 +390,17 @@ public final class ClientFilterMenu implements IMenuListener
         dialog.setItems(customItems);
         dialog.open();
 
-        // store changed filters. keep in mind: filters could be deleted or
-        // filter data changed. So first delete all stored filters and store
-        // current ones
-        filterConfig.clear();
-        customItems.forEach(cf -> filterConfig.add(new Configuration(cf.getId(), cf.getLabel(), cf.getUUIDs())));
-        client.touch();
+        // previously selected custom filter was deleted in dialog --> select
+        // default filter item
+        if (isCustomItemSelected && !customItems.contains(selectedItem))
+            selectedItem = defaultItems.get(0);
 
-        if (isCustomItemSelected)
-        {
-            // previously selected custom filter was deleted in dialog -->
-            // select default filter item
-            if (!customItems.contains(selectedItem))
-                selectedItem = defaultItems.get(0);
+        persistCustomItems();
 
-            // always update listeners (when custom filter selected) because
-            // filter may have been changed in edit filter dialog
-            // or default filter was set because selected filter was deleted
-            listeners.forEach(l -> l.accept(selectedItem.filter));
-        }
+        // Always update listeners because filter definitions may also be applied
+        // indirectly, for example as the dashboard filter of a drill-down, even
+        // when this menu keeps a different selection.
+        refreshMenus(this, true);
     }
 
     /**
@@ -212,6 +409,8 @@ public final class ClientFilterMenu implements IMenuListener
      */
     public Optional<Item> createCustomFilter()
     {
+        reloadCustomItems();
+
         LabelProvider labelProvider = new LabelProvider()
         {
             @Override
@@ -247,9 +446,7 @@ public final class ClientFilterMenu implements IMenuListener
                 customItems.add(newItem);
 
                 filterConfig.add(new Configuration(newItem.getId(), newItem.getLabel(), newItem.getUUIDs()));
-                client.touch();
-
-                listeners.forEach(l -> l.accept(newItem.filter));
+                refreshMenus(this, true);
 
                 return Optional.of(newItem);
             }
@@ -354,6 +551,73 @@ public final class ClientFilterMenu implements IMenuListener
         }).collect(Collectors.joining(",")); //$NON-NLS-1$
     }
 
+    /**
+     * Applies the inner filter on top of the outer filter against the original
+     * client. When both filters are {@link PortfolioClientFilter}s, their
+     * elements are intersected and weights are combined without scaling
+     * already scaled transactions twice.
+     */
+    public static Client applyFilter(ClientFilter filter, ClientFilter outerFilter, Client client)
+    {
+        ClientFilter inner = filter == null ? ClientFilter.NO_FILTER : filter;
+        ClientFilter outer = outerFilter == null ? ClientFilter.NO_FILTER : outerFilter;
+
+        if (inner == ClientFilter.NO_FILTER)
+            return outer.filter(client);
+        if (outer == ClientFilter.NO_FILTER)
+            return inner.filter(client);
+
+        if (inner instanceof PortfolioClientFilter innerPortfolio
+                        && outer instanceof PortfolioClientFilter outerPortfolio)
+            return compose(outerPortfolio, innerPortfolio).filter(client);
+
+        return inner.filter(outer.filter(client));
+    }
+
+    private static PortfolioClientFilter compose(PortfolioClientFilter outer, PortfolioClientFilter inner)
+    {
+        Map<Object, Object> innerElements = new HashMap<>();
+        for (Object element : inner.getAllElements())
+            innerElements.put(unwrapElement(element), element);
+
+        var portfolios = new ArrayList<Portfolio>();
+        var accounts = new ArrayList<Account>();
+        var weights = new HashMap<Object, Integer>();
+
+        for (Object outerElement : outer.getAllElements())
+        {
+            Object original = unwrapElement(outerElement);
+            Object innerElement = innerElements.get(original);
+            if (innerElement == null)
+                continue;
+
+            int weight = Math.min(outer.getWeight(outerElement), inner.getWeight(innerElement));
+            if (original instanceof Portfolio portfolio)
+            {
+                portfolios.add(portfolio);
+                if (weight < Classification.ONE_HUNDRED_PERCENT)
+                    weights.put(portfolio, weight);
+            }
+            else if (original instanceof Account account)
+            {
+                accounts.add(account);
+                if (weight < Classification.ONE_HUNDRED_PERCENT)
+                    weights.put(account, weight);
+            }
+        }
+
+        return new PortfolioClientFilter(portfolios, accounts, weights);
+    }
+
+    private static Object unwrapElement(Object element)
+    {
+        if (element instanceof Portfolio portfolio)
+            return ReadOnlyPortfolio.unwrap(portfolio);
+        if (element instanceof Account account)
+            return ReadOnlyAccount.unwrap(account);
+        return element;
+    }
+
     public boolean hasActiveFilter()
     {
         return defaultItems.indexOf(selectedItem) != 0;
@@ -372,6 +636,16 @@ public final class ClientFilterMenu implements IMenuListener
     public void addListener(Consumer<ClientFilter> listener)
     {
         listeners.add(listener);
+    }
+
+    /**
+     * Registers a listener that is notified with the changed filter IDs when a
+     * custom filter definition changes, even if this menu's own selection is
+     * unaffected.
+     */
+    public void addDefinitionsChangedListener(Consumer<Set<String>> listener)
+    {
+        definitionListeners.add(listener);
     }
 
     public Stream<Item> getAllItems()
