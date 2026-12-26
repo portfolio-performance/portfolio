@@ -165,7 +165,7 @@ public class WebAccess
                 {
                     try
                     {
-                        body = EntityUtils.toString(entity);
+                        body = EntityUtils.toString(entity, Integer.MAX_VALUE);
                     }
                     catch (final ParseException ignore)
                     {
@@ -183,7 +183,7 @@ public class WebAccess
 
             try
             {
-                return EntityUtils.toString(entity);
+                return EntityUtils.toString(entity, Integer.MAX_VALUE);
             }
             catch (final ParseException ex)
             {

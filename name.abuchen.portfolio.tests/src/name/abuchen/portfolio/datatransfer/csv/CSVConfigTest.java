@@ -41,7 +41,7 @@ public class CSVConfigTest
         }
 
         var format = (EnumMapFormat<?>) importer.getColumns()[0].getFormat().getFormat();
-        assertThat(format.map().get(PortfolioTransaction.Type.BUY), is("Kauf"));
+        assertThat(format.format(PortfolioTransaction.Type.BUY), is("Kauf"));
         assertThat(format.map().size(), is(PortfolioTransaction.Type.values().length));
     }
 }
