@@ -3,11 +3,7 @@ package name.abuchen.portfolio.ui.views;
 import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import jakarta.annotation.PostConstruct;
 
@@ -29,9 +25,6 @@ import org.eclipse.swt.widgets.Display;
 
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
-import name.abuchen.portfolio.model.Transaction;
-import name.abuchen.portfolio.money.Money;
-import name.abuchen.portfolio.money.MutableMoney;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
@@ -67,13 +60,6 @@ public class AccountListView extends AbstractFinanceView implements Modification
     private static final String FILTER_INACTIVE_ACCOUNTS = "filter-redired-accounts"; //$NON-NLS-1$
 
     private TableViewer accounts;
-
-    /**
-     * Store current balance of account after given transaction has been
-     * applied. See {@link #updateBalance(Account)}. Do not store transient
-     * balance in persistent AccountTransaction object.
-     */
-    private Map<AccountTransaction, Money> transaction2balance = new HashMap<>();
 
     private AccountContextMenu accountMenu = new AccountContextMenu(this);
 
@@ -236,7 +222,6 @@ public class AccountListView extends AbstractFinanceView implements Modification
 
         accounts.addSelectionChangedListener(event -> {
             var account = (Account) event.getStructuredSelection().getFirstElement();
-            updateBalance(account);
             setInformationPaneInput(account);
         });
 
@@ -362,34 +347,5 @@ public class AccountListView extends AbstractFinanceView implements Modification
         super.addPanePages(pages);
         pages.add(make(AccountTransactionsPane.class));
         pages.add(make(AccountBalancePane.class));
-    }
-
-    private void updateBalance(Account account)
-    {
-        transaction2balance.clear();
-        if (account == null)
-            return;
-
-        var transactions = new ArrayList<>(account.getTransactions());
-        Collections.sort(transactions, Transaction.BY_DATE);
-
-        var balance = MutableMoney.of(account.getCurrencyCode());
-        for (var transaction : transactions)
-        {
-            var type = transaction.getType();
-            switch (type)
-            {
-                case DEPOSIT, INTEREST, DIVIDENDS, TAX_REFUND, SELL, TRANSFER_IN, FEES_REFUND:
-                    balance.add(transaction.getMonetaryAmount());
-                    break;
-                case REMOVAL, FEES, INTEREST_CHARGE, TAXES, BUY, TRANSFER_OUT:
-                    balance.subtract(transaction.getMonetaryAmount());
-                    break;
-                default:
-                    throw new IllegalArgumentException("unsupported type " + type + " for transaction " + transaction); //$NON-NLS-1$ //$NON-NLS-2$
-            }
-
-            transaction2balance.put(transaction, balance.toMoney());
-        }
     }
 }

@@ -1218,11 +1218,14 @@ public final class SecuritiesTable implements ModificationListener
             String firstDate = Values.Date.format(prices.get().getLeft().getDate());
             String secondDate = Values.Date.format(prices.get().getRight().getDate());
 
-            String stringValuePA = String.format("%,.2f %%", valuePA * 100); //$NON-NLS-1$
-
-            return firstDate + " \u27A4 " + secondDate + "\r\n" // dates //$NON-NLS-1$ //$NON-NLS-2$
+            String tooltip = firstDate + " \u27A4 " + secondDate + "\r\n" // dates //$NON-NLS-1$ //$NON-NLS-2$
                             + firstPrice + " \u27A4 " + secondPrice + "\r\n" // prices //$NON-NLS-1$ //$NON-NLS-2$
-                            + value + " \u2259 " + stringValuePA + " p.a."; // annualized //$NON-NLS-1$ //$NON-NLS-2$
+                            + value;
+
+            if (valuePA != null)
+                tooltip += String.format(" \u2259 %,.2f %% p.a.", valuePA * 100); // annualized //$NON-NLS-1$
+
+            return tooltip;
         }
 
         /* package */ static Double getQuoteChange(Security security, ReportingPeriod period)
@@ -1244,6 +1247,10 @@ public final class SecuritiesTable implements ModificationListener
         {
             SecurityPrice previous = prices.getLeft();
             SecurityPrice latest = prices.getRight();
+
+            // no new price within the period: there is nothing to annualize
+            if (previous.getDate().equals(latest.getDate()))
+                return null;
 
             double totalDays = java.time.temporal.ChronoUnit.DAYS.between(previous.getDate(), latest.getDate());
             double totalGain = latest.getValue() / (double) previous.getValue();

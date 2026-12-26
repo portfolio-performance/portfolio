@@ -1,5 +1,7 @@
 package name.abuchen.portfolio.snapshot;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Comparator;
 
@@ -7,6 +9,7 @@ import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
+import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.util.TextUtil;
 
 public class AssetPosition
@@ -39,6 +42,21 @@ public class AssetPosition
     public Money getValuation()
     {
         return converter.convert(date, valuation);
+    }
+
+    /**
+     * Returns the valuation divided by the number of shares held.
+     */
+    public Money getValuationPerShare()
+    {
+        var value = getValuation();
+        if (position.getShares() == 0)
+            return Money.of(value.getCurrencyCode(), 0);
+
+        var perShare = BigDecimal.valueOf(value.getAmount()) //
+                        .movePointRight(Values.Share.precision()) //
+                        .divide(BigDecimal.valueOf(position.getShares()), 0, RoundingMode.HALF_UP).longValue();
+        return Money.of(value.getCurrencyCode(), perShare);
     }
 
     public double getShare()
