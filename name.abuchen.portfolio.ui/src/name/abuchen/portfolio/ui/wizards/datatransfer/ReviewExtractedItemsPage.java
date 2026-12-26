@@ -7,6 +7,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,6 +38,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 
+import name.abuchen.portfolio.datatransfer.DuplicatesWithinImport;
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.Extractor.SkippedItem;
 import name.abuchen.portfolio.datatransfer.ImportAction;
@@ -708,7 +710,34 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
             }
         }
 
+        // after the import actions, because copies without errors are preferred
+        checkDuplicatesWithinImport(entries);
+
         errorTableViewer.setInput(allErrors);
+    }
+
+    private static void checkDuplicatesWithinImport(List<ExtractedEntry> entries)
+    {
+        var items = entries.stream().map(ExtractedEntry::getItem) //
+                        .filter(item -> !item.isFailure() && !item.isSkipped()).toList();
+
+        // only the PDF import reads several files at once
+        if (items.stream().allMatch(item -> item.getData(DuplicatesWithinImport.SOURCE_KEY) == null))
+            return;
+
+        Set<Extractor.Item> itemsWithErrors = Collections.newSetFromMap(new IdentityHashMap<>());
+        entries.stream().filter(entry -> entry.getMaxCode() == Code.ERROR)
+                        .forEach(entry -> itemsWithErrors.add(entry.getItem()));
+
+        var duplicatesWithinImport = DuplicatesWithinImport.of(items, itemsWithErrors::contains);
+
+        for (ExtractedEntry entry : entries)
+        {
+            duplicatesWithinImport.keptCopyOf(entry.getItem())
+                            .ifPresent(kept -> entry.addStatus(new ImportAction.Status(Code.WARNING,
+                                            MessageFormat.format(Messages.LabelAlsoContainedInFile,
+                                                            kept.getSource()))));
+        }
     }
 
 }
