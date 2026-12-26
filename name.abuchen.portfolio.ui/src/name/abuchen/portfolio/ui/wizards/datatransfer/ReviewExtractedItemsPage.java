@@ -6,11 +6,14 @@ import java.io.IOException;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -30,8 +33,10 @@ import org.eclipse.jface.viewers.TableViewer;
 import org.eclipse.jface.viewers.TableViewerColumn;
 import org.eclipse.jface.window.ToolTip;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.FormAttachment;
 import org.eclipse.swt.layout.FormLayout;
+import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
@@ -67,6 +72,8 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     private static final String IMPORT_TARGET = "import-target"; //$NON-NLS-1$
     private static final String IMPORT_TARGET_PORTFOLIO = IMPORT_TARGET + "-portfolio-"; //$NON-NLS-1$
     private static final String IMPORT_TARGET_ACCOUNT = IMPORT_TARGET + "-account-"; //$NON-NLS-1$
+    private static final String IMPORT_TARGET_SECONDARY_ACCOUNT = IMPORT_TARGET + "-secondary-account-"; //$NON-NLS-1$
+    private static final String IMPORT_TARGET_SECONDARY_PORTFOLIO = IMPORT_TARGET + "-secondary-portfolio-"; //$NON-NLS-1$
     /**
      * Preference for the import wizard to convert "BuySell" transactions to
      * "Delivery" transactions
@@ -85,6 +92,10 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
      */
     private static final String IMPORT_NOTES = "IMPORT_NOTES"; //$NON-NLS-1$
 
+    private static final String IMPORT_SHOW_TAXES_AND_FEES = "IMPORT_SHOW_TAXES_AND_FEES"; //$NON-NLS-1$
+
+    private static final String IMPORT_SHOW_NOTE = "IMPORT_SHOW_NOTE"; //$NON-NLS-1$
+
     /**
      * If embedded into the CSV import, the first page can change the parsing
      * result and transactions must be extracted before every page. If embedded
@@ -96,7 +107,7 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     private TableViewer errorTableViewer;
 
     /**
-     * the composite holding the dropdowns for primary account and portfolio
+     * the composite holding the dropdowns for primary account
      */
     private Composite primaryContainer;
 
@@ -105,19 +116,24 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
      */
     private Composite secondaryContainer;
 
-    private Label lblTransferTo;
+    /** between the accounts and transfers, otherwise it reads like a part of a transfer */
+    private Composite portfolioContainer;
 
     private ComboViewer primaryPortfolio;
     private ComboViewer secondaryPortfolio;
 
     /** currency -> source account with label and dropdown */
     private Map<String, Pair<Label, ComboViewer>> primaryAccounts = new HashMap<>();
-    /** currency -> secondary (target) account with label and dropdown */
-    private Map<String, Pair<Label, ComboViewer>> secondaryAccounts = new HashMap<>();
+    /** currency pair of a transfer -> target account with label and dropdown */
+    private Map<CurrencyPair, Pair<Label, ComboViewer>> secondaryAccounts = new LinkedHashMap<>();
 
     private Button cbConvertToDelivery;
     private Button cbRemoveDividends;
     private Button cbImportNotesFromSource;
+    private Button cbShowTaxesAndFees;
+    private Button cbShowNote;
+
+    private Composite optionsRow;
 
     private final Client client;
     private final Extractor extractor;
@@ -189,7 +205,20 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     @Override
     public Account getSecondaryAccount(String currency)
     {
-        var pair = secondaryAccounts.get(currency);
+        // without the source currency, use the first transfer into the currency
+        for (var entry : secondaryAccounts.entrySet())
+        {
+            if (entry.getKey().target().equals(currency))
+                return (Account) entry.getValue().getRight().getStructuredSelection().getFirstElement();
+        }
+
+        return null;
+    }
+
+    @Override
+    public Account getSecondaryAccount(String sourceCurrency, String targetCurrency)
+    {
+        var pair = secondaryAccounts.get(new CurrencyPair(sourceCurrency, targetCurrency));
         if (pair == null)
             return null;
 
@@ -225,35 +254,46 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         GridDataFactory.fillDefaults().align(SWT.BEGINNING, SWT.BEGINNING).applyTo(primaryContainer);
         GridLayoutFactory.fillDefaults().numColumns(2).applyTo(primaryContainer);
 
-        lblTransferTo = new Label(targetContainer, SWT.NONE);
-        lblTransferTo.setText(Messages.LabelTransferTo);
-        lblTransferTo.setVisible(false);
+        portfolioContainer = new Composite(targetContainer, SWT.NONE);
+        GridDataFactory.fillDefaults().align(SWT.BEGINNING, SWT.BEGINNING).applyTo(portfolioContainer);
+        GridLayoutFactory.fillDefaults().numColumns(4).applyTo(portfolioContainer);
 
         secondaryContainer = new Composite(targetContainer, SWT.NONE);
         GridDataFactory.fillDefaults().align(SWT.BEGINNING, SWT.BEGINNING).applyTo(secondaryContainer);
-        GridLayoutFactory.fillDefaults().numColumns(2).applyTo(secondaryContainer);
+        GridLayoutFactory.fillDefaults().numColumns(3).applyTo(secondaryContainer);
 
         // preselect the dropdown even if we do not yet have entries to have a
         // minimum size and avoid flickering in (most) cases where there is only
         // one currency
         populateAccountSelectionContainer(Collections.emptyList());
 
-        cbConvertToDelivery = new Button(container, SWT.CHECK);
+        optionsRow = new Composite(container, SWT.NONE);
+        GridLayoutFactory.fillDefaults().numColumns(5).spacing(20, 0).applyTo(optionsRow);
+
+        cbConvertToDelivery = new Button(optionsRow, SWT.CHECK);
         cbConvertToDelivery.setText(Messages.LabelConvertBuySellIntoDeliveryTransactions);
         cbConvertToDelivery.setSelection(
                         preferences.getBoolean(IMPORT_CONVERT_BUYSELL_TO_DELIVERY + extractor.getLabel()));
 
-        cbRemoveDividends = new Button(container, SWT.CHECK);
+        cbRemoveDividends = new Button(optionsRow, SWT.CHECK);
         cbRemoveDividends.setText(Messages.LabelRemoveDividends);
         cbRemoveDividends.setSelection(preferences.getBoolean(IMPORT_REMOVE_DIVIDENDS + extractor.getLabel()));
 
-        cbImportNotesFromSource = new Button(container, SWT.CHECK);
+        cbImportNotesFromSource = new Button(optionsRow, SWT.CHECK);
         cbImportNotesFromSource.setText(Messages.LabelImportNotesFromSource);
 
         // default behavior is to import the notes -> check if the key exists
         // because the boolean value defaults to false
         var hasKey = preferences.contains(IMPORT_NOTES + extractor.getLabel());
         cbImportNotesFromSource.setSelection(!hasKey || preferences.getBoolean(IMPORT_NOTES + extractor.getLabel()));
+
+        cbShowTaxesAndFees = new Button(optionsRow, SWT.CHECK);
+        cbShowTaxesAndFees.setText(Messages.LabelShowTaxesAndFees);
+        cbShowTaxesAndFees.setSelection(preferences.getBoolean(IMPORT_SHOW_TAXES_AND_FEES + extractor.getLabel()));
+
+        cbShowNote = new Button(optionsRow, SWT.CHECK);
+        cbShowNote.setText(Messages.LabelShowNote);
+        cbShowNote.setSelection(preferences.getBoolean(IMPORT_SHOW_NOTE + extractor.getLabel()));
 
         Composite compositeTable = new Composite(container, SWT.NONE);
         Composite errorTable = new Composite(container, SWT.NONE);
@@ -264,11 +304,9 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
 
         FormDataFactory.startingWith(targetContainer) //
                         .top(new FormAttachment(0, 0)).left(new FormAttachment(0, 0)).right(new FormAttachment(100, 0))
-                        .thenBelow(cbConvertToDelivery) //
-                        .thenRight(cbRemoveDividends) //
-                        .thenRight(cbImportNotesFromSource);
+                        .thenBelow(optionsRow);
 
-        FormDataFactory.startingWith(cbConvertToDelivery) //
+        FormDataFactory.startingWith(optionsRow) //
                         .thenBelow(compositeTable).right(targetContainer).bottom(new FormAttachment(80, 0)) //
                         .thenBelow(errorTable).right(targetContainer).bottom(new FormAttachment(100, 0));
 
@@ -277,7 +315,20 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         //
 
         itemsTable = new ExtractedItemsTable(compositeTable, client, allEntries);
+        itemsTable.setContext(this);
         itemsTable.setOnEntriesChanged(() -> checkEntriesAndRefresh(allEntries));
+
+        itemsTable.setImportOptions(this::doConvertToDelivery, this::doRemoveDividends);
+        itemsTable.setOptionalColumns(cbShowTaxesAndFees::getSelection, cbShowNote::getSelection);
+        itemsTable.setOnTypesChanged(this::onTypesChanged);
+        cbConvertToDelivery.addSelectionListener(
+                        SelectionListener.widgetSelectedAdapter(e -> checkEntriesAndRefresh(allEntries)));
+        cbRemoveDividends.addSelectionListener(
+                        SelectionListener.widgetSelectedAdapter(e -> checkEntriesAndRefresh(allEntries)));
+        cbShowTaxesAndFees.addSelectionListener(
+                        SelectionListener.widgetSelectedAdapter(e -> itemsTable.updateColumnVisibility()));
+        cbShowNote.addSelectionListener(
+                        SelectionListener.widgetSelectedAdapter(e -> itemsTable.updateColumnVisibility()));
 
         TableColumnLayout layout = new SafeTableColumnLayout();
         errorTable.setLayout(layout);
@@ -333,15 +384,8 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
 
         }
 
-        for (var entry : secondaryAccounts.entrySet())
-        {
-            var combo = entry.getValue().getRight();
-            var list = (List<?>) combo.getInput();
-
-            // do not trigger a selection (do not use #setSelection)
-            if (!list.isEmpty())
-                combo.getCombo().select(0);
-        }
+        // the offset accounts depend on the accounts selected above
+        secondaryAccounts.forEach((currencyPair, pair) -> preselectSecondaryAccount(currencyPair, pair.getRight()));
 
         List<Portfolio> activePortfolios = client.getActivePortfolios();
         if (activePortfolios.isEmpty())
@@ -354,10 +398,61 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
             primaryPortfolio.getCombo().select(IntStream.range(0, activePortfolios.size())
                             .filter(i -> activePortfolios.get(i).getUUID().equals(uuid)).findAny().orElse(0));
 
-            if (secondaryPortfolio != null)
-                secondaryPortfolio.getCombo().select(0);
+            // the offset portfolio depends on the portfolio selected above
+            preselectSecondaryPortfolio();
         }
 
+    }
+
+    private void preselectSecondaryAccount(CurrencyPair currencyPair, ComboViewer combo)
+    {
+        var uuid = preferences.getString(
+                        IMPORT_TARGET_SECONDARY_ACCOUNT + extractor.getLabel() + currencyPair.getPreferenceKey());
+        var differentFrom = currencyPair.source().equals(currencyPair.target()) ? getPrimaryAccounts(currencyPair)
+                        : Set.of();
+
+        var index = DropDownSelection.indexOf((List<?>) combo.getInput(),
+                        element -> ((Account) element).getUUID().equals(uuid), differentFrom);
+
+        // do not trigger a selection (do not use #setSelection)
+        if (index >= 0)
+            combo.getCombo().select(index);
+    }
+
+    private void preselectSecondaryPortfolio()
+    {
+        if (secondaryPortfolio == null)
+            return;
+
+        var uuid = preferences.getString(IMPORT_TARGET_SECONDARY_PORTFOLIO + extractor.getLabel());
+
+        var index = DropDownSelection.indexOf((List<?>) secondaryPortfolio.getInput(),
+                        element -> ((Portfolio) element).getUUID().equals(uuid), getPrimaryPortfolios());
+
+        // do not trigger a selection (do not use #setSelection)
+        if (index >= 0)
+            secondaryPortfolio.getCombo().select(index);
+    }
+
+    // an item can name its account itself (CSV), without offset account it uses the dropdown
+    private Set<Account> getPrimaryAccounts(CurrencyPair currencyPair)
+    {
+        return allEntries.stream().map(ExtractedEntry::getItem) //
+                        .filter(item -> item instanceof Extractor.AccountTransferItem
+                                        && item.getAccountSecondary() == null
+                                        && currencyPair.equals(CurrencyPair.of(item)))
+                        .map(item -> item.getAccountPrimary() != null ? item.getAccountPrimary()
+                                        : getAccount(currencyPair.source()))
+                        .filter(Objects::nonNull).collect(Collectors.toSet());
+    }
+
+    private Set<Portfolio> getPrimaryPortfolios()
+    {
+        return allEntries.stream().map(ExtractedEntry::getItem) //
+                        .filter(item -> item instanceof Extractor.PortfolioTransferItem
+                                        && item.getPortfolioSecondary() == null)
+                        .map(item -> item.getPortfolioPrimary() != null ? item.getPortfolioPrimary() : getPortfolio())
+                        .filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
     private void addColumnsExceptionTable(TableViewer viewer, TableColumnLayout layout)
@@ -388,6 +483,8 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     {
         setTitle(extractor.getLabel());
 
+        itemsTable.loadColumnWidths();
+
         // run the extraction job either if we have to run them every time (in
         // the case of CSV) or the first time around because we do not have any
         // entries nor error messages
@@ -403,6 +500,7 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     {
         allEntries.clear();
         itemsTable.getTableViewer().setInput(allEntries);
+        itemsTable.updateColumnVisibility();
         errorTableViewer.setInput(Collections.emptyList());
 
         if (extractor == null)
@@ -464,6 +562,9 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     @Override
     public void afterPage()
     {
+        // store the column widths before the next page is shown
+        itemsTable.saveColumnWidths();
+
         for (var entry : primaryAccounts.entrySet())
         {
             var currency = entry.getKey();
@@ -475,11 +576,29 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
             }
         }
 
+        for (var entry : secondaryAccounts.entrySet())
+        {
+            var currencyPair = entry.getKey();
+            var selectedAccount = entry.getValue().getRight().getStructuredSelection().getFirstElement();
+            if (selectedAccount != null)
+            {
+                preferences.setValue(
+                                IMPORT_TARGET_SECONDARY_ACCOUNT + extractor.getLabel() + currencyPair.getPreferenceKey(),
+                                ((Account) selectedAccount).getUUID());
+            }
+        }
+
         preferences.setValue(IMPORT_TARGET_PORTFOLIO + extractor.getLabel(), getPortfolio().getUUID());
+
+        var offsetPortfolio = getSecondaryPortfolio();
+        if (offsetPortfolio != null)
+            preferences.setValue(IMPORT_TARGET_SECONDARY_PORTFOLIO + extractor.getLabel(), offsetPortfolio.getUUID());
 
         preferences.setValue(IMPORT_CONVERT_BUYSELL_TO_DELIVERY + extractor.getLabel(), doConvertToDelivery());
         preferences.setValue(IMPORT_REMOVE_DIVIDENDS + extractor.getLabel(), doRemoveDividends());
         preferences.setValue(IMPORT_NOTES + extractor.getLabel(), doImportNotesFromSource());
+        preferences.setValue(IMPORT_SHOW_TAXES_AND_FEES + extractor.getLabel(), cbShowTaxesAndFees.getSelection());
+        preferences.setValue(IMPORT_SHOW_NOTE + extractor.getLabel(), cbShowNote.getSelection());
     }
 
     public void setAccount(Account account)
@@ -501,7 +620,10 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         populateAccountSelectionContainer(entries);
         checkEntries(entries);
 
+        updateOptionVisibility(allEntries);
+
         itemsTable.getTableViewer().setInput(allEntries);
+        itemsTable.updateColumnVisibility();
     }
 
     private void populateAccountSelectionContainer(List<ExtractedEntry> entries)
@@ -513,6 +635,10 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
             child.dispose();
 
         children = secondaryContainer.getChildren();
+        for (var child : children)
+            child.dispose();
+
+        children = portfolioContainer.getChildren();
         for (var child : children)
             child.dispose();
 
@@ -566,31 +692,52 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
             }
         }
 
-        var lblPrimaryPortfolio = new Label(primaryContainer, SWT.NONE);
+        var lblPrimaryPortfolio = new Label(portfolioContainer, SWT.NONE);
         lblPrimaryPortfolio.setText(Messages.ColumnPortfolio);
-        primaryPortfolio = new ComboViewer(primaryContainer, SWT.READ_ONLY);
+        primaryPortfolio = new ComboViewer(portfolioContainer, SWT.READ_ONLY);
         primaryPortfolio.setContentProvider(ArrayContentProvider.getInstance());
         primaryPortfolio.setInput(portfolios);
         primaryPortfolio.addSelectionChangedListener(e -> checkEntriesAndRefresh(allEntries));
 
-        // third: target container based on used currencies
 
-        Set<String> secondaryCurrencies = entries.stream().map(e -> {
-            if (e.getItem() instanceof Extractor.AccountTransferItem transfer)
-                return ((AccountTransferEntry) transfer.getSubject()).getTargetTransaction().getCurrencyCode();
-            return null;
-        }).filter(Objects::nonNull).collect(Collectors.toSet());
+        var needsSecondaryPortfolio = entries.stream()
+                        .anyMatch(e -> e.getItem() instanceof Extractor.PortfolioTransferItem);
 
-        for (String currency : secondaryCurrencies)
+        if (needsSecondaryPortfolio)
         {
+            var label = new Label(portfolioContainer, SWT.NONE);
+            label.setText(Messages.ColumnOffsetPortfolio);
+            secondaryPortfolio = new ComboViewer(portfolioContainer, SWT.READ_ONLY);
+            secondaryPortfolio.setContentProvider(ArrayContentProvider.getInstance());
+            secondaryPortfolio.setInput(portfolios);
+            secondaryPortfolio.addSelectionChangedListener(e -> checkEntriesAndRefresh(allEntries));
+        }
+
+        // third: target container with one row per currency pair of the transfers
+
+        var currencyPairs = new TreeSet<CurrencyPair>(
+                        Comparator.comparing(CurrencyPair::source).thenComparing(CurrencyPair::target));
+        for (var e : entries)
+        {
+            if (e.getItem() instanceof Extractor.AccountTransferItem)
+                currencyPairs.add(CurrencyPair.of(e.getItem()));
+        }
+
+        for (var currencyPair : currencyPairs)
+        {
+            var currency = currencyPair.target();
+
+            addTransferToCell();
+
+            // the rows are not related to the accounts displayed on the same line
             var label = new Label(secondaryContainer, SWT.NONE);
-            label.setText(currency);
+            label.setText(currencyPair.source() + " \u2192 " + currency); //$NON-NLS-1$
             List<Account> accountsByCurrency = accounts.stream().filter(a -> a.getCurrencyCode().equals(currency))
                             .sorted(new Account.ByName()).toList();
 
             if (accountsByCurrency.isEmpty())
             {
-                var message = new Label(primaryContainer, SWT.NONE);
+                var message = new Label(secondaryContainer, SWT.NONE);
                 message.setText(MessageFormat.format(Messages.LabelCreateAccountFirst, currency));
             }
             else
@@ -600,38 +747,118 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
                 dropdown.setInput(accountsByCurrency);
                 dropdown.addSelectionChangedListener(e -> checkEntriesAndRefresh(allEntries));
 
-                secondaryAccounts.put(currency, new Pair<>(label, dropdown));
+                secondaryAccounts.put(currencyPair, new Pair<>(label, dropdown));
             }
         }
 
-        var needsSecondaryPortfolio = entries.stream()
-                        .anyMatch(e -> e.getItem() instanceof Extractor.PortfolioTransferItem);
-
-        if (needsSecondaryPortfolio)
-        {
-            var label = new Label(secondaryContainer, SWT.NONE);
-            label.setText(Messages.ColumnPortfolio);
-            secondaryPortfolio = new ComboViewer(secondaryContainer, SWT.READ_ONLY);
-            secondaryPortfolio.setContentProvider(ArrayContentProvider.getInstance());
-            secondaryPortfolio.setInput(portfolios);
-            secondaryPortfolio.addSelectionChangedListener(e -> checkEntriesAndRefresh(allEntries));
-        }
-
-        lblTransferTo.setVisible(!secondaryCurrencies.isEmpty() || needsSecondaryPortfolio);
-
         // finally: re-layout
 
+        // SWT does not lay out the children again if the size of their container is unchanged
         primaryContainer.layout(true);
+        portfolioContainer.layout(true);
         secondaryContainer.layout(true);
-        primaryContainer.getParent().getParent().layout(true);
+        primaryContainer.getParent().getParent().layout(true, true);
 
         preselectDropDowns();
+    }
+
+    // called only after reading the documents, an option must not disappear while the user works with it
+    private void updateOptionVisibility(List<ExtractedEntry> entries)
+    {
+        var hasBuySell = ExtractedEntryValues.hasBuySell(entries);
+        var hasDividends = ExtractedEntryValues.hasDividends(entries);
+
+        setOptionVisible(cbConvertToDelivery, hasBuySell);
+        setOptionVisible(cbRemoveDividends, hasDividends);
+
+        optionsRow.layout(true);
+        optionsRow.getParent().layout(true, true);
+    }
+
+    private void setOptionVisible(Button option, boolean isVisible)
+    {
+        option.setVisible(isVisible);
+
+        // do not leave a gap for a hidden option
+        var data = new GridData();
+        data.exclude = !isVisible;
+        option.setLayoutData(data);
+    }
+
+    private void onTypesChanged()
+    {
+        var primarySelection = new HashMap<String, Object>();
+        primaryAccounts.forEach((currency, pair) -> primarySelection.put(currency,
+                        pair.getRight().getStructuredSelection().getFirstElement()));
+
+        var secondarySelection = new HashMap<CurrencyPair, Object>();
+        secondaryAccounts.forEach((currencyPair, pair) -> secondarySelection.put(currencyPair,
+                        pair.getRight().getStructuredSelection().getFirstElement()));
+
+        var portfolioSelection = primaryPortfolio.getStructuredSelection().getFirstElement();
+        var secondaryPortfolioSelection = secondaryPortfolio != null
+                        ? secondaryPortfolio.getStructuredSelection().getFirstElement()
+                        : null;
+
+        populateAccountSelectionContainer(allEntries);
+
+        primaryAccounts.forEach((currency, pair) -> select(pair.getRight(), primarySelection.get(currency)));
+        select(primaryPortfolio, portfolioSelection);
+
+        // the offset dropdowns depend on the selection restored above
+        secondaryAccounts.forEach((currencyPair, pair) -> {
+            if (!select(pair.getRight(), secondarySelection.get(currencyPair)))
+                preselectSecondaryAccount(currencyPair, pair.getRight());
+        });
+
+        if (secondaryPortfolio != null && !select(secondaryPortfolio, secondaryPortfolioSelection))
+            preselectSecondaryPortfolio();
+
+        checkEntriesAndRefresh(allEntries);
+    }
+
+    // returns true if the element is available; does not trigger a selection
+    private boolean select(ComboViewer combo, Object element)
+    {
+        if (element == null)
+            return false;
+
+        var index = ((List<?>) combo.getInput()).indexOf(element);
+        if (index < 0)
+            return false;
+
+        combo.getCombo().select(index);
+        return true;
+    }
+
+    private void addTransferToCell()
+    {
+        var label = new Label(secondaryContainer, SWT.NONE);
+        if (secondaryContainer.getChildren().length == 1)
+            label.setText(Messages.LabelTransfer);
     }
 
     private void checkEntriesAndRefresh(List<ExtractedEntry> entries)
     {
         checkEntries(entries);
         itemsTable.refresh();
+    }
+
+    // fees and taxes are not imported without their transfer, show the reason on them as well
+    private void markAdditionalEntriesOfFailedTransfers(List<ExtractedEntry> entries)
+    {
+        if (itemsTable == null)
+            return;
+
+        for (var entry : entries)
+        {
+            var errors = entry.getStatus().filter(s -> s.getCode() == ImportAction.Status.Code.ERROR).toList();
+            if (errors.isEmpty())
+                continue;
+
+            for (var additional : itemsTable.getAdditionalEntries(entry))
+                errors.forEach(additional::addStatus);
+        }
     }
 
     /**
@@ -661,6 +888,8 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         actions.add(new DetectDuplicatesAction(client));
         actions.add(new CheckCurrenciesAction());
         actions.add(new CheckForexGrossValueAction());
+        actions.add(new CheckTransferSourceAndTargetAction());
+        actions.add(new CheckReferenceAccountCurrencyAction(this::doConvertToDelivery, this::getAccount));
 
         List<Exception> allErrors = new ArrayList<>(extractionErrors);
 
@@ -708,7 +937,23 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
             }
         }
 
+        markAdditionalEntriesOfFailedTransfers(entries);
+
         errorTableViewer.setInput(allErrors);
     }
 
+    private record CurrencyPair(String source, String target)
+    {
+        private static CurrencyPair of(Extractor.Item transfer)
+        {
+            var entry = (AccountTransferEntry) transfer.getSubject();
+            return new CurrencyPair(entry.getSourceTransaction().getCurrencyCode(),
+                            entry.getTargetTransaction().getCurrencyCode());
+        }
+
+        private String getPreferenceKey()
+        {
+            return source + "-" + target; //$NON-NLS-1$
+        }
+    }
 }

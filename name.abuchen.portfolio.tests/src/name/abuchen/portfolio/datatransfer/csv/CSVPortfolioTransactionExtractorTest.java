@@ -125,6 +125,33 @@ public class CSVPortfolioTransactionExtractorTest
     }
 
     @Test
+    public void testDirectionOfTransferTransaction()
+    {
+        assertTransferDirection(PortfolioTransaction.Type.TRANSFER_IN);
+        assertTransferDirection(PortfolioTransaction.Type.TRANSFER_OUT);
+    }
+
+    private void assertTransferDirection(PortfolioTransaction.Type type)
+    {
+        var client = new Client();
+        var security = new Security();
+        security.setTickerSymbol("SAP.DE");
+        client.addSecurity(security);
+
+        var extractor = new CSVPortfolioTransactionExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+        var results = extractor.extract(0,
+                        Arrays.<String[]>asList(new String[] { "2013-01-01", "", "DE0007164600", "SAP", "", "SAP SE",
+                                        "100", "EUR", "11", "10", "", "", "", "1.2", type.name(), "Notiz" }),
+                        buildField2Column(extractor), errors);
+
+        assertThat(errors, empty());
+        assertThat(results.size(), is(1));
+        assertThat(results.get(0).getTypeInformation(), is(type.toString()));
+    }
+
+    @Test
     public void testTransferTransactionDateContainsTime()
     {
         Client client = new Client();

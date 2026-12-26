@@ -232,6 +232,11 @@ A reversed withholding tax (e.g. `Cancel Withholding Tax` in a statement) is a t
 - A line that is booked from somewhere else gets a specific message: `MsgErrorTransactionAlternativeDocumentRequired` if the bank provides another document for it, `MsgErrorTransactionIncludedInOtherTransaction` if it is already part of another transaction of the document (e.g. the withholding tax of a dividend). Use `MsgErrorTransactionTypeNotSupportedOrRequired` only for transactions that are not needed at all.
 - Taxes or fees that are already deducted from a booked amount (e.g. the taxes listed below an interest settlement) are units of that transaction; do not book them again as separate removals or taxes.
 
+**Transfers between accounts**
+- Money that comes from or goes to an account the document does not contain is a `DEPOSIT` or `REMOVAL`, also if the text names another account of the customer. The importer cannot know whether the other account is kept in Portfolio Performance, and the document of the other bank would book the transfer a second time. The user changes the type to a transfer in the import dialog.
+- Create an `AccountTransferItem` only if the document shows that both accounts belong to it. Do not change the existing importers that book transfers.
+- `PortfolioTransferItem(entry)` is an outbound transfer from the selected portfolio. Pass `isOutbound = false` for a document of the receiving portfolio, otherwise the shares are booked in the wrong direction.
+
 **Bonds** — follow `ConsorsbankPDFExtractor`:
 - Convert the nominal of a bond quoted in percent into shares with `asBondNominal(..)` from `AbstractPDFExtractor`; do not divide a `double` by 100.
 - Accrued interest (Stückzinsen) is part of the gross value. Also add it to the note, e.g. `Stückzins 296 Tage 4,72 EUR`.
