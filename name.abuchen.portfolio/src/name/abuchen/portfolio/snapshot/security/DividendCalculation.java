@@ -4,14 +4,18 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.ToLongFunction;
+import java.util.stream.Collectors;
 
 import name.abuchen.portfolio.model.Security;
-import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.MutableMoney;
-import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.snapshot.SecurityPosition;
 import name.abuchen.portfolio.snapshot.security.BaseSecurityPerformanceRecord.Periodicity;
 import name.abuchen.portfolio.util.Dates;
 
@@ -40,9 +44,25 @@ import name.abuchen.portfolio.util.Dates;
          */
         public final int year;
         /**
-         * Rate of return for this payment.
+         * Rate of return for this payment. NaN if there is no moving average
+         * cost.
          */
         public final double rateOfReturn;
+        /**
+         * Market value in term currency at the payment date. Only set if there
+         * is no moving average cost, 0 if there is no quote either.
+         */
+        public final long marketValue;
+        public final Object owner;
+        /**
+         * Number of shares the dividend is paid for.
+         */
+        public final long shares;
+        /**
+         * Number of shares held at the payment date. The moving average cost
+         * covers only these.
+         */
+        public final long sharesHeld;
 
         /**
          * Constructs an instance.
@@ -60,9 +80,13 @@ import name.abuchen.portfolio.util.Dates;
             LocalDateTime time = t.getDateTime();
             this.year = time.getYear();
             this.date = time.toLocalDate();
+            this.owner = t.getOwner();
+            this.shares = t.getTransaction().map(Transaction::getShares).orElse(0L);
+            this.sharesHeld = t.getTotalShares();
 
             // try to set rate of return, default is NaN
             double rr = Double.NaN;
+            long value = 0;
             if (security != null)
             {
                 // calculate the rate of return, but do NOT use the method on
@@ -79,24 +103,25 @@ import name.abuchen.portfolio.util.Dates;
                     // to ensure both values are in the same currency for correct calculation
                     rr = this.amount.getAmount() / (double) movingAverageCost.getAmount();
                 }
-
-                // check if it is valid (non 0)
-                if (rr == 0)
+                else
                 {
-                    // else use the security price at that date
-                    SecurityPrice p = security.getSecurityPrice(date);
-                    // getSecurityPrice may return an empty price value, so
-                    // check that
-                    long pValue = p.getValue();
-                    if (pValue != 0)
-                    {
-                        double sharePriceAmount = ((double) pValue) / Values.Quote.factor()
-                                        * Values.AmountFraction.factor();
-                        rr = t.getDividendPerShare() / sharePriceAmount;
-                    }
+                    // the position was sold before the payment, for example
+                    // between ex-date and payment date
+                    value = marketValueAtPayment(converter, t, security);
                 }
             }
             this.rateOfReturn = rr;
+            this.marketValue = value;
+        }
+
+        private long marketValueAtPayment(CurrencyConverter converter, CalculationLineItem.DividendPayment t,
+                        Security security)
+        {
+            var value = SecurityPosition.calculateValue(shares, security.getSecurityPrice(date));
+
+            var currencyCode = security.getCurrencyCode() != null ? security.getCurrencyCode()
+                            : amount.getCurrencyCode();
+            return Money.of(currencyCode, value).with(converter.at(t.getDateTime())).getAmount();
         }
     }
 
@@ -129,12 +154,25 @@ import name.abuchen.portfolio.util.Dates;
         int insignificantYears = 0;
         double sumRateOfReturn = 0;
 
+        var sharesPerDay = sumPerDay(p -> p.shares);
+        var marketValuePerDay = sumPerDay(p -> p.marketValue);
+
         // first calc total sum of all payments
         for (Payment p : payments)
         {
             // add to total sum
             sum.add(p.amount);
-            sumRateOfReturn += p.rateOfReturn;
+
+            if (!Double.isNaN(p.rateOfReturn))
+            {
+                // shares sold between ex-date and payment date receive the
+                // dividend, but are no longer part of the cost
+                long sharesPaid = sharesPerDay.get(p.date);
+                sumRateOfReturn += sharesPaid > p.sharesHeld ? p.rateOfReturn * p.sharesHeld / sharesPaid
+                                : p.rateOfReturn;
+            }
+            else if (p.marketValue != 0)
+                sumRateOfReturn += p.amount.getAmount() / (double) marketValuePerDay.get(p.date);
         }
 
         int years = 0;
@@ -220,6 +258,20 @@ import name.abuchen.portfolio.util.Dates;
                 }
             }
         }
+    }
+
+    /**
+     * Counts the value once per account and day, because several distributions
+     * (e.g. a regular and a special dividend) relate to the same shares.
+     */
+    private Map<LocalDate, Long> sumPerDay(ToLongFunction<Payment> value)
+    {
+        var perAccount = new HashMap<LocalDate, Map<Object, Long>>();
+        for (Payment p : payments)
+            perAccount.computeIfAbsent(p.date, d -> new HashMap<>()).merge(p.owner, value.applyAsLong(p), Math::max);
+
+        return perAccount.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+                        e -> e.getValue().values().stream().mapToLong(Long::longValue).sum()));
     }
 
     public DividendCalculationResult getResult()
