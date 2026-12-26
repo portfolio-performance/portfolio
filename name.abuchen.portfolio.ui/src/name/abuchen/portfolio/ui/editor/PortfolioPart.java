@@ -3,6 +3,8 @@ package name.abuchen.portfolio.ui.editor;
 import java.io.File;
 import java.io.IOException;
 import java.text.MessageFormat;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -28,8 +30,11 @@ import org.eclipse.e4.ui.model.application.ui.MDirtyable;
 import org.eclipse.e4.ui.model.application.ui.basic.MPart;
 import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.e4.ui.services.IStylingEngine;
+import org.eclipse.e4.ui.workbench.modeling.EPartService;
 import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.MenuManager;
+import org.eclipse.jface.dialogs.IDialogConstants;
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.jface.preference.IPreferenceStore;
@@ -50,8 +55,10 @@ import org.eclipse.swt.widgets.Text;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.OpenFileMarker;
 import name.abuchen.portfolio.model.SaveFlag;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
+import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
@@ -94,6 +101,9 @@ public class PortfolioPart implements ClientInputListener
     ClientInputFactory clientInputFactory;
 
     @Inject
+    EPartService partService;
+
+    @Inject
     private IStylingEngine stylingEngine;
 
     @PostConstruct
@@ -108,7 +118,15 @@ public class PortfolioPart implements ClientInputListener
             String filename = part.getPersistedState().get(UIConstants.PersistedState.FILENAME);
             if (filename != null)
             {
-                clientInput = clientInputFactory.lookup(new File(filename));
+                var file = new File(filename);
+                if (!clientInputFactory.isOpen(file) && !confirmOpenIfHeldElsewhere(parent.getShell(), file))
+                {
+                    // the part can't be removed while it is being created
+                    parent.getDisplay().asyncExec(() -> partService.hidePart(part, true));
+                    return;
+                }
+
+                clientInput = clientInputFactory.lookup(file);
                 part.getTransientData().put(ClientInput.class.getName(), clientInput);
 
                 broker.post(UIConstants.Event.File.OPENED, clientInput.getFile().getAbsolutePath());
@@ -142,6 +160,25 @@ public class PortfolioPart implements ClientInputListener
         }
 
         clientInputFactory.incrementEditorCount(clientInput);
+    }
+
+    private boolean confirmOpenIfHeldElsewhere(Shell shell, File file)
+    {
+        var found = OpenFileMarker.holder(file.toPath());
+        if (found.isEmpty())
+            return true;
+
+        var holder = found.get();
+        var host = holder.host() != null ? holder.host() : Messages.LabelUnknown;
+        var since = holder.since() != null
+                        ? Values.DateTime.format(LocalDateTime.ofInstant(holder.since(), ZoneId.systemDefault()))
+                        : Messages.LabelUnknown;
+        var message = MessageFormat.format(Messages.MsgFileOpenElsewhere, file.getName(), host, since,
+                        holder.marker());
+
+        var dialog = new MessageDialog(shell, Messages.LabelFileOpenElsewhere, null, message, MessageDialog.WARNING,
+                        1, Messages.LabelOpenAnyway, IDialogConstants.CANCEL_LABEL);
+        return dialog.open() == 0;
     }
 
     private void createContainerWithViews(Composite parent)
@@ -408,6 +445,9 @@ public class PortfolioPart implements ClientInputListener
     @PreDestroy
     public void destroy()
     {
+        if (clientInput == null)
+            return;
+
         Navigation navigation = getClientInput().getNavigation();
         if (navigation != null)
             part.getPersistedState().put(UIConstants.PersistedState.VIEW,
@@ -444,7 +484,8 @@ public class PortfolioPart implements ClientInputListener
 
     public Client getClient()
     {
-        return clientInput.getClient();
+        // null until the file is chosen to open, and for good after the user cancels opening it
+        return clientInput != null ? clientInput.getClient() : null;
     }
 
     /**

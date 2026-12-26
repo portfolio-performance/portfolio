@@ -735,6 +735,7 @@ public class Messages extends NLS
     public static String LabelFIRETargetDate;
     public static String LabelFIRETimeToFIRE;
     public static String LabelFIREWidget;
+    public static String LabelFileOpenElsewhere;
     public static String LabelFirstDayOfWeek;
     public static String LabelFontSize;
     public static String LabelFormatJSON;
@@ -825,6 +826,7 @@ public class Messages extends NLS
     public static String LabelNumberOfCandidates;
     public static String LabelOneOfX;
     public static String LabelOnlyLinkToPortfolioReport;
+    public static String LabelOpenAnyway;
     public static String LabelOpenTrade;
     public static String LabelOptionPreserveNamesAndDescriptions;
     public static String LabelOptionPruneAbsentClassifications;
@@ -1159,6 +1161,7 @@ public class Messages extends NLS
     public static String MsgErrorSavingIniFile;
     public static String MsgErrorTradeCollectionWithErrors;
     public static String MsgErrorUpdating;
+    public static String MsgFileOpenElsewhere;
     public static String MsgHintNoAttributesConfigured;
     public static String MsgHintNoEvents;
     public static String MsgHintUseOutboundDeliveryForZeroTotal;
