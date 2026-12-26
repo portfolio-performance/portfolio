@@ -30,7 +30,19 @@ public class FailureReport extends TestWatcher
     @Override
     protected void failed(Throwable e, Description description)
     {
-        var name = description.getTestClass().getSimpleName() + "." + description.getMethodName();
+        write(e, description, "");
+    }
+
+    /**
+     * Writes the report of a failure. If that fails, too, the second exception
+     * is added to the first one as suppressed.
+     *
+     * @param suffix
+     *            appended to the file names, to keep other reports of the test
+     */
+    void write(Throwable e, Description description, String suffix)
+    {
+        var name = description.getTestClass().getSimpleName() + "." + description.getMethodName() + suffix;
 
         try
         {
@@ -38,7 +50,7 @@ public class FailureReport extends TestWatcher
             Files.writeString(directory.resolve(name + ".txt"), UIThreadRunnable.syncExec(this::describeShells));
             UIThreadRunnable.syncExec(() -> saveScreenshots(name));
         }
-        catch (IOException ex)
+        catch (IOException | RuntimeException ex)
         {
             e.addSuppressed(ex);
         }

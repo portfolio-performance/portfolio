@@ -70,17 +70,32 @@ public class PortfolioBot extends ExternalResource
     private final SWTBot bot = new SWTBot();
     private final SWTBotShell window = bot.shell("Portfolio Performance");
     private final ErrorRecorder errors = new ErrorRecorder();
+    private final FailureReport report = new FailureReport();
+
+    private Description test;
 
     @Override
     public Statement apply(Statement base, Description description)
     {
+        test = description;
+
+        // not in before(), whose failures are not reported and skip the cleanup
+        var setUpAndTest = new Statement()
+        {
+            @Override
+            public void evaluate() throws Throwable
+            {
+                setUp();
+                base.evaluate();
+            }
+        };
+
         // inside of this rule, because the report must be written before the
         // cleanup closes the windows
-        return super.apply(new FailureReport().apply(base, description), description);
+        return super.apply(report.apply(setUpAndTest, description), description);
     }
 
-    @Override
-    protected void before()
+    private void setUp()
     {
         // set here because ClientInput ignores the defaults, and therefore also
         // plugin_customization.ini
@@ -101,12 +116,28 @@ public class PortfolioBot extends ExternalResource
         try
         {
             // a job might still open a dialog, for example the price update
-            waitForBackgroundJobs();
+            cleanUp("cleanup-jobs", this::waitForBackgroundJobs);
         }
         finally
         {
-            closeDialogs();
-            closeFiles();
+            cleanUp("cleanup-windows", () -> {
+                closeDialogs();
+                closeFiles();
+            });
+        }
+    }
+
+    /** Reports a failure under its own name to keep the report of the test. */
+    private void cleanUp(String step, Runnable action)
+    {
+        try
+        {
+            action.run();
+        }
+        catch (RuntimeException | Error e)
+        {
+            report.write(e, test, "." + step);
+            throw e;
         }
     }
 
