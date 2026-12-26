@@ -1,0 +1,107 @@
+PDFBox Version: 3.0.8
+Portfolio Performance Version: 0.91.1.qualifier
+System: macosx | aarch64 | 25.0.5.1+2-LTS | Azul Systems, Inc.
+-----------------------------------------
+V o lk s b a n k  A B C  e G
+Kontokorrent
+EUR-Konto Kontonummer 9240530632
+Volksbank Musterhausen
+Postfach 12 34, 12345 Musterhausen K o n to a u s z u g Nr.  9/2025
+erstellt am 30.09.2025 23:27 Blatt  1 von 2
+IBAN: DE00 1234 5678 9240 5306 32 BIC: GENODEM1XXX
+Herrn ---------------------------------------------------
+Max Muster
+Musterstr. 1 Ihr Berater: Erika Beispiel
+ Tel: 01234 567-890
+12345 Musterhausen
+Bu-Tag Wert Vorgang
+alter Kontostand vom 29.08.2025  112,60 H
+04.09. 04.09. Basislastschrift 425,00 S
+ Union Investment Service Bank AG
+ UNIONDEPOT: 3826515190 PER:01.09.25 DE0008477076 UniFa
+ vorit: Aktien PREIS EUR: 266,020 STK: 1,598 ER
+ EF: 6515167158476895463 3826515190 MREF: 230377247B C
+ RED: DE00ZZZ00000000000
+15.09. 15.09. Überweisungsgutschr.  402,10 H
+ Max Muster
+ Fälligkeit von
+ IBAN DE00123456783953748956Kombi Auszahlplan
+15.09. 15.09. Überweisungsgutschr.  380,00 H
+ Max Muster
+ Rückzahlung Auszahlplan von
+ IBAN DE00123456782649811876
+18.09. 18.09. Basislastschrift 380,00 S
+ Union Investment Service Bank AG
+ UNIONDEPOT: 5120570770 PER:15.09.25 DE0008477076 UniFa
+ vorit: Aktien PREIS EUR: 271,860 STK: 1,398 ER
+ EF: 7584842027049033277 5120570770 MREF: 230377247B C
+ RED: DE00ZZZ00000000000
+30.09. 30.09. Solid.-Zuschlag aus 0,01 S
+ EUR 0,03-KapSt per 29.09.2025 KT9240530632
+30.09. 30.09. Kapitalertragsteuer aus 0,03 S
+ EUR 0,14 Habenzins per 29.09.2025 KT9240530632
+30.09. 30.09. Abschluss lt. Anlage 1 3,21 S
+                                    ────────────────────────────────────────────────────────────────
+ neuer Kontostand vom 30.09.2025 86,45 H
+                                    ────────────────────────────────────────────────────────────────
+4014
+058
+K17637334
+5M 58 Bitte beachten S ie die Hinweise auf der Rückseite oder am Ende des Dokuments
+V o lk s b a n k  A B C  e G
+Kontokorrent
+EUR-Konto Kontonummer 9240530632
+Max Muster
+K o n to a u s z u g Nr.  9/2025
+erstellt am 30.09.2025 23:27 Blatt  2 von 2
+Bu-Tag Wert Vorgang
+Anlage 1
+Buchungstag: 30.09.2025
+Wert: 30.09.2025
+Kontoabschluss vom 01.07.2025 bis 30.09.2025 für Konto 9240530632
+12,40700% Geduldete Kontoüberziehung bis 30.09. 3,35 S
+ 0,50000% Habenzinsen bis 14.09. 0,12 H
+ 0,40000% Habenzinsen bis 30.09. 0,02 H
+Rechnung Nr. 7193779543.20250930.001
+USt. IdNr. - DE 123456789
+USt.-befreite Finanzdienstleistung
+> Kapitalertragsteuer 0,03 S
+> aus 0,14 Habenzins
+> Solidaritätszuschlag 0,01 S
+                                ────────────────────────────────────────────────────────────────────
+ Summe Abschlussposten in EUR 3,21 S
+                                ────────────────────────────────────────────────────────────────────
+4014
+058
+K17637334 Bitte beachten S ie die Hinweise auf der Rückseite oder am Ende des Dokuments
+Sehr geehrte Kundin, sehr geehrter Kunde,
+Sie haben eine B ankmitteilung erhalten, z. B . einen Kontoauszug, einen Sparkontoauszug oder eine Dividendenabrechnung. B itte 
+prüfen Sie diese genau: Ist alles korrekt?  Falls  nicht, sprechen Sie uns bitte an. Damit S ie immer gut informiert s ind und wissen, wie 
+S ie Ihre B ankmitteilung "richtig lesen", haben wir diese nützlichen Hinweise für S ie zusammengestellt:
+Falls  in diesem Dokument B ankdienstleistungen aufgeführt s ind, s ind diese umsatzsteuerfrei - sofern nichts Abweichendes angegeben
+ist. Der im Kontoauszug ausgewiesene B etrag muss nicht dem tatsächlichen Kontoguthaben entsprechen, weil z. B . die Wertstellung
+einzelner B uchungen nicht berücksichtigt wurde oder noch Zinsen für eine Kontoüberziehung bei einer Verfügung anfallen können.
+Rechnungsabschlüsse
+Ihr Kontoauszug ist mit dem Hinweis "Rechnungsabschluss" versehen?
+Dann haben wir für Ihr Konto einen Rechnungsabschluss durchgeführt, einschließlich Zinsen und Entgelte. Alle weiteren, nach dem
+Erstellungsdatum dieser Mitteilung anfallenden Umsätze und Kontoauszüge werden erst in der folgenden Abrechnung
+berücksichtigt - auch wenn sie s ich auf den Abrechnungssaldo des abgelaufenen Abrechnungszeitraumes auswirken.
+Korrekturen werden gekennzeichnet. Den Rechnungsabschluss können Sie beim Finanzamt vorlegen.
+Einwendungen
+Sie haben Einwendungen gegen den Rechnungsabschluss Ihres Kontokorrentkontos oder den Inhalt des Sparkontoauszugs? Dann
+haben Sie nach Erhalt sechs Wochen Zeit, uns zu informieren. Sonst gilt der Rechnungsabschluss zum Kontokorrentkonto oder der
+Sparkontoauszug als  genehmigt. Wenn Sie ihre Einwendungen in Textform geltend machen, z. B . per E-Mail oder B rief, so genügt die
+Absendung innerhalb von sechs Wochen nach Erhalt.
+Einzugsaufträge
+Einzugspapiere wie z. B . Schecks und Lastschriften werden unter dem Vorbehalt des Eingangs gutgeschrieben, und zwar auch
+dann, wenn diese Papiere bei uns selbst zahlbar s ind. 
+Schecks und Lastschriften sind erst eingelöst, wenn die B elastungsbuchung nicht spätestens am zweiten B ankarbeitstag - bei 
+Lastschriften im SEPA-Firmen-Lastschriftverfahren nicht spätestens am dritten B ankarbeitstag - nach ihrer Vornahme rückgängig
+gemacht wird. B arschecks s ind bereits  mit Zahlung an den Scheckvorleger eingelöst. Schecks s ind auch schon dann eingelöst,
+wenn wir im Einzelfall eine B ezahltmeldung absenden.
+Guthaben
+Guthaben sind als  Einlagen nach Maßgabe des Einlagensicherungsgesetzes entschädigungsfähig. Nähere Informationen können dem
+"Informationsbogen für den Einleger" entnommen werden.
+Sie haben noch Fragen? Dann kontaktieren Sie uns bitte. Wir s ind gern für S ie da.
+Mit freundlichen Grüßen
+Ihre B ank
