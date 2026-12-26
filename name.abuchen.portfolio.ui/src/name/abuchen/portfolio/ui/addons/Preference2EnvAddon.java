@@ -1,12 +1,16 @@
 package name.abuchen.portfolio.ui.addons;
 
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import jakarta.inject.Inject;
 
 import org.eclipse.e4.core.di.annotations.Optional;
 import org.eclipse.e4.core.di.extensions.Preference;
 import org.eclipse.e4.core.services.events.IEventBroker;
+import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.RGB;
 
 import name.abuchen.portfolio.money.DiscreetMode;
 import name.abuchen.portfolio.online.Factory;
@@ -45,6 +49,36 @@ public class Preference2EnvAddon
 
         if (broker != null && !Objects.equals(currentScheme, ValueColorScheme.current().getIdentifier()))
             broker.post(UIConstants.Event.Global.VALUE_COLOR_SCHEME_CHANGED, scheme);
+    }
+
+    @Inject
+    @Optional
+    public void setCustomPositiveColor(
+                    @Preference(value = UIConstants.Preferences.VALUE_COLOR_SCHEME_CUSTOM_POSITIVE) String hex)
+    {
+        applyCustomColor(hex, ValueColorScheme::setCustomPositiveColor,
+                        () -> ValueColorScheme.getCustomScheme().positiveForeground());
+    }
+
+    @Inject
+    @Optional
+    public void setCustomNegativeColor(
+                    @Preference(value = UIConstants.Preferences.VALUE_COLOR_SCHEME_CUSTOM_NEGATIVE) String hex)
+    {
+        applyCustomColor(hex, ValueColorScheme::setCustomNegativeColor,
+                        () -> ValueColorScheme.getCustomScheme().negativeForeground());
+    }
+
+    private void applyCustomColor(String hex, Consumer<String> setter, Supplier<Color> getter)
+    {
+        Color before = getter.get();
+        RGB previous = before != null && !before.isDisposed() ? before.getRGB() : null;
+        setter.accept(hex);
+        Color after = getter.get();
+        RGB updated = after != null && !after.isDisposed() ? after.getRGB() : null;
+
+        if (broker != null && !Objects.equals(previous, updated))
+            broker.post(UIConstants.Event.Global.VALUE_COLOR_SCHEME_CHANGED, hex);
     }
 
     @Inject
