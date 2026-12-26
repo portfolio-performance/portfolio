@@ -248,6 +248,14 @@ public final class LazySecurityPerformanceRecord extends BaseSecurityPerformance
         return deltaPercent.get();
     }
 
+    /**
+     * The amounts behind {@link #getDelta()} and {@link #getDeltaPercent()}.
+     */
+    public GainOnCost getDeltaOnCost()
+    {
+        return new GainOnCost(delta.get(), deltaCalculation.get().getCost());
+    }
+
     public Money getMarketValue()
     {
         return marketValue.get();
@@ -300,6 +308,15 @@ public final class LazySecurityPerformanceRecord extends BaseSecurityPerformance
             return 0d;
         else
             return ((double) mv.getAmount() / (double) cost.getAmount()) - 1;
+    }
+
+    /**
+     * The amounts behind {@link #getCapitalGainsOnHoldings(CostMethod)} and
+     * {@link #getCapitalGainsOnHoldingsPercent(CostMethod)}.
+     */
+    public GainOnCost getCapitalGainsOnCost(CostMethod costMethod)
+    {
+        return new GainOnCost(getCapitalGainsOnHoldings(costMethod), getCostMoney(costMethod, TaxesAndFees.INCLUDED));
     }
 
     public Money getFees()

@@ -90,6 +90,12 @@ import name.abuchen.portfolio.money.MutableMoney;
         return delta.toMoney();
     }
 
+    /** Returns the cost that {@link #getDeltaPercent()} relates the delta to. */
+    public Money getCost()
+    {
+        return cost.toMoney();
+    }
+
     public double getDeltaPercent()
     {
         if (delta.getAmount() == 0L && cost.getAmount() == 0L)
