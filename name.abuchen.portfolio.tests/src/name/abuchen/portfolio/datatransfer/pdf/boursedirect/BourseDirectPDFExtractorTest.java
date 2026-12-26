@@ -58,11 +58,11 @@ public class BourseDirectPDFExtractorTest
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(3L));
         assertThat(countBuySell(results), is(3L));
-        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
         assertThat(countAccountTransfers(results), is(0L));
         assertThat(countItemsWithFailureMessage(results), is(0L));
         assertThat(countSkippedItems(results), is(0L));
-        assertThat(results.size(), is(6));
+        assertThat(results.size(), is(7));
         new AssertImportActions().check(results, "EUR");
 
         // check security
@@ -106,6 +106,13 @@ public class BourseDirectPDFExtractorTest
                         hasNote(null), //
                         hasAmount("EUR", 886.98), hasGrossValue("EUR", 885.08), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 1.90))));
+
+        // check deposit
+        assertThat(results, hasItem(deposit( //
+                        hasDate("2024-12-10"), //
+                        hasSource("ReleveDeCompte01.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 10000.00))));
     }
 
     @Test
@@ -120,11 +127,11 @@ public class BourseDirectPDFExtractorTest
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(5L));
         assertThat(countBuySell(results), is(5L));
-        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
         assertThat(countAccountTransfers(results), is(0L));
         assertThat(countItemsWithFailureMessage(results), is(0L));
         assertThat(countSkippedItems(results), is(0L));
-        assertThat(results.size(), is(10));
+        assertThat(results.size(), is(11));
         new AssertImportActions().check(results, "EUR");
 
         // check security
@@ -196,6 +203,13 @@ public class BourseDirectPDFExtractorTest
                         hasNote(null), //
                         hasAmount("EUR", 174.18), hasGrossValue("EUR", 173.31), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.87))));
+
+        // check deposit
+        assertThat(results, hasItem(deposit( //
+                        hasDate("2025-08-05"), //
+                        hasSource("ReleveDeCompte02.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 1240.00))));
     }
 
     @Test
