@@ -228,6 +228,17 @@ Issue: https://forum.portfolio-performance.info/t/...
 2. **Format** your code (except PDF importers - manual formatting only)
 4. **Create Pull Request** via [GitHub](https://docs.github.com/en/pull-requests) or [GitHub Desktop](https://desktop.github.com/)
 
+**Changes to the User Interface:**
+
+Add screenshots before and after to the pull request when a change is visible in the user interface.
+
+- Take screenshots or recordings from the running application. Do not use mockups or rendered or generated images.
+- Show the same view with the same file and settings on `master` and on the branch. If the view is new, show it on the branch and say so.
+- For interactions such as drag and drop, resizing, hover, or keyboard navigation, add a short screen recording instead.
+- If the change can look or behave differently per platform, name the platforms you tested (Windows, macOS, Linux).
+- If the change looks different per platform or in the dark theme, show the variants you tested.
+- Do not show personal data; use a demo or test file.
+
 ## Development Guides
 
 ### PDF Importers
