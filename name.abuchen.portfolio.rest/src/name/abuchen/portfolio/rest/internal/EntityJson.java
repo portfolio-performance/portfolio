@@ -200,7 +200,7 @@ public final class EntityJson
         }
 
         json.add("valuation", toJson(position.getValuation())); //$NON-NLS-1$
-        json.add("weight", decimal(totalAssets.isZero() ? 0d : position.getShare())); //$NON-NLS-1$
+        json.add("weight", weight(totalAssets.isZero() ? 0d : position.getShare())); //$NON-NLS-1$
 
         // the value before conversion into the reporting currency; only worth
         // stating when the two differ
@@ -419,11 +419,18 @@ public final class EntityJson
     }
 
     /**
-     * Decimal places kept for a rate. Not applied to a weight: a weight can be
-     * legitimately tiny (a dust holding is a real fraction of a portfolio),
-     * where a rate that small is only ever noise.
+     * Decimal places kept for a rate - and for a weight. A weight is not noisy
+     * the way a rate is, but its seventeen digits are bytes that say nothing:
+     * 1e-8 is a millionth of a percent, and a holding below it still carries
+     * its exact {@code valuation}.
      */
     private static final int RATE_SCALE = 8;
+
+    /** a holding's fraction of total assets, at the same scale as a rate */
+    static JsonElement weight(double value)
+    {
+        return decimal(BigDecimal.valueOf(value).setScale(RATE_SCALE, RoundingMode.HALF_UP));
+    }
 
     private static Money negate(Money money)
     {
@@ -534,6 +541,20 @@ public final class EntityJson
         var note = trade.getLastTransaction().getTransaction().getNote();
         if (note != null && !note.isBlank())
             json.addProperty("note", note); //$NON-NLS-1$
+
+        // the collector matches every transaction, also those dated after the
+        // valuation date - a savings plan books ahead - while an open trade is
+        // valued at today's price: its shares and values are then those after
+        // the last of them, not the position held on valuationDate. Only the
+        // moving average cost of an open trade is today's, applied to all its
+        // shares. The application's trades view does the same; this says so,
+        // per trade, and only where it applies
+        var later = trade.getTransactions().stream()
+                        .filter(pair -> pair.getTransaction().getDateTime().toLocalDate()
+                                        .isAfter(params.valuationDate()))
+                        .count();
+        if (later > 0)
+            json.addProperty("transactionsAfterValuationDate", later); //$NON-NLS-1$
 
         return json;
     }
