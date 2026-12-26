@@ -13,7 +13,6 @@ import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.money.Money;
-import name.abuchen.portfolio.money.Values;
 
 @SuppressWarnings("nls")
 public class VDKBankNVPDFExtractor extends AbstractPDFExtractor
@@ -51,7 +50,7 @@ public class VDKBankNVPDFExtractor extends AbstractPDFExtractor
 
                         // Is type --> "verkoop" change from BUY to SELL
                         .section("type").optional() //
-                        .match("^Je (?<type>(verkoop|aankoop)) van: .*") //
+                        .match("^Je (?<type>(verkoop|aankoop)) van: .*$") //
                         .assign((t, v) -> {
                             if ("verkoop".equals(v.get("type")))
                                 t.setType(PortfolioTransaction.Type.SELL);
@@ -101,11 +100,8 @@ public class VDKBankNVPDFExtractor extends AbstractPDFExtractor
                                         section -> section //
                                                         .attributes("shares") //
                                                         .match("^Nominaal bedrag: (?<shares>[\\.,\\d]+) [A-Z]{3}$") //
-                                                        .assign((t, v) -> {
-                                                            // Percentage quotation, workaround for bonds
-                                                            var shares = asBigDecimal(v.get("shares"));
-                                                            t.setShares(Values.Share.factorize(shares.doubleValue() / 100));
-                                                        }))
+                                                        // Percentage quotation, workaround for bonds
+                                                        .assign((t, v) -> t.setShares(asBondNominal(v.get("shares")))))
 
                         .oneOf( //
                                         // @formatter:off
@@ -128,6 +124,31 @@ public class VDKBankNVPDFExtractor extends AbstractPDFExtractor
                         })
 
                         .optionalOneOf( //
+                                        // @formatter:off
+                                        // Verlopen interest:  602,19 NOK
+                                        // Totaal bedrag: 76.443,20 NOK
+                                        // Wisselkoers NOK/EUR 11,864688
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("accruedInterest", "fxGross", //
+                                                                        "termCurrency", "baseCurrency", //
+                                                                        "exchangeRate") //
+                                                        .match("^Verlopen interest:[\\s]+(?<accruedInterest>[\\.,\\d]+) [A-Z]{3}$") //
+                                                        .match("^Totaal bedrag: (?<fxGross>[\\.,\\d]+) [A-Z]{3}$") //
+                                                        .match("^Wisselkoers (?<termCurrency>[A-Z]{3})\\/(?<baseCurrency>[A-Z]{3}) (?<exchangeRate>[\\.,\\d]+)$") //
+                                                        .assign((t, v) -> {
+                                                            var rate = asExchangeRate(v);
+                                                            type.getCurrentContext().putType(rate);
+
+                                                            // The gross value includes the accrued interest
+                                                            var fxAmount = asAmount(v.get("fxGross")) //
+                                                                            + asAmount(v.get("accruedInterest"));
+                                                            var fxGross = Money.of(rate.getTermCurrency(), fxAmount);
+                                                            var gross = rate.convert(rate.getBaseCurrency(), fxGross);
+
+                                                            checkAndSetGrossUnit(gross, fxGross, t, //
+                                                                            type.getCurrentContext());
+                                                        }),
                                         // @formatter:off
                                         // Totaal bedrag: 2.298,56 USD
                                         // Wisselkoers USD/EUR 1,146626
@@ -159,6 +180,18 @@ public class VDKBankNVPDFExtractor extends AbstractPDFExtractor
                         .section("note").optional() //
                         .match("^.*Orderreferentie:(?<note>.*)$") //
                         .assign((t, v) -> t.setNote(concatenate(t.getNote(), "Ord.-Ref.: " + trim(v.get("note")), " | ")))
+
+                        // @formatter:off
+                        // Verlopen interest:  602,19 NOK
+                        // Aantal verlopen dagen: 157 / 365
+                        // @formatter:on
+                        .section("note1", "note2", "note3").optional() //
+                        .match("^(?<note1>Verlopen interest):[\\s]+(?<note3>[\\.,\\d]+ [A-Z]{3})$") //
+                        .match("^Aantal verlopen dagen: (?<note2>[\\d]+) \\/ [\\d]+$") //
+                        .assign((t, v) -> {
+                            t.setNote(concatenate(t.getNote(), v.get("note1"), " | "));
+                            t.setNote(concatenate(t.getNote(), v.get("note2") + " dagen " + v.get("note3"), " "));
+                        })
 
                         .conclude(ExtractorUtils.fixGrossValueBuySell())
 
@@ -285,10 +318,7 @@ public class VDKBankNVPDFExtractor extends AbstractPDFExtractor
                         // @formatter:on
                         .section("withHoldingTax", "currency").optional() //
                         .match("^Belgische roerende voorheffing .*: (?<withHoldingTax>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
-                        .assign((t, v) -> {
-                            if (!type.getCurrentContext().getBoolean("noTax"))
-                                processWithHoldingTaxEntries(t, v, "withHoldingTax", type);
-                        });
+                        .assign((t, v) -> processWithHoldingTaxEntries(t, v, "withHoldingTax", type));
     }
 
     private <T extends Transaction<?>> void addFeesSectionsTransaction(T transaction, DocumentType type)
