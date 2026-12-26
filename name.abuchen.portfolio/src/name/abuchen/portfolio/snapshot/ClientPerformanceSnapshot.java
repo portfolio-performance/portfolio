@@ -168,6 +168,7 @@ public class ClientPerformanceSnapshot
     private final Interval period;
     private ClientSnapshot snapshotStart;
     private ClientSnapshot snapshotEnd;
+    private final LazySecurityPerformanceSnapshot securityPerformance;
     private boolean useFifo = true;
 
     private final EnumMap<CategoryType, Category> categories = new EnumMap<>(CategoryType.class);
@@ -196,6 +197,8 @@ public class ClientPerformanceSnapshot
         this.period = period.capEnd(LocalDate.now());
         this.snapshotStart = ClientSnapshot.create(client, converter, this.period.getStart());
         this.snapshotEnd = ClientSnapshot.create(client, converter, this.period.getEnd());
+        this.securityPerformance = LazySecurityPerformanceSnapshot.create(client, converter, this.period, snapshotStart,
+                        snapshotEnd);
 
         calculate();
     }
@@ -213,6 +216,15 @@ public class ClientPerformanceSnapshot
     public ClientSnapshot getEndClientSnapshot()
     {
         return snapshotEnd;
+    }
+
+    /**
+     * Returns the performance of the individual securities for the same client
+     * and period. As for this snapshot, the period ends today at the latest.
+     */
+    public LazySecurityPerformanceSnapshot getSecurityPerformanceSnapshot()
+    {
+        return securityPerformance;
     }
 
     public List<Category> getCategories()
@@ -371,17 +383,13 @@ public class ClientPerformanceSnapshot
      */
     private void addCapitalGainsFifo()
     {
-        LazySecurityPerformanceSnapshot securityPerformance = LazySecurityPerformanceSnapshot.create(client, converter,
-                        period, snapshotStart, snapshotEnd);
-
         Category realizedCapitalGains = categories.get(CategoryType.REALIZED_CAPITAL_GAINS);
-        addCapitalGains(realizedCapitalGains, securityPerformance,
-                        record -> record.getRealizedCapitalGains(CostMethod.FIFO));
+        addCapitalGains(realizedCapitalGains, record -> record.getRealizedCapitalGains(CostMethod.FIFO));
 
         // create position for unrealized capital gains
 
         Category capitalGains = categories.get(CategoryType.CAPITAL_GAINS);
-        addCapitalGains(capitalGains, securityPerformance, record -> record.getUnrealizedCapitalGains(CostMethod.FIFO));
+        addCapitalGains(capitalGains, record -> record.getUnrealizedCapitalGains(CostMethod.FIFO));
     }
 
     /**
@@ -392,21 +400,16 @@ public class ClientPerformanceSnapshot
      */
     private void addCapitalGainsMovingAverage()
     {
-        LazySecurityPerformanceSnapshot securityPerformance = LazySecurityPerformanceSnapshot.create(client, converter,
-                        period, snapshotStart, snapshotEnd);
-
         Category realizedCapitalGains = categories.get(CategoryType.REALIZED_CAPITAL_GAINS);
-        addCapitalGains(realizedCapitalGains, securityPerformance,
-                        record -> record.getRealizedCapitalGains(CostMethod.MOVING_AVERAGE));
+        addCapitalGains(realizedCapitalGains, record -> record.getRealizedCapitalGains(CostMethod.MOVING_AVERAGE));
 
         // create position for unrealized capital gains
 
         Category capitalGains = categories.get(CategoryType.CAPITAL_GAINS);
-        addCapitalGains(capitalGains, securityPerformance,
-                        record -> record.getUnrealizedCapitalGains(CostMethod.MOVING_AVERAGE));
+        addCapitalGains(capitalGains, record -> record.getUnrealizedCapitalGains(CostMethod.MOVING_AVERAGE));
     }
 
-    private void addCapitalGains(Category category, LazySecurityPerformanceSnapshot securityPerformance,
+    private void addCapitalGains(Category category,
                     Function<LazySecurityPerformanceRecord, CapitalGainsRecord> mapper)
     {
         category.positions = securityPerformance.getRecords().stream()

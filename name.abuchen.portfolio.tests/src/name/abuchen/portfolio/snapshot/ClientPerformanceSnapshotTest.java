@@ -25,6 +25,7 @@ import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
@@ -38,6 +39,8 @@ import name.abuchen.portfolio.money.MutableMoney;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.ClientPerformanceSnapshot.Category;
 import name.abuchen.portfolio.snapshot.ClientPerformanceSnapshot.CategoryType;
+import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
+import name.abuchen.portfolio.util.Interval;
 
 @SuppressWarnings("nls")
 public class ClientPerformanceSnapshotTest
@@ -827,6 +830,49 @@ public class ClientPerformanceSnapshotTest
             assertThat(currentYear.getValue(CategoryType.FINAL_VALUE),
                             is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(1100))));
             assertEquals(untilToday.getPerformanceIRR(), currentYear.getPerformanceIRR(), 0.000001);
+        }
+    }
+
+    @Test
+    public void testSecurityPerformanceSnapshotOfPeriodExtendingIntoTheFuture()
+    {
+        var today = LocalDate.parse("2024-05-10");
+
+        try (MockedStatic<LocalDate> mockedStatic = Mockito.mockStatic(LocalDate.class, invocation -> {
+            if (invocation.getMethod().getName().equals("now"))
+                return today;
+            else
+                return invocation.callRealMethod();
+        }))
+        {
+            var client = new Client();
+
+            var security = new SecurityBuilder() //
+                            .addPrice("2024-03-11", Values.Quote.factorize(100)) //
+                            .addPrice("2024-05-10", Values.Quote.factorize(110)) //
+                            .addTo(client);
+
+            // the second purchase is after today and must be ignored
+            new PortfolioBuilder() //
+                            .buy(security, "2024-03-11", Values.Share.factorize(10), Values.Amount.factorize(1000)) //
+                            .buy(security, "2024-05-15", Values.Share.factorize(1), Values.Amount.factorize(110)) //
+                            .addTo(client);
+
+            var converter = new TestCurrencyConverter();
+            var startOfYear = LocalDate.parse("2023-12-31");
+
+            var snapshot = new ClientPerformanceSnapshot(client, converter, startOfYear,
+                            LocalDate.parse("2024-12-31"));
+
+            var actual = snapshot.getSecurityPerformanceSnapshot().getRecord(security).orElseThrow();
+            var expected = LazySecurityPerformanceSnapshot
+                            .create(client, converter, Interval.of(startOfYear, today)).getRecord(security)
+                            .orElseThrow();
+
+            assertThat(actual.getMarketValue(), is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(1100))));
+            assertEquals(0.1, actual.getCapitalGainsOnHoldingsPercent(CostMethod.FIFO), 0.000001);
+            assertEquals(0.1, actual.getTrueTimeWeightedRateOfReturn(), 0.000001);
+            assertEquals(expected.getIrr(), actual.getIrr(), 0.000001);
         }
     }
 }
