@@ -1,0 +1,94 @@
+PDFBox Version: 3.0.8
+Portfolio Performance Version: x
+System: macosx | aarch64 | 25.0.5.1+2-LTS | Azul Systems, Inc.
+-----------------------------------------
+Gern berät Sie:
+Volksbank ABC eG
+Union Investment - Kundenservice
+Telefon: 069 58998-6000
+E-Mail: service@union-investment.de
+Frau Erika Mustermann
+Herrn Max Mustermann UnionDepot Komfort: 12345678
+Musterstr. 1 Depotinhaber:
+12345 Musterstadt Erika Mustermann,
+Max Mustermann
+11. November 2024
+Abrechnung Nr. 7
+Unterdepot-Nr.: 1234567802
+Fonds: UniFavorit: Aktien ISIN: DE0008477076 Verwaltungsvergütung: 1,20 % p. a.
+Buchungs-/ Umsatzart Betrag/EUR Ausgabe- Preis/EUR Anteile
+Preisdatum aufschlag %
+Vortrag vom 08.11.2024 9,450
+11.11.2024
+08.11.2024 Fremde Gebühren *1 5,60 276,23 -0,020
+Kapitalertragsteuer -0,10
+inklusive Solidaritätszuschlag
+Auszahlung 5,50
+zu Gunsten IBAN DE12 3456 7891 2345 67XX XX
+Bestand am 11.11.2024 9,430
+*1 Die steuerpflichtigen Erträge betragen 0,36 Euro.
+Steuerübersicht per 11.11.2024
+Es liegt kein Freistellungsauftrag vor.
+Verlustverrechnungstopf für Kapitalerträge in EUR: 0,00
+gezahlte Kapitalertragsteuer in EUR: 0,10
+gezahlte Kirchensteuer in EUR: 0,00
+gezahlter Solidaritätszuschlag in EUR: 0,00
+Fortsetzung auf Seite 2
+Union Investment Service Bank AG · 60621 Frankfurt am Main
+Tel.: 069 58998-0 · E-Mail: service@union-investment.de · Internet: www.union-investment.de · Registergericht: Amtsgericht Frankfurt am Main HRB 54979
+Vorstand: Christoph Pöhlsen, Barbara Resch, Bettina Tews · Aufsichtsratsvorsitzende: Sonja Albers · Gläubiger-ID: DE81USB00000002100
+Einzahlungen: DZ BANK AG Deutsche Zentral-Genossenschaftsbank, Frankfurt am Main, IBAN: DE34 5006 0400 0000 0006 86 (BIC: GENODEFFXXX)
+Seite 2 von 2 Datenschutzfeld
+zum Schreiben vom 11. November 2024 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+UnionDepot Komfort: 12345678 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Depotinhaber: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Erika Mustermann, XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Max Mustermann XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Depotübersicht zum 11.11.2024
+Unterdepot- Fondsname/Produktname/Wertpapiername Anteil- Rücknahme-/ Depotwert
+Nr. ISIN/Ertragsverwendung bestand Verkaufspreis Währung
+Verwahrart/Lagerland Währung
+1234567801 UniFavorit: Aktien 26,340 276,23 EUR 7.275,90 EUR
+DE0008477076/ausschüttend
+Girosammelverwahrung/Bundesrepublik Deutschland
+1234567802 UniFavorit: Aktien 9,430 276,23 EUR 2.604,85 EUR
+DE0008477076/ausschüttend
+Girosammelverwahrung/Bundesrepublik Deutschland
+1234567803 UniFavorit: Aktien 3,120 276,23 EUR 861,84 EUR
+DE0008477076/ausschüttend
+Girosammelverwahrung/Bundesrepublik Deutschland
+Gesamt-Depotwert 10.742,59 EUR
+Die Bewertung von Fonds (mit Ausnahme von börsengehandelten Investmentfonds, wie "Exchange-Traded-Funds" bzw. "ETC") erfolgt zum je-
+weils letzten verfügbaren Rücknahmepreis. Bei börsengehandelten Wertpapiere wird auf den jeweiligen zuletzt verfügbaren Börsenpreis abge-
+stellt. In der Depotübersicht sind alle Anteile, bzw. Stücke enthalten, die am Tag der Erstellung dieser Abrechnung in Ihrem Depotbestand
+sind.
+In manchen Fällen weichen die Werte der Depotübersicht von der Abrechnungsübersicht ab. Das kann dann vorkommen, wenn zum Beispiel
+Fonds betroffen sind, die nicht taggleich abgerechnet werden. Das ist bei den meisten Drittfonds oder Finanzportfolioverwaltungen der Fall.
+Hier können Transaktionen zwar bereits für einen der betroffenen Fonds gebucht und abgerechnet sein, für den anderen betroffenen Fonds
+aber noch nicht. In Ihrer nächsten Depotübersicht ist die ausstehende Buchung berücksichtigt.
+Bitte überprüfen Sie, ob wir Ihre Aufträge weisungsgemäß ausgeführt haben. Bei Differenzen informieren Sie uns bitte schriftlich unverzüglich
+unter Angabe Ihrer jeweiligen 10-stelligen Unterdepot-Nummer und der Abrechnungsnummer, die Sie auf der ersten Seite der Abrechnung
+finden. Die Verkaufsunterlagen nach § 297 Abs. 5  KAGB und aktuelle Fondsinformationen erhalten Sie kostenlos bei Ihrer Bank oder im
+Internet unter www.union-investment.de.
+Ihr Beraterteam vor Ort
+Auf Wunsch steht Ihnen Ihre Beraterin oder Ihr Berater bei der Volksbank ABC eG für ein Beratungsgespräch gerne zur Verfügung.
+B ei Fragen sind wir gern für Sie da. Rufen Sie uns einfach an! Sie erreichen uns montags bis freitags zwischen 08:00 und 18:00 Uhr.
