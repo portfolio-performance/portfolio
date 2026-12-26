@@ -34,9 +34,9 @@ import name.abuchen.portfolio.util.Interval;
 public class DataSeriesCache
 {
     private final Client client;
-    private final Map<CacheKey, PerformanceIndex> cache = Collections.synchronizedMap(new HashMap<>());
 
-    private CurrencyConverter converter;
+    private volatile Map<CacheKey, PerformanceIndex> cache = Collections.synchronizedMap(new HashMap<>());
+    private volatile CurrencyConverter converter;
 
     @Inject
     public DataSeriesCache(Client client, ExchangeRateProviderFactory factory)
@@ -50,7 +50,9 @@ public class DataSeriesCache
         // the base currency might have changed
         this.converter = this.converter.with(client.getBaseCurrency());
 
-        this.cache.clear();
+        // create a new map in order to make sure that calculations that are
+        // still running do not write outdated results into the new cache
+        this.cache = Collections.synchronizedMap(new HashMap<>());
     }
 
     public PerformanceIndex lookup(DataSeries series, Interval reportingPeriod)
@@ -62,14 +64,17 @@ public class DataSeriesCache
 
         CacheKey key = new CacheKey(uuid, reportingPeriod);
 
+        // keep the map because #clear can replace it during the calculation
+        Map<CacheKey, PerformanceIndex> currentCache = this.cache;
+
         // #computeIfAbsent leads to a ConcurrentMapModificdation b/c #calculate
         // might call #lookup to calculate other cache entries
-        PerformanceIndex result = cache.get(key);
+        PerformanceIndex result = currentCache.get(key);
         if (result != null)
             return result;
 
         result = calculate(series, reportingPeriod);
-        cache.put(key, result);
+        currentCache.put(key, result);
 
         return result;
     }

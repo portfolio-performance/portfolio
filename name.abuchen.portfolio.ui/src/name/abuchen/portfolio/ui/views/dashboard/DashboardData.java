@@ -67,7 +67,6 @@ public class DashboardData
         this.factory = factory;
         this.converter = new CurrencyConverterImpl(factory, client.getBaseCurrency());
 
-        this.dataSeriesSet = new DataSeriesSet(client, preferences, DataSeries.UseCase.RETURN_VOLATILITY);
         this.dataSeriesCache = dataSeriesCache;
     }
 
@@ -121,8 +120,16 @@ public class DashboardData
         return factory;
     }
 
-    public DataSeriesSet getDataSeriesSet()
+    /**
+     * Returns the available data series. The set is created on first access
+     * after the cache has been cleared, because securities, accounts, etc. can
+     * have been added, renamed or removed.
+     */
+    public synchronized DataSeriesSet getDataSeriesSet()
     {
+        if (dataSeriesSet == null)
+            dataSeriesSet = new DataSeriesSet(client, preferences, DataSeries.UseCase.RETURN_VOLATILITY);
+
         return dataSeriesSet;
     }
 
@@ -130,6 +137,7 @@ public class DashboardData
     {
         cache.clear();
         dataSeriesCache.clear();
+        dataSeriesSet = null;
 
         clearResultCache();
 
