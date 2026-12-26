@@ -5,18 +5,31 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 import jakarta.inject.Inject;
 
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.accessibility.ACC;
+import org.eclipse.swt.accessibility.AccessibleAdapter;
+import org.eclipse.swt.accessibility.AccessibleControlAdapter;
+import org.eclipse.swt.accessibility.AccessibleControlEvent;
+import org.eclipse.swt.accessibility.AccessibleEvent;
 import org.eclipse.swt.events.MouseListener;
+import org.eclipse.swt.graphics.GC;
+import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.FormAttachment;
 import org.eclipse.swt.layout.FormLayout;
+import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.ui.forms.HyperlinkSettings;
 import org.eclipse.ui.forms.events.HyperlinkAdapter;
@@ -123,6 +136,258 @@ public class EarningsListWidget extends WidgetDelegate<Model>
         {
             this.monthOfYear = monthOfYear;
             this.sum = sum;
+        }
+    }
+
+    private record Item(Image logo, String name, String amount, Security security)
+    {
+    }
+
+    /**
+     * Paints the transactions of one month. Creating a composite with three
+     * labels for every transaction was the most expensive part of updating the
+     * widget.
+     */
+    private static final class ItemsCanvas extends Canvas
+    {
+        /** spacing between the items, same as the list layout */
+        private static final int VERTICAL_SPACING = 2;
+
+        /** gap between logo, name and amount, same as FormDataFactory */
+        private static final int HORIZONTAL_GAP = 5;
+
+        private final List<Item> items;
+        private final Consumer<Security> onNameClicked;
+
+        ItemsCanvas(Composite parent, List<Item> items, Consumer<Security> onNameClicked)
+        {
+            super(parent, SWT.DOUBLE_BUFFERED | SWT.NO_FOCUS);
+            this.items = items;
+            this.onNameClicked = onNameClicked;
+
+            setBackground(parent.getBackground());
+
+            addListener(SWT.Paint, this::paint);
+            addListener(SWT.MouseUp, this::mouseUp);
+
+            initAccessibility();
+        }
+
+        /**
+         * Exposes every transaction as a child of the canvas, as screen readers
+         * otherwise cannot navigate between the transactions. The child id is
+         * the index of the item.
+         */
+        private void initAccessibility()
+        {
+            getAccessible().addAccessibleListener(new AccessibleAdapter()
+            {
+                @Override
+                public void getName(AccessibleEvent e)
+                {
+                    if (isItem(e.childID))
+                        e.result = getAccessibleText(e.childID);
+                }
+            });
+            getAccessible().addAccessibleControlListener(new AccessibleControlAdapter()
+            {
+                @Override
+                public void getChildCount(AccessibleControlEvent e)
+                {
+                    e.detail = isItem(e.childID) ? 0 : items.size();
+                }
+
+                @Override
+                public void getChildren(AccessibleControlEvent e)
+                {
+                    if (!isItem(e.childID))
+                        e.children = IntStream.range(0, items.size()).boxed().toArray();
+                }
+
+                @Override
+                public void getChildAtPoint(AccessibleControlEvent e)
+                {
+                    Point point = toControl(e.x, e.y);
+                    int index = getClientArea().contains(point) ? indexOf(point.y) : -1;
+                    if (index >= 0)
+                        e.childID = index;
+                }
+
+                @Override
+                public void getLocation(AccessibleControlEvent e)
+                {
+                    if (!isItem(e.childID))
+                        return;
+
+                    int itemHeight = getItemHeight();
+                    Point location = toDisplay(0, e.childID * (itemHeight + VERTICAL_SPACING));
+                    e.x = location.x;
+                    e.y = location.y;
+                    e.width = getClientArea().width;
+                    e.height = itemHeight;
+                }
+
+                @Override
+                public void getRole(AccessibleControlEvent e)
+                {
+                    e.detail = isItem(e.childID) ? ACC.ROLE_LABEL : ACC.ROLE_CLIENT_AREA;
+                }
+
+                @Override
+                public void getValue(AccessibleControlEvent e)
+                {
+                    if (isItem(e.childID))
+                        e.result = getAccessibleText(e.childID);
+                }
+            });
+        }
+
+        private boolean isItem(int childID)
+        {
+            return childID >= 0 && childID < items.size();
+        }
+
+        private String getAccessibleText(int index)
+        {
+            Item item = items.get(index);
+            return item.name() + " " + item.amount(); //$NON-NLS-1$
+        }
+
+        private static int logoWidth(Item item)
+        {
+            return item.logo() != null ? item.logo().getBounds().width : 0;
+        }
+
+        private int itemHeight(GC gc)
+        {
+            int height = gc.getFontMetrics().getHeight();
+            for (Item item : items)
+            {
+                if (item.logo() != null)
+                    height = Math.max(height, item.logo().getBounds().height);
+            }
+            return height;
+        }
+
+        private int getItemHeight()
+        {
+            GC gc = new GC(this);
+            try
+            {
+                gc.setFont(getParent().getFont());
+                return itemHeight(gc);
+            }
+            finally
+            {
+                gc.dispose();
+            }
+        }
+
+        /** Returns the index of the item at the given position or -1. */
+        private int indexOf(int y)
+        {
+            if (y < 0)
+                return -1;
+
+            int itemHeight = getItemHeight();
+            int index = y / (itemHeight + VERTICAL_SPACING);
+            int offset = y % (itemHeight + VERTICAL_SPACING);
+            return index < items.size() && offset < itemHeight ? index : -1;
+        }
+
+        @Override
+        public Point computeSize(int wHint, int hHint, boolean changed)
+        {
+            GC gc = new GC(this);
+            try
+            {
+                gc.setFont(getParent().getFont());
+
+                int width = 0;
+                for (Item item : items)
+                {
+                    width = Math.max(width, logoWidth(item) + HORIZONTAL_GAP + gc.textExtent(item.name()).x
+                                    + HORIZONTAL_GAP + gc.textExtent(item.amount()).x);
+                }
+
+                int itemHeight = itemHeight(gc);
+                int height = items.size() * itemHeight + Math.max(0, items.size() - 1) * VERTICAL_SPACING;
+
+                return new Point(wHint != SWT.DEFAULT ? wHint : width, hHint != SWT.DEFAULT ? hHint : height);
+            }
+            finally
+            {
+                gc.dispose();
+            }
+        }
+
+        private void paint(Event event)
+        {
+            GC gc = event.gc;
+            Rectangle area = getClientArea();
+
+            gc.setBackground(getParent().getBackground());
+            gc.fillRectangle(area);
+
+            gc.setFont(getParent().getFont());
+            gc.setForeground(getParent().getForeground());
+
+            int itemHeight = itemHeight(gc);
+            int textHeight = gc.getFontMetrics().getHeight();
+
+            int y = 0;
+            for (Item item : items)
+            {
+                int x = 0;
+                if (item.logo() != null)
+                {
+                    Rectangle bounds = item.logo().getBounds();
+                    gc.drawImage(item.logo(), x, y + (itemHeight - bounds.height) / 2);
+                    x += bounds.width;
+                }
+                x += HORIZONTAL_GAP;
+
+                int textY = y + (itemHeight - textHeight) / 2;
+
+                int amountX = area.width - gc.textExtent(item.amount()).x;
+                gc.drawText(item.amount(), amountX, textY, true);
+
+                // like a label, the name is cut off if it does not fit
+                int nameWidth = amountX - HORIZONTAL_GAP - x;
+                if (nameWidth > 0)
+                {
+                    gc.setClipping(x, y, nameWidth, itemHeight);
+                    gc.drawText(item.name(), x, textY, true);
+                    gc.setClipping((Rectangle) null);
+                }
+
+                y += itemHeight + VERTICAL_SPACING;
+            }
+        }
+
+        private void mouseUp(Event event)
+        {
+            int index = indexOf(event.y);
+            if (index < 0)
+                return;
+
+            GC gc = new GC(this);
+            try
+            {
+                gc.setFont(getParent().getFont());
+
+                // the name area spans from the logo to the amount
+                Item item = items.get(index);
+                int nameX = logoWidth(item) + HORIZONTAL_GAP;
+                int amountX = getClientArea().width - gc.textExtent(item.amount()).x;
+
+                if (event.x >= nameX && event.x < amountX - HORIZONTAL_GAP)
+                    onNameClicked.accept(item.security());
+            }
+            finally
+            {
+                gc.dispose();
+            }
         }
     }
 
@@ -283,7 +548,7 @@ public class EarningsListWidget extends WidgetDelegate<Model>
     @Override
     public void update(Model model)
     {
-        this.labelTitle.setText(getWidget().getLabel());
+        this.labelTitle.setText(TextUtil.tooltip(getWidget().getLabel()));
         this.labelYear.setText(String.valueOf(model.getYear()));
         this.labelSum.setText(Values.Money.format(model.sum, getClient().getBaseCurrency()));
         ExpansionSetting expansion = get(ExpansionSettingConfig.class).getValue();
@@ -306,14 +571,12 @@ public class EarningsListWidget extends WidgetDelegate<Model>
             Label separator = new Label(list, SWT.SEPARATOR | SWT.HORIZONTAL);
             GridDataFactory.fillDefaults().grab(true, false).applyTo(separator);
 
-            if (collapsed[month.monthOfYear - 1])
+            if (collapsed[month.monthOfYear - 1] || month.transactions.isEmpty())
                 continue;
 
-            for (TransactionPair<AccountTransaction> tx : month.transactions)
-            {
-                Composite item = createItem(list, tx, model.grossNetType);
-                GridDataFactory.fillDefaults().grab(true, false).applyTo(item);
-            }
+            List<Item> items = month.transactions.stream().map(tx -> createItem(tx, model.grossNetType)).toList();
+            ItemsCanvas canvas = new ItemsCanvas(list, items, view::setInformationPaneInput);
+            GridDataFactory.fillDefaults().grab(true, false).applyTo(canvas);
         }
 
         list.setData(model);
@@ -364,34 +627,23 @@ public class EarningsListWidget extends WidgetDelegate<Model>
         return composite;
     }
 
-    protected Composite createItem(Composite parent, TransactionPair<AccountTransaction> pair,
-                    GrossNetType grossNetType)
+    private Item createItem(TransactionPair<AccountTransaction> pair, GrossNetType grossNetType)
     {
-        Composite composite = new Composite(parent, SWT.NONE);
-        composite.setLayout(new FormLayout());
-
         Security security = pair.getTransaction().getSecurity();
         Account account = (Account) pair.getOwner();
 
-        Label logo = new Label(composite, SWT.NONE);
-        logo.setImage(LogoManager.instance().getDefaultColumnImage(security != null ? security : account,
-                        getClient().getSettings()));
+        Image logo = LogoManager.instance().getDefaultColumnImage(security != null ? security : account,
+                        getClient().getSettings());
 
-        Label name = new Label(composite, SWT.NONE);
-        name.setText(TextUtil.tooltip(security != null ? security.getName() : account.getName()));
-        name.addListener(SWT.MouseUp, event -> view.setInformationPaneInput(pair.getTransaction().getSecurity()));
+        String name = security != null ? security.getName() : account.getName();
 
-        Label earning = new Label(composite, SWT.RIGHT);
         Money value = grossNetType == GrossNetType.GROSS ? pair.getTransaction().getGrossValue()
                         : pair.getTransaction().getMonetaryAmount();
         if (pair.getTransaction().getType().isDebit())
             value = value.multiply(-1);
-        earning.setText(Values.Money.format(value, getClient().getBaseCurrency()));
+        String amount = Values.Money.format(value, getClient().getBaseCurrency());
 
-        FormDataFactory.startingWith(logo).thenRight(name).right(new FormAttachment(earning, -5, SWT.LEFT));
-        FormDataFactory.startingWith(earning).right(new FormAttachment(100));
-
-        return composite;
+        return new Item(logo, name, amount, security);
     }
 
     @Override
