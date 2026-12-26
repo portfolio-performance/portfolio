@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -92,6 +93,14 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
      */
     private boolean doExtractBeforeEveryPageDisplay = false;
 
+    /** null or empty: the target is remembered per extractor */
+    private Supplier<String> targetPreferenceQualifier = () -> null;
+
+    // the qualifier can change before the extraction has rebuilt the dropdowns
+    private String populatedTargetKey;
+
+    private boolean isTargetSaved = false;
+
     private ExtractedItemsTable itemsTable;
     private TableViewer errorTableViewer;
 
@@ -153,6 +162,30 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     public void setDoExtractBeforeEveryPageDisplay(boolean doExtractBeforeEveryPageDisplay)
     {
         this.doExtractBeforeEveryPageDisplay = doExtractBeforeEveryPageDisplay;
+    }
+
+    public void setTargetPreferenceQualifier(Supplier<String> targetPreferenceQualifier)
+    {
+        this.targetPreferenceQualifier = Objects.requireNonNull(targetPreferenceQualifier);
+    }
+
+    /**
+     * Carries the target selected in this dialog over to the current qualifier,
+     * but only if it was selected for the previous one.
+     */
+    public void keepTargetSelection(String previousQualifier)
+    {
+        if (isTargetSaved && getTargetPreferenceKey(previousQualifier).equals(populatedTargetKey))
+        {
+            populatedTargetKey = getTargetPreferenceKey(targetPreferenceQualifier.get());
+            saveTargetSelection();
+        }
+    }
+
+    private String getTargetPreferenceKey(String qualifier)
+    {
+        return qualifier == null || qualifier.isEmpty() ? extractor.getLabel()
+                        : extractor.getLabel() + " / " + qualifier; //$NON-NLS-1$
     }
 
     public List<ExtractedEntry> getEntries()
@@ -297,6 +330,9 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         // idea: generally one type of document (i.e. from the same bank) will
         // be imported into the same account
 
+        var targetKey = getTargetPreferenceKey(targetPreferenceQualifier.get());
+        populatedTargetKey = targetKey;
+
         for (var entry : primaryAccounts.entrySet())
         {
             var currency = entry.getKey();
@@ -317,12 +353,12 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
                 }
             }
 
-            var uuid = preferences.getString(IMPORT_TARGET_ACCOUNT + extractor.getLabel() + currency);
+            var uuid = preferences.getString(IMPORT_TARGET_ACCOUNT + targetKey + currency);
 
             // previously, the preferences were stored without currency.
             // Use as fallback for the time being (changed in May 2025)
-            if (uuid.isEmpty())
-                uuid = preferences.getString(IMPORT_TARGET_ACCOUNT + extractor.getLabel());
+            if (uuid.isEmpty() && targetKey.equals(extractor.getLabel()))
+                uuid = preferences.getString(IMPORT_TARGET_ACCOUNT + targetKey);
 
             var accountUUID = uuid;
             var index = IntStream.range(0, list.size()) //
@@ -349,7 +385,7 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         if (!activePortfolios.isEmpty())
         {
             String uuid = portfolio != null ? portfolio.getUUID()
-                            : preferences.getString(IMPORT_TARGET_PORTFOLIO + extractor.getLabel());
+                            : preferences.getString(IMPORT_TARGET_PORTFOLIO + targetKey);
             // do not trigger a selection (do not use #setSelection)
             primaryPortfolio.getCombo().select(IntStream.range(0, activePortfolios.size())
                             .filter(i -> activePortfolios.get(i).getUUID().equals(uuid)).findAny().orElse(0));
@@ -464,22 +500,29 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
     @Override
     public void afterPage()
     {
+        saveTargetSelection();
+
+        preferences.setValue(IMPORT_CONVERT_BUYSELL_TO_DELIVERY + extractor.getLabel(), doConvertToDelivery());
+        preferences.setValue(IMPORT_REMOVE_DIVIDENDS + extractor.getLabel(), doRemoveDividends());
+        preferences.setValue(IMPORT_NOTES + extractor.getLabel(), doImportNotesFromSource());
+    }
+
+    private void saveTargetSelection()
+    {
         for (var entry : primaryAccounts.entrySet())
         {
             var currency = entry.getKey();
             var selectedAccount = entry.getValue().getRight().getStructuredSelection().getFirstElement();
             if (selectedAccount != null)
             {
-                preferences.setValue(IMPORT_TARGET_ACCOUNT + extractor.getLabel() + currency,
+                preferences.setValue(IMPORT_TARGET_ACCOUNT + populatedTargetKey + currency,
                                 ((Account) selectedAccount).getUUID());
             }
         }
 
-        preferences.setValue(IMPORT_TARGET_PORTFOLIO + extractor.getLabel(), getPortfolio().getUUID());
+        preferences.setValue(IMPORT_TARGET_PORTFOLIO + populatedTargetKey, getPortfolio().getUUID());
 
-        preferences.setValue(IMPORT_CONVERT_BUYSELL_TO_DELIVERY + extractor.getLabel(), doConvertToDelivery());
-        preferences.setValue(IMPORT_REMOVE_DIVIDENDS + extractor.getLabel(), doRemoveDividends());
-        preferences.setValue(IMPORT_NOTES + extractor.getLabel(), doImportNotesFromSource());
+        isTargetSaved = true;
     }
 
     public void setAccount(Account account)
