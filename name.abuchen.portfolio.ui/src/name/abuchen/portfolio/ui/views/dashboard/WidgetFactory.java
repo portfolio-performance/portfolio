@@ -510,13 +510,14 @@ public enum WidgetFactory
                                         if (ath.getValue() == null)
                                             return null;
 
+                                        // same price as used for the distance
+                                        var latest = security.getSecurityPrice(period.getEnd());
+
                                         return MessageFormat.format(Messages.TooltipAllTimeHigh, period.getDays(),
                                                         Values.Date.format(ath.getDate()),
                                                         ath.getValue() / Values.Quote.divider(),
-                                                        security.getSecurityPrice(LocalDate.now()).getValue()
-                                                                        / Values.Quote.divider(),
-                                                        Values.Date.format(security.getSecurityPrice(LocalDate.now())
-                                                                        .getDate()));
+                                                        latest.getValue() / Values.Quote.divider(),
+                                                        Values.Date.format(latest.getDate()));
                                     }) //
                                     .build()),
 

@@ -1,7 +1,5 @@
 package name.abuchen.portfolio.ui.views.dashboard.heatmap;
 
-import java.time.LocalDate;
-import java.time.Month;
 import java.util.Optional;
 import java.util.Set;
 
@@ -16,7 +14,6 @@ import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.ui.editor.PortfolioPart;
 import name.abuchen.portfolio.ui.views.dashboard.ClientFilterConfig;
 import name.abuchen.portfolio.ui.views.dashboard.DashboardData;
-import name.abuchen.portfolio.ui.views.dashboard.ReportingPeriodConfig;
 import name.abuchen.portfolio.ui.views.payments.PaymentsView;
 import name.abuchen.portfolio.ui.views.payments.PaymentsViewInput;
 import name.abuchen.portfolio.ui.views.payments.PaymentsViewModel;
@@ -65,18 +62,10 @@ public class CostHeatmapWidget extends AbstractMonthlyHeatmapWidget
         // view because the former uses "reporting periods" and the latter uses
         // "start year" (full year until today)
 
-        // correct for the case that the start day is at the last day of the
-        // year because the interval is half-open and excludes the first day
-
-        var startDate = get(ReportingPeriodConfig.class).getReportingPeriod().toInterval(LocalDate.now()).getStart();
-        int startYear = startDate.getMonth() == Month.DECEMBER && startDate.getDayOfMonth() == 31
-                        ? startDate.getYear() + 1
-                        : startDate.getYear();
-
         String clientFilterId = get(ClientFilterConfig.class).getSelectedItem().getId();
 
         part.activateView(PaymentsView.class, new PaymentsViewInput(
-                        0 /* monthly table */, startYear, Optional.of(clientFilterId), mode, true, false,
+                        0 /* monthly table */, getStartYear(), Optional.of(clientFilterId), mode, true, false,
                         CostMethod.FIFO));
     }
 

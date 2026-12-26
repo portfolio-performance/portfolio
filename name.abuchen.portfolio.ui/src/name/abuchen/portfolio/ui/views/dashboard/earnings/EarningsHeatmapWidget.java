@@ -1,6 +1,5 @@
 package name.abuchen.portfolio.ui.views.dashboard.earnings;
 
-import java.time.LocalDate;
 import java.util.Optional;
 
 import jakarta.inject.Inject;
@@ -12,7 +11,6 @@ import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.ui.editor.PortfolioPart;
 import name.abuchen.portfolio.ui.views.dashboard.ClientFilterConfig;
 import name.abuchen.portfolio.ui.views.dashboard.DashboardData;
-import name.abuchen.portfolio.ui.views.dashboard.ReportingPeriodConfig;
 import name.abuchen.portfolio.ui.views.dashboard.heatmap.AbstractMonthlyHeatmapWidget;
 import name.abuchen.portfolio.ui.views.dashboard.heatmap.HeatmapModel;
 import name.abuchen.portfolio.ui.views.payments.PaymentsView;
@@ -36,8 +34,6 @@ public class EarningsHeatmapWidget extends AbstractMonthlyHeatmapWidget
     @Override
     protected void linkActivated()
     {
-        int startYear = get(ReportingPeriodConfig.class).getReportingPeriod().toInterval(LocalDate.now()).getStart()
-                        .getYear();
         String clientFilterId = get(ClientFilterConfig.class).getSelectedItem().getId();
 
         EarningType earningsType = get(EarningTypeConfig.class).getValue();
@@ -45,7 +41,7 @@ public class EarningsHeatmapWidget extends AbstractMonthlyHeatmapWidget
         GrossNetType grossNetType = get(GrossNetTypeConfig.class).getValue();
 
         part.activateView(PaymentsView.class,
-                        new PaymentsViewInput(0 /* monthly table */, startYear, Optional.of(clientFilterId), mode,
+                        new PaymentsViewInput(0 /* monthly table */, getStartYear(), Optional.of(clientFilterId), mode,
                                         grossNetType == GrossNetType.GROSS, false, CostMethod.FIFO));
     }
 
