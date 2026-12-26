@@ -18,7 +18,12 @@ public final class Dashboard
         COUNT,
         /** collapsed state (true/false) of widgets */
         COLLAPSED,
-        FLAG_COLORED_VALUE;
+        FLAG_COLORED_VALUE,
+        /**
+         * marks a label or dashboard name that follows the UI language or was
+         * edited by the user
+         */
+        DEFAULT_LABEL;
     }
 
     public static final class Column

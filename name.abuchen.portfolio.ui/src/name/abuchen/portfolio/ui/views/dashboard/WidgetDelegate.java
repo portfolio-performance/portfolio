@@ -2,6 +2,7 @@ package name.abuchen.portfolio.ui.views.dashboard;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -82,13 +83,21 @@ public abstract class WidgetDelegate<D>
 
     public void onWidgetConfigEdited(Class<? extends WidgetConfig> type)
     {
-        if (type == DataSeriesConfig.class)
-        {
-            // construct label to indicate the data series (user can manually
-            // change the label later)
-            getWidget().setLabel(WidgetFactory.valueOf(getWidget().getType()).getLabel() + ", " //$NON-NLS-1$
-                            + get(DataSeriesConfig.class).getDataSeries().getLabel());
-        }
+        DefaultLabels.updateDataSeries(this);
+    }
+
+    /**
+     * Returns an empty string as long as the user has not selected a data
+     * series.
+     */
+    protected String getDefaultLabelSuffix()
+    {
+        if (!getWidget().getConfiguration().containsKey(Dashboard.Config.DATA_SERIES.name()))
+            return ""; //$NON-NLS-1$
+
+        return optionallyGet(DataSeriesConfig.class).map(DataSeriesConfig::getDataSeries).filter(Objects::nonNull)
+                        .map(dataSeries -> DefaultLabels.SEPARATOR + dataSeries.getLabel())
+                        .orElse(""); //$NON-NLS-1$
     }
 
     public abstract Composite createControl(Composite parent, DashboardResources resources);
