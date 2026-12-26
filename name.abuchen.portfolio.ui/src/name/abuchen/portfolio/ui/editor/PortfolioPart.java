@@ -28,6 +28,7 @@ import org.eclipse.e4.ui.model.application.ui.MDirtyable;
 import org.eclipse.e4.ui.model.application.ui.basic.MPart;
 import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.e4.ui.services.IStylingEngine;
+import org.eclipse.e4.ui.workbench.modeling.EPartService;
 import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.layout.GridDataFactory;
@@ -94,6 +95,9 @@ public class PortfolioPart implements ClientInputListener
     ClientInputFactory clientInputFactory;
 
     @Inject
+    EPartService partService;
+
+    @Inject
     private IStylingEngine stylingEngine;
 
     @PostConstruct
@@ -108,7 +112,18 @@ public class PortfolioPart implements ClientInputListener
             String filename = part.getPersistedState().get(UIConstants.PersistedState.FILENAME);
             if (filename != null)
             {
-                clientInput = clientInputFactory.lookup(new File(filename));
+                var file = new File(filename);
+                var opened = clientInputFactory.open(file,
+                                holder -> HeldFileDialog.confirm(parent.getShell(), Messages.MsgFileOpenElsewhere,
+                                                Messages.LabelOpenAnyway, file, holder));
+                if (opened.isEmpty())
+                {
+                    // the part can't be removed while it is being created
+                    parent.getDisplay().asyncExec(() -> partService.hidePart(part, true));
+                    return;
+                }
+
+                clientInput = opened.get();
                 part.getTransientData().put(ClientInput.class.getName(), clientInput);
 
                 broker.post(UIConstants.Event.File.OPENED, clientInput.getFile().getAbsolutePath());
@@ -408,6 +423,9 @@ public class PortfolioPart implements ClientInputListener
     @PreDestroy
     public void destroy()
     {
+        if (clientInput == null)
+            return;
+
         Navigation navigation = getClientInput().getNavigation();
         if (navigation != null)
             part.getPersistedState().put(UIConstants.PersistedState.VIEW,
@@ -444,7 +462,8 @@ public class PortfolioPart implements ClientInputListener
 
     public Client getClient()
     {
-        return clientInput.getClient();
+        // null until the file is chosen to open, and for good after the user cancels opening it
+        return clientInput != null ? clientInput.getClient() : null;
     }
 
     /**

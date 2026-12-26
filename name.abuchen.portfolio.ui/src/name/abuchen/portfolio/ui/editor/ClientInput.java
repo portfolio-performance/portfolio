@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.text.MessageFormat;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -43,6 +44,8 @@ import org.eclipse.swt.widgets.Shell;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.ClientFileClaim;
+import name.abuchen.portfolio.model.OpenFileMarker;
 import name.abuchen.portfolio.model.SaveFlag;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
@@ -65,8 +68,10 @@ public class ClientInput
 
     public static final String DEFAULT_RELATIVE_BACKUP_FOLDER = "backups"; //$NON-NLS-1$
 
+    private final ClientInputFactory factory;
     private String label;
     private File clientFile;
+    private final ClientFileClaim claim;
     private Client client;
 
     private Navigation navigation;
@@ -94,10 +99,12 @@ public class ClientInput
     @Preference
     private IEclipsePreferences preferences;
 
-    /* protected */ ClientInput(String label, File clientFile)
+    /* protected */ ClientInput(ClientInputFactory factory, String label, File clientFile, ClientFileClaim claim)
     {
+        this.factory = factory;
         this.label = label;
         this.clientFile = clientFile;
+        this.claim = claim;
     }
 
     /**
@@ -113,6 +120,8 @@ public class ClientInput
 
         for (Runnable runnable : disposeJobs)
             runnable.run();
+
+        claim.release();
 
         this.client = null;
         this.clientFile = null;
@@ -182,6 +191,9 @@ public class ClientInput
 
     private void setDirty(boolean isDirty, boolean recalculate)
     {
+        if (isDirty && !this.isDirty)
+            claim.retry();
+
         this.isDirty = isDirty;
         this.listeners.forEach(l -> l.onDirty(this.isDirty));
 
@@ -258,7 +270,7 @@ public class ClientInput
                 if (preferences.getBoolean(UIConstants.Preferences.CREATE_BACKUP_BEFORE_SAVING, true))
                     createBackup(clientFile, "backup"); //$NON-NLS-1$
 
-                ClientFactory.save(client, clientFile);
+                claim.save(() -> ClientFactory.save(client, clientFile));
                 storePreferences(false);
 
                 broker.post(UIConstants.Event.File.SAVED, clientFile.getAbsolutePath());
@@ -294,6 +306,9 @@ public class ClientInput
         if (localFile == null)
             return;
 
+        if (refuseIfOpenInOtherTab(shell, localFile))
+            return;
+
         char[] password = null;
 
         if (flags.contains(SaveFlag.ENCRYPTED))
@@ -309,7 +324,10 @@ public class ClientInput
         BusyIndicator.showWhile(shell.getDisplay(), () -> {
             try
             {
-                ClientFactory.saveAs(client, localFile, pwd, flags);
+                var saved = claim.moveTo(localFile.toPath(), holder -> confirmOverwrite(shell, localFile, holder),
+                                () -> ClientFactory.saveAs(client, localFile, pwd, flags));
+                if (!saved)
+                    return;
 
                 // only now: if saving fails, the next save must go to the
                 // previous file
@@ -358,10 +376,14 @@ public class ClientInput
         if (localFile == null)
             return;
 
+        if (refuseIfOpenInOtherTab(shell, localFile))
+            return;
+
         BusyIndicator.showWhile(shell.getDisplay(), () -> {
             try
             {
-                ClientFactory.exportAs(client, localFile, null, flags);
+                claim.copyTo(localFile.toPath(), holder -> confirmOverwrite(shell, localFile, holder),
+                                () -> ClientFactory.exportAs(client, localFile, null, flags));
             }
             catch (IOException e)
             {
@@ -370,6 +392,22 @@ public class ClientInput
                                 new Status(IStatus.ERROR, PortfolioPlugin.PLUGIN_ID, e.getMessage(), e));
             }
         });
+    }
+
+    private boolean refuseIfOpenInOtherTab(Shell shell, File file)
+    {
+        if (!factory.isOpenInOtherTab(this, file))
+            return false;
+
+        MessageDialog.openError(shell, Messages.LabelFileOpenElsewhere,
+                        MessageFormat.format(Messages.MsgSaveAsFileOpenInOtherTab, file.getName()));
+        return true;
+    }
+
+    private static boolean confirmOverwrite(Shell shell, File file, OpenFileMarker.Holder holder)
+    {
+        return HeldFileDialog.confirm(shell, Messages.MsgSaveAsFileOpenElsewhere, Messages.LabelOverwriteAnyway, file,
+                        holder);
     }
 
     private File pickFile(Shell shell, String extension, String fileNameProposal)

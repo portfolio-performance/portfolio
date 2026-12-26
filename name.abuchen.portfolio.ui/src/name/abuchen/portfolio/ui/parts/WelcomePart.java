@@ -19,7 +19,6 @@ import org.eclipse.e4.core.commands.EHandlerService;
 import org.eclipse.e4.core.di.annotations.Optional;
 import org.eclipse.e4.ui.css.swt.theme.IThemeEngine;
 import org.eclipse.e4.ui.di.UIEventTopic;
-import org.eclipse.e4.ui.workbench.modeling.EPartService;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
@@ -58,9 +57,6 @@ public class WelcomePart
 
     @Inject
     private EHandlerService handlerService;
-
-    @Inject
-    private EPartService partService;
 
     @Inject
     private IThemeEngine themeEngine;
@@ -261,18 +257,7 @@ public class WelcomePart
         if (target.startsWith(OPEN))
         {
             var file = target.substring(OPEN.length());
-
-            // check if file is already opened somewhere
-
-            var part = partService.getParts().stream() //
-                            .filter(p -> UIConstants.Part.PORTFOLIO.equals(p.getElementId())) //
-                            .filter(p -> file.equals(p.getPersistedState().get(UIConstants.PersistedState.FILENAME))) //
-                            .findAny();
-
-            if (part.isPresent())
-                partService.activate(part.get());
-            else
-                executeCommand(UIConstants.Command.OPEN_RECENT_FILE, UIConstants.Parameter.FILE, file);
+            executeCommand(UIConstants.Command.OPEN_RECENT_FILE, UIConstants.Parameter.FILE, file);
         }
         else if ("action:open".equals(target)) //$NON-NLS-1$
         {
