@@ -1,11 +1,15 @@
 package name.abuchen.portfolio.ui.util.viewers;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.function.Consumer;
+import java.util.function.IntFunction;
+import java.util.function.IntSupplier;
 import java.util.stream.Stream;
 
 import org.eclipse.core.runtime.Platform;
@@ -28,6 +32,8 @@ import org.eclipse.jface.viewers.TreeViewer;
 import org.eclipse.jface.viewers.TreeViewerColumn;
 import org.eclipse.jface.viewers.ViewerColumn;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.ControlListener;
+import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Composite;
@@ -35,15 +41,20 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Item;
 import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.ScrollBar;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.TableItem;
+import org.eclipse.swt.widgets.Tree;
 import org.eclipse.swt.widgets.TreeColumn;
 import org.eclipse.swt.widgets.TreeItem;
 import org.eclipse.swt.widgets.Widget;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.preferences.Experiments;
+import name.abuchen.portfolio.ui.theme.ThemePreferences;
 import name.abuchen.portfolio.ui.util.ConfigurationStore;
 import name.abuchen.portfolio.ui.util.ConfigurationStore.ConfigurationStoreOwner;
 import name.abuchen.portfolio.ui.util.ContextMenu;
@@ -159,6 +170,333 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             // labels, but not Windows
             return Platform.OS_WIN32.equals(Platform.getOS()) ? TextUtil.wordwrap(text) : text;
         }
+    }
+
+    /** Returns the label without the line break of a wrapped header, e.g. for exports. */
+    public static String getColumnLabel(Item column)
+    {
+        var label = (String) column.getData(WRAP_LABEL_KEY);
+        return label != null ? label : column.getText();
+    }
+
+    private static void reflowHeader(Item column)
+    {
+        if (column.getData(REFLOW_KEY) instanceof Runnable reflow)
+            reflow.run();
+    }
+
+    /** The reflow updates the height only if it changes a label itself. */
+    private void updateHeaderHeight()
+    {
+        if (new Experiments().isEnabled(Experiments.Feature.NOV26_WRAP_COLUMN_HEADERS))
+            WindowsHeaderWrap.update(policy.getViewer().getControl());
+    }
+
+    /**
+     * Returns the line by which a column is fitted on a double click on its divider,
+     * so that a long label keeps two lines, or null if the label cannot wrap.
+     */
+    static String headerLineToFit(Item column, Control measureControl)
+    {
+        if (!(column.getData(REFLOW_KEY) instanceof Runnable))
+            return null;
+
+        var label = (String) column.getData(WRAP_LABEL_KEY);
+        if (label == null || !label.contains(" ")) //$NON-NLS-1$
+            return null;
+
+        var gc = new GC(measureControl);
+        try
+        {
+            useHeaderFont(gc, measureControl);
+            return HeaderLabelWrap.longerLineOfBalancedSplit(label, text -> gc.textExtent(text).x);
+        }
+        finally
+        {
+            gc.dispose();
+        }
+    }
+
+    /** Returns 0 on macOS, where the measurement includes the margin, see the reflow. */
+    private static int headerLabelMargin(Control control, Item column)
+    {
+        var os = Platform.getOS();
+        if (Platform.OS_WIN32.equals(os))
+            return WindowsHeaderWrap.labelMargin(control);
+        if (Platform.OS_LINUX.equals(os))
+            return LinuxHeaderWrap.labelMargin(control, column);
+        return 0;
+    }
+
+    private static int cellMargin(Control control)
+    {
+        if (Platform.OS_LINUX.equals(Platform.getOS()))
+            return LinuxHeaderWrap.cellMargin();
+        return WindowsHeaderWrap.labelMargin(control);
+    }
+
+    /** Only GTK draws the header in another font than the control. */
+    private static void useHeaderFont(GC gc, Control control)
+    {
+        if (Platform.OS_LINUX.equals(Platform.getOS()))
+            gc.setFont(LinuxHeaderWrap.headerFont(control));
+    }
+
+    /**
+     * Widens the column until the header and all cells fit, then wraps the label. The
+     * native fit ignores the font of the cells (bold sums) and cuts off some cells
+     * with images. Cells of virtual tables are skipped, measuring would create them.
+     *
+     * @param line
+     *            the result of {@link #headerLineToFit(Item, Control)}
+     */
+    static void completeFit(Item column, Control control, String line)
+    {
+        if (column.isDisposed() || control.isDisposed())
+            return;
+
+        var needed = 0;
+
+        var gc = new GC(control);
+        try
+        {
+            var headerText = line != null ? line : getColumnLabel(column);
+            if (!headerText.isEmpty())
+            {
+                useHeaderFont(gc, control);
+                needed = gc.textExtent(headerText).x + headerLabelMargin(control, column);
+            }
+            if ((control.getStyle() & SWT.VIRTUAL) == 0)
+                needed = Math.max(needed, widestCell(column, control, gc) + cellMargin(control));
+        }
+        finally
+        {
+            gc.dispose();
+        }
+
+        if (getWidth(column) < needed)
+            setWidth(column, needed);
+
+        if (column.getData(REFLOW_KEY) instanceof Runnable reflow)
+            reflow.run();
+    }
+
+    /** Returns the width without the right margin. Trees count expanded items only. */
+    private static int widestCell(Item column, Control control, GC gc)
+    {
+        var widest = 0;
+
+        if (control instanceof Table table && column instanceof TableColumn tableColumn)
+        {
+            var index = table.indexOf(tableColumn);
+            var left = columnLeft(index, table.getColumnOrder(), table::getColumn, table.getHorizontalBar());
+            for (TableItem item : table.getItems())
+            {
+                var text = item.getText(index);
+                if (text.isEmpty())
+                    continue;
+                gc.setFont(item.getFont(index));
+                widest = Math.max(widest, item.getTextBounds(index).x - left + gc.textExtent(text).x);
+            }
+        }
+        else if (control instanceof Tree tree && column instanceof TreeColumn treeColumn)
+        {
+            var index = tree.indexOf(treeColumn);
+            var left = columnLeft(index, tree.getColumnOrder(), tree::getColumn, tree.getHorizontalBar());
+            var pending = new ArrayList<TreeItem>(Arrays.asList(tree.getItems()));
+            while (!pending.isEmpty())
+            {
+                var item = pending.remove(pending.size() - 1);
+                if (item.getExpanded())
+                    pending.addAll(Arrays.asList(item.getItems()));
+
+                var text = item.getText(index);
+                if (text.isEmpty())
+                    continue;
+                gc.setFont(item.getFont(index));
+                widest = Math.max(widest, item.getTextBounds(index).x - left + gc.textExtent(text).x);
+            }
+        }
+
+        return widest;
+    }
+
+    /** Returns the left edge of the column in the client area. */
+    private static int columnLeft(int index, int[] order, IntFunction<Item> columnAt,
+                    ScrollBar horizontalBar)
+    {
+        var left = horizontalBar != null ? -horizontalBar.getSelection() : 0;
+        for (int ii : order)
+        {
+            if (ii == index)
+                break;
+            left += getWidth(columnAt.apply(ii));
+        }
+        return left;
+    }
+
+    /**
+     * The sort indicator of GTK takes space from the label. Call after the sort
+     * column has changed to wrap the labels again and, if a line still does not fit,
+     * to widen the column by the space of the indicator.
+     */
+    static void updateSortColumn(Control control, Item previous, Item column)
+    {
+        if (previous == column || !Platform.OS_LINUX.equals(Platform.getOS())
+                        || !(column.getData(REFLOW_KEY) instanceof Runnable))
+            return;
+
+        if (previous != null && !previous.isDisposed())
+            reflowHeader(previous);
+        reflowHeader(column);
+
+        var gc = new GC(control);
+        try
+        {
+            useHeaderFont(gc, control);
+            var needed = headerLabelMargin(control, column);
+            needed += column.getText().lines().mapToInt(line -> gc.textExtent(line).x).max().orElse(0);
+
+            var width = getWidth(column);
+            if (width < needed)
+                setWidth(column, Math.min(needed, width + LinuxHeaderWrap.SORT_INDICATOR_WIDTH));
+        }
+        finally
+        {
+            gc.dispose();
+        }
+    }
+
+    static int getWidth(Item item)
+    {
+        if (item instanceof TableColumn tableColumn)
+            return tableColumn.getWidth();
+        if (!(item instanceof TreeColumn treeColumn))
+            return 0;
+
+        int width = treeColumn.getWidth();
+        if (width >= 0)
+            return width;
+
+        // on GTK a tree column that has no fixed width reports -1 (see
+        // SafeTreeColumnLayout). Never write such a value into the column
+        // configuration, but the width the layout keeps for the column
+        int storedWidth = SafeTreeColumnLayout.storedWidth(treeColumn);
+        if (storedWidth >= 0)
+            return storedWidth;
+
+        Object column = treeColumn.getData(Column.class.getName());
+        return column instanceof Column c ? c.getDefaultWidth() : 0;
+    }
+
+    private static void setWidth(Item column, int width)
+    {
+        if (column instanceof TableColumn tableColumn)
+            tableColumn.setWidth(width);
+        else if (column instanceof TreeColumn treeColumn)
+            treeColumn.setWidth(width);
+    }
+
+    /** An unknown size counts as too large: a cut off second line is worse than none. */
+    private static boolean isFontSizeSmallEnoughToWrap()
+    {
+        return ThemePreferences.getSessionFontSize().orElse(Integer.MAX_VALUE) <= MAX_FONT_SIZE_FOR_WRAP;
+    }
+
+    /**
+     * Wraps the label while it does not fit the column. The label is kept in
+     * {@link #WRAP_LABEL_KEY}, so that a later rename is wrapped, too.
+     */
+    private static void attachDynamicHeaderWrap(Item column, IntSupplier widthSupplier, Consumer<String> textSetter,
+                    Control measureControl, String fullLabel)
+    {
+        if (!new Experiments().isEnabled(Experiments.Feature.NOV26_WRAP_COLUMN_HEADERS))
+            return;
+
+        // macOS and GTK draw a label with a line break on two lines themselves
+        var os = Platform.getOS();
+        var isMac = Platform.OS_MACOSX.equals(os);
+        var isWindows = Platform.OS_WIN32.equals(os);
+        var isLinux = Platform.OS_LINUX.equals(os);
+        if (!isMac && !isWindows && !isLinux)
+            return;
+
+        // on macOS the header height is fixed, but the header inherits a larger
+        // font size configured for the table: the second line would be cut off
+        if (isMac && !isFontSizeSmallEnoughToWrap())
+            return;
+
+        // WindowsHeaderWrap does not draw labels next to an image
+        if (isWindows && column.getImage() != null)
+            return;
+
+        column.setData(WRAP_LABEL_KEY, fullLabel);
+
+        Consumer<String> setIfChanged = text -> {
+            if (!text.equals(column.getText()))
+            {
+                textSetter.accept(text);
+                WindowsHeaderWrap.update(measureControl);
+            }
+        };
+
+        Runnable reflow = () -> {
+            var label = (String) column.getData(WRAP_LABEL_KEY);
+            if (label == null)
+                label = fullLabel;
+
+            // without WindowsHeaderWrap the header cannot show a second line
+            if (!label.contains(" ") || (isWindows && WindowsHeaderWrap.hasFailed())) //$NON-NLS-1$
+            {
+                setIfChanged.accept(label);
+                return;
+            }
+
+            var gc = new GC(measureControl);
+            try
+            {
+                // on macOS the header is drawn in an 11pt font, but measured here
+                // with the 13pt font of the table: the difference makes up for the
+                // sort arrow and the padding, which SWT does not expose
+                var available = widthSupplier.getAsInt();
+                available -= headerLabelMargin(measureControl, column);
+                useHeaderFont(gc, measureControl);
+
+                if (available <= 0)
+                    return;
+
+                setIfChanged.accept(HeaderLabelWrap.wrap(label, column.getText(), available, UNWRAP_HYSTERESIS_PX,
+                                isLinux, text -> gc.textExtent(text).x));
+            }
+            finally
+            {
+                gc.dispose();
+            }
+        };
+
+        column.setData(REFLOW_KEY, reflow);
+
+        if (isWindows)
+            WindowsHeaderWrap.attach(measureControl);
+        else if (isLinux)
+        {
+            LinuxHeaderWrap.alignLines(column);
+            LinuxHeaderWrap.attach(measureControl);
+        }
+
+        if (column instanceof TableColumn tc)
+            tc.addControlListener(ControlListener.controlResizedAdapter(e -> reflow.run()));
+        else if (column instanceof TreeColumn tc)
+            tc.addControlListener(ControlListener.controlResizedAdapter(e -> reflow.run()));
+
+        reflow.run();
+
+        // the theme engine sets the font after the columns have been created and
+        // without a resize event: measure again with the final font
+        measureControl.getDisplay().asyncExec(() -> {
+            if (!column.isDisposed() && !measureControl.isDisposed())
+                reflow.run();
+        });
     }
 
     private static class TableViewerPolicy extends ViewerPolicy
@@ -291,6 +629,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 tableColumn.setText(column.getLabel());
                 tableColumn.setToolTipText(
                                 createToolTip(column.getLabel(), column.getDescription(), column.getMenuLabel()));
+                attachDynamicHeaderWrap(tableColumn, tableColumn::getWidth, tableColumn::setText, table.getTable(),
+                                column.getLabel());
             }
             else
             {
@@ -300,6 +640,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 tableColumn.setToolTipText(createToolTip(text, description, column.getMenuLabel()));
 
                 tableColumn.setData(OPTIONS_KEY, option);
+                attachDynamicHeaderWrap(tableColumn, tableColumn::getWidth, tableColumn::setText, table.getTable(),
+                                text);
             }
 
             CellLabelProvider labelProvider = column.getLabelProvider().get();
@@ -414,19 +756,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         @Override
         public int getWidth(Item col)
         {
-            int width = ((TreeColumn) col).getWidth();
-            if (width >= 0)
-                return width;
-
-            // on GTK a tree column that has no fixed width reports -1 (see
-            // SafeTreeColumnLayout). Never write such a value into the column
-            // configuration, but the width the layout keeps for the column
-            int storedWidth = SafeTreeColumnLayout.storedWidth((TreeColumn) col);
-            if (storedWidth >= 0)
-                return storedWidth;
-
-            Object column = col.getData(Column.class.getName());
-            return column instanceof Column c ? c.getDefaultWidth() : 0;
+            return ShowHideColumnHelper.getWidth(col);
         }
 
         @Override
@@ -486,6 +816,8 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 treeColumn.setText(column.getLabel());
                 treeColumn.setToolTipText(
                                 createToolTip(column.getLabel(), column.getDescription(), column.getMenuLabel()));
+                attachDynamicHeaderWrap(treeColumn, treeColumn::getWidth, treeColumn::setText, tree.getTree(),
+                                column.getLabel());
             }
             else
             {
@@ -494,6 +826,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 String description = column.getOptions().getDescription(option);
                 treeColumn.setToolTipText(createToolTip(text, description, column.getMenuLabel()));
                 treeColumn.setData(OPTIONS_KEY, option);
+                attachDynamicHeaderWrap(treeColumn, treeColumn::getWidth, treeColumn::setText, tree.getTree(), text);
             }
 
             CellLabelProvider labelProvider = column.getLabelProvider().get();
@@ -539,6 +872,10 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
     /* package */static final String OPTIONS_KEY = Column.class.getName() + "_OPTION"; //$NON-NLS-1$
     private static final String ORIGINAL_LABEL_KEY = "$original_label$"; //$NON-NLS-1$
+    private static final String WRAP_LABEL_KEY = "$wrap_label$"; //$NON-NLS-1$
+    private static final String REFLOW_KEY = "$wrap_reflow$"; //$NON-NLS-1$
+    private static final int UNWRAP_HYSTERESIS_PX = 8;
+    private static final int MAX_FONT_SIZE_FOR_WRAP = 11;
     private static final int NO_COLUMN_SELECTED = -1;
 
     private final String identifier;
@@ -782,6 +1119,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 policy.getViewer().setComparator(null);
 
             viewerColumn.dispose();
+            updateHeaderHeight();
 
             // no filler column without other columns
             policy.ensureFillerColumn();
@@ -879,6 +1217,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             // no filler column without other columns
             policy.ensureFillerColumn();
+            updateHeaderHeight();
         }
         finally
         {
@@ -980,8 +1319,12 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
                 if (item.getLabel() != null)
                 {
-                    viewerColumn.setData(ORIGINAL_LABEL_KEY, viewerColumn.getText());
+                    var cleanDefault = viewerColumn.getData(WRAP_LABEL_KEY);
+                    viewerColumn.setData(ORIGINAL_LABEL_KEY,
+                                    cleanDefault != null ? cleanDefault : viewerColumn.getText());
                     viewerColumn.setText(item.getLabel());
+                    viewerColumn.setData(WRAP_LABEL_KEY, item.getLabel());
+                    reflowHeader(viewerColumn);
                 }
             });
 
@@ -990,6 +1333,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             // the old filler column has been disposed with the old columns
             policy.ensureFillerColumn();
+            updateHeaderHeight();
         }
         finally
         {
@@ -1021,6 +1365,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 column.dispose();
 
             policy.ensureFillerColumn();
+            updateHeaderHeight();
         }
         finally
         {
@@ -1057,7 +1402,10 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             String originalLabel = (String) col.getData(ORIGINAL_LABEL_KEY);
             if (originalLabel != null)
-                item.setLabel(col.getText());
+            {
+                var wrapLabel = (String) col.getData(WRAP_LABEL_KEY);
+                item.setLabel(wrapLabel != null ? wrapLabel : col.getText());
+            }
 
             configuration.addItem(item);
         }
@@ -1098,12 +1446,14 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             return;
 
         String originalLabel = (String) widget.getData(ORIGINAL_LABEL_KEY);
+        var wrapLabel = (String) widget.getData(WRAP_LABEL_KEY);
+        var currentLabel = wrapLabel != null ? wrapLabel : widget.getText();
 
-        manager.add(new LabelOnly(originalLabel != null ? originalLabel : widget.getText()));
+        manager.add(new LabelOnly(originalLabel != null ? originalLabel : currentLabel));
 
         manager.add(new SimpleAction(Messages.MenuRenameColumn, a -> {
 
-            String oldLabel = widget.getText();
+            var oldLabel = currentLabel;
 
             InputDialog dlg = new InputDialog(Display.getCurrent().getActiveShell(), Messages.ColumnName,
                             Messages.ColumnName, oldLabel,
@@ -1113,6 +1463,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             String newLabel = dlg.getValue();
             widget.setText(newLabel);
+            widget.setData(WRAP_LABEL_KEY, newLabel);
+            reflowHeader(widget);
+            updateHeaderHeight();
 
             if (originalLabel == null)
                 widget.setData(ORIGINAL_LABEL_KEY, oldLabel);
@@ -1123,6 +1476,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             manager.add(new SimpleAction(Messages.MenuResetColumnName, a -> {
                 widget.setData(ORIGINAL_LABEL_KEY, null);
                 widget.setText(originalLabel);
+                widget.setData(WRAP_LABEL_KEY, originalLabel);
+                reflowHeader(widget);
+                updateHeaderHeight();
             }));
         }
 
