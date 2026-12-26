@@ -1,0 +1,168 @@
+PDFBox Version: 3.0.8
+Portfolio Performance Version: 0.91.0
+System: win32 | x86_64 | 21.0.5+11-LTS | Azul Systems, Inc.
+-----------------------------------------
+Tiger Brokers (Singapore) PTE.LTD.
+Address:1 Raffles Place, #35-61 One Raffles Place Tower 2, Singapore 048616.
+GST registration number:201810449W
+LgKnmz VlFVyMZt Statement Issuance Date:2026-12-23
+Statement Period:2026-06-05 - 2026-12-23
+Account Information
+Account Address Account Category Base Currency
+07114561 HrYlCdrqF -HrYlCdrqF HrYlCdrqF . 130 / HRPiJ 2 RE UCnsBa IJHZgz 24583 Cash USD
+Account Overview
+Cash Stock Funds in Transit Interest Accruals Dividend Accruals Total
+Beginning Of The Period 149.69 69,443.48 0.00 0.00 0.00 69,593.17
+End Of The Period 483.33 64,848.43 0.00 0.00 90.67 65,422.43
+Short Stock Collateral(Base Currency): 0.00 USD
+Short Stock Margin(Base Currency): 0.00 USD
+Option Margin(Base Currency): 0.00 USD
+Note: 
+1. The cash column shows the balance excluding funds in the futures segment and reflects only other cash balances.
+2. Futures column = Total futures equity (incl. cash).
+Cash Report
+This statement also serves as a Tax Invoice for GST purpose. 1/6
+Tiger Brokers (Singapore) PTE.LTD.
+Cash Report
+Currency: USD
+Total Securities
+Starting Cash 149.69 149.69
+Dividends 392.51 392.51
+Withholding Tax -58.87 -58.87
+Ending Cash 483.33 483.33
+Ending Settled Cash 483.33 483.33
+Notes:
+1. Net Trades:
+Sales: Cash received from selling securities
+Purchases: Cash paid for buying securities
+2. Other Fees: Including IPO fees, withdraw fees, bond custody fees and other expenses.
+3. Futures are traded on margin; therefore, changes in futures positions are not shown in this module.
+4. Withholding Tax: This refers to the tax automatically deducted from the cash dividends you receive from stocks or funds, in accordance with applicable tax rates.
+Holdings
+Stock
+Symbol Quantity Multiplier Cost Price Close Price Value Unrealized P&L (Excluding Fees) Unrealized P&L (Including Fees) Initial Margin Maint Margin Currency
+Invesco QQQ
+54 1.0 334.8934944 677.26000 36,572.04 18,496.35 18,487.79 0.00 0.00 USD
+(QQQ)
+Vanguard S&P 500 ETF
+25 1.0 391.4812000 675.39000 16,884.75 7,102.05 7,097.72 0.00 0.00 USD
+(VOO)
+Vanguard Total World Stock ETF
+This statement also serves as a Tax Invoice for GST purpose. 2/6
+Tiger Brokers (Singapore) PTE.LTD.
+Symbol Quantity Multiplier Cost Price Close Price Value Unrealized P&L (Excluding Fees) Unrealized P&L (Including Fees) Initial Margin Maint Margin Currency
+(VT) 76 1.0 99.6179842 149.89000 11,391.64 3,831.00 3,820.67 0.00 0.00 USD
+Total(In Base) 155 64,848.43 29,429.40 29,406.18 0.00 0.00 USD
+Note:
+1. The multiplier represents the fixed number used to calculate the total contract value by multiplying it with the price of the underlying asset in equity options or futures trading.
+2. For certain private funds, the end-of-period market value includes estimated adjustments for Equalization to smooth the calculation of performance fees or allocations.
+Dividends
+Date Product Symbol Dividend Reinvestment Quantity/Gross Rate Phase Record Payment Cash Shares Fees & Tax Net Cash Currency
+Plan Date Date Dividends Value
+Vanguard Total World Stock Quantity: 76
+2026-06- 2026-06- 2026-06- Dividend tax: 
+Stock ETF Gross Rate: 0.562700 Paid 42.77 0 36.36 USD
+23 18 23 6.41
+(VT) /Share
+Quantity: 54
+2026-07- Invesco QQQ 2026-06- 2026-07- Dividend tax: 
+Stock Gross Rate: 0.813490 Paid 43.93 0 37.34 USD
+10 (QQQ) 22 10 6.59
+/Share
+Quantity: 25
+2026-06- Vanguard S&P 500 ETF 2026-06- 2026-06- Dividend tax: 
+Stock Gross Rate: 1.962200 Paid 49.05 0 41.69 USD
+30 (VOO) 26 30 7.36
+/Share
+Vanguard Total World Stock Quantity: 76
+2026-09- Dividend tax: 
+Stock ETF Gross Rate: 0.408400 Paid 31.04 0 26.38 USD
+22 4.66
+(VT) /Share
+Quantity: 54
+2026-10- Invesco QQQ Dividend tax: 
+Stock Gross Rate: 0.751430 Paid 40.58 0 34.49 USD
+08 (QQQ) 6.09
+/Share
+Quantity: 25
+2026-09- Vanguard S&P 500 ETF Dividend tax: 
+Stock Gross Rate: 1.822600 Paid 45.56 0 38.73 USD
+30 (VOO) 6.83
+/Share
+This statement also serves as a Tax Invoice for GST purpose. 3/6
+Tiger Brokers (Singapore) PTE.LTD.
+Dividend Reinvestment Record Payment Cash Net Cash 
+Date Product Symbol Quantity/Gross Rate Phase Shares Fees & Tax Currency
+Plan Date Date Dividends Value
+Vanguard Total World Stock Quantity: 76
+2026-12- 2026-12- 2026-12- Dividend tax: 
+Stock ETF Gross Rate: 1.164200 Paid 88.48 0 75.21 USD
+22 18 22 13.27
+(VT) /Share
+Quantity: 54
+2026-12- Invesco QQQ Dividend Accruals 2026-12- 2027-01- Dividend tax: 
+Stock Gross Rate: 0.794080 42.88 0 36.45 USD
+21 (QQQ) Cash Increase 21 11 6.43
+/Share
+Quantity: 25
+2026-12- Vanguard S&P 500 ETF 2026-12- 2026-12- Dividend tax: 
+Stock Gross Rate: 2.043900 Paid 51.10 0 43.44 USD
+23 (VOO) 21 23 7.66
+/Share
+Quantity: 54
+2026-12- Invesco QQQ Dividend Accruals 2026-12- 2027-01- Dividend tax: 
+Stock Gross Rate: 1.181210 63.79 0 54.22 USD
+21 (QQQ) Cash Increase 21 11 9.57
+/Share
+90.67/333.
+Total(In Base) Accruals/Paid USD
+64
+Notes: Accrued Dividends refers to the expected amount of cash or number of shares you will receive after a company announces a dividend. Before the payment is made, the amount or shares will appear as “accrued.” Once the dividend is officially distributed, the cash will be 
+credited to your account balance, or the shares will be added to your holdings.
+Financial Instrument Information
+Stock
+Symbol Issuer Description Multiplier Expiry Strike Right
+QQQ Invesco QQQ 1
+VOO Vanguard S&P 500 ETF 1
+VT Vanguard Total World Stock ETF 1
+This statement also serves as a Tax Invoice for GST purpose. 4/6
+Tiger Brokers (Singapore) PTE.LTD.
+Base Currency Exchange Rate
+Date 2026-12-23
+USD 1
+AUD 0.65050
+CAD 0.69604
+CHF 1.15544
+CNH 0.14903
+EUR 1.06760
+GBP 1.27500
+HKD 0.12763
+IDR 0.00005
+JPY 0.00618
+KRW 0.00075
+MXN 0.05028
+MYR 0.23981
+NOK 0.10048
+NZD 0.53755
+PLN 0.24096
+SEK 0.09513
+SGD 0.76860
+This statement also serves as a Tax Invoice for GST purpose. 5/6
+Tiger Brokers (Singapore) PTE.LTD.
+Date 2026-12-23
+TRY 0.01942
+Note: You can refer to the USD index table to view the exchange rate information as of the report cutoff date, with USD as the quote currency.
+Notes:
+1. Please examine the details in the monthly statement and promptly report any inaccuracy or discrepancy found to service@tigerbrokers.com.sg within 14 calendar days from the date of the statement. All the above details shall be deemed 
+correct and conclusive if no written notice of objection is received by us within 14 days from the date of the monthly statement.
+2. Tiger Brokers (Singapore) Pte Ltd is a member of Financial Institutions Dispute Resolution Centre (FIDReC), which is an independent and impartial institution specialising in the resolution of disputes between financial institutions and 
+consumers. Unresolved issues can also be brought up to FIDReC at www.fidrec.com.sg for mediation.
+3. Information on our fees can be found at https://www.tigerbrokers.com.sg/commissions/fees
+4. Information regarding your account can be found in the Terms and Conditions at https://www.tigerbrokers.com.sg/info/terms-n-conditions
+5. Customer money and assets are deposited in trust and held in custody, respectively in accordance with the Securities and Futures (Licensing and Conduct of Business) Regulations, governing the protection of client money and assets.;
+[1] TIGER BROKERS (HK) GLOBAL LIMITED AS THE PRINCIPAL
+TIGER BROKERS (SINGAPORE) PTE. LTD.
++65 6331 2277
+WhatsApp +65 6331 2277
+service@tigerbrokers.com.sg
+This statement also serves as a Tax Invoice for GST purpose. 6/6
