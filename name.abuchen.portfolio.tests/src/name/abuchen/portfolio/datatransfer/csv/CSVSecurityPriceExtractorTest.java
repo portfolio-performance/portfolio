@@ -5,6 +5,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.collection.IsEmptyCollection.empty;
 
+import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,6 +13,7 @@ import java.util.List;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.Extractor.Item;
 import name.abuchen.portfolio.datatransfer.Extractor.SecurityItem;
 import name.abuchen.portfolio.model.Security;
@@ -43,6 +45,21 @@ public class CSVSecurityPriceExtractorTest
     }
 
     @Test
+    public void testDateWithTrailingSpace()
+    {
+        CSVExtractor extractor = new CSVSecurityPriceExtractor();
+
+        // the import of historical quotes does not trim the row
+        List<Exception> errors = new ArrayList<>();
+        List<Item> results = extractor.extract(0, Arrays.<String[]>asList( //
+                        new String[] { "2015-01-01 ", "14.20" }), buildField2Column(extractor), errors);
+
+        assertThat(errors, empty());
+        Security security = results.stream().filter(i -> i instanceof SecurityItem).findAny().get().getSecurity();
+        assertThat(security.getPrices().get(0).getDate(), is(LocalDate.parse("2015-01-01")));
+    }
+
+    @Test
     public void testErrorIfDateIsMissing()
     {
         CSVExtractor extractor = new CSVSecurityPriceExtractor();
@@ -66,5 +83,24 @@ public class CSVSecurityPriceExtractorTest
 
         assertThat(errors.size(), is(1));
         assertThat(results, empty());
+    }
+
+    @Test
+    public void testErrorsNameTheLineOfTheFile()
+    {
+        CSVExtractor extractor = new CSVSecurityPriceExtractor();
+
+        List<Exception> errors = new ArrayList<>();
+        List<Item> results = extractor.extract(List.of(2, 5), Arrays.<String[]>asList( //
+                        new String[] { "2015-01-01", "14.20" }, new String[] { "2015-02-31", "15.20" }),
+                        buildField2Column(extractor), errors);
+
+        assertThat(results.size(), is(1));
+        assertThat(results.get(0).getSecurity().getPrices().size(), is(1));
+
+        var cause = errors.get(0).getCause().getMessage();
+        assertThat(errors.size(), is(1));
+        assertThat(errors.get(0).getMessage(),
+                        is(MessageFormat.format(Messages.CSVLineXwithMsgY, 5, cause, "[2015-02-31, 15.20]")));
     }
 }

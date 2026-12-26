@@ -103,7 +103,8 @@ public class SecurityListView extends AbstractFinanceView
                     FileDialog fileDialog = new FileDialog(Display.getDefault().getActiveShell(), SWT.OPEN);
                     fileDialog.setFilterNames(
                                     new String[] { Messages.CSVImportLabelFileCSV, Messages.CSVImportLabelFileAll });
-                    fileDialog.setFilterExtensions(new String[] { "*.csv;*.CSV", "*.*" }); //$NON-NLS-1$ //$NON-NLS-2$
+                    // GTK matches the file name case sensitive
+                    fileDialog.setFilterExtensions(new String[] { "*.csv;*.CSV;*.Csv", "*.*" }); //$NON-NLS-1$ //$NON-NLS-2$
                     String fileName = fileDialog.open();
 
                     if (fileName == null)

@@ -23,7 +23,6 @@ import name.abuchen.portfolio.model.PortfolioTransaction.Type;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction.Unit;
-import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.Money;
 
 /* package */class CSVPortfolioTransactionExtractor extends BaseCSVExtractor
@@ -68,16 +67,16 @@ import name.abuchen.portfolio.money.Money;
         // of the security to be created
 
         // check if we have a security
-        var security = getSecurity(rawValues, field2column, s -> {
-            var currency = getText(FieldCode.CURRENCY_GROSS, rawValues, field2column);
-            if (currency == null || currency.isEmpty())
-                currency = getText(FieldCode.CURRENCY, rawValues, field2column);
+        var currencyField = getText(FieldCode.CURRENCY_GROSS, rawValues, field2column) != null
+                        ? FieldCode.CURRENCY_GROSS
+                        : FieldCode.CURRENCY;
+        var currencyCode = getText(currencyField, rawValues, field2column) != null
+                        ? getCurrencyCode(currencyField, rawValues, field2column)
+                        : null;
 
-            if (currency != null)
-            {
-                var unit = CurrencyUnit.getInstance(currency.trim());
-                s.setCurrencyCode(unit == null ? getClient().getBaseCurrency() : unit.getCurrencyCode());
-            }
+        var security = getSecurity(rawValues, field2column, s -> {
+            if (currencyCode != null)
+                s.setCurrencyCode(currencyCode);
         });
 
         if (security == null)

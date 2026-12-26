@@ -4,6 +4,7 @@ import java.io.File;
 import java.nio.charset.Charset;
 import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.UnsupportedCharsetException;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.List;
 import jakarta.inject.Inject;
 
 import org.eclipse.e4.ui.services.IStylingEngine;
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.wizard.Wizard;
 import org.eclipse.swt.graphics.Image;
@@ -60,6 +62,8 @@ public class CSVImportWizard extends Wizard
             return this.importer.createItems(errors);
         }
     }
+
+    private static final int MAX_REPORTED_ERRORS = 10;
 
     /* package */static final String REVIEW_PAGE_ID = "reviewitems"; //$NON-NLS-1$
 
@@ -222,7 +226,11 @@ public class CSVImportWizard extends Wizard
     {
         Security security = target != null ? target : selectSecurityPage.getSelectedSecurity();
 
-        List<Item> imported = importer.createItems(new ArrayList<>());
+        List<Exception> errors = new ArrayList<>();
+        List<Item> imported = importer.createItems(errors);
+        if (!errors.isEmpty())
+            showSkippedQuotes(errors);
+
         if (imported.isEmpty())
             return false; // No valid quotes could be parsed.
 
@@ -235,5 +243,17 @@ public class CSVImportWizard extends Wizard
                 isDirty = true;
         }
         return isDirty;
+    }
+
+    private void showSkippedQuotes(List<Exception> errors)
+    {
+        var message = new StringBuilder(MessageFormat.format(Messages.CSVImportQuotesSkipped, errors.size()));
+        message.append("\n"); //$NON-NLS-1$
+        errors.stream().limit(MAX_REPORTED_ERRORS)
+                        .forEach(e -> message.append("\n").append(e.getMessage())); //$NON-NLS-1$
+        if (errors.size() > MAX_REPORTED_ERRORS)
+            message.append("\n\u2026"); //$NON-NLS-1$
+
+        MessageDialog.openWarning(getShell(), Messages.CSVImportWizardTitle, message.toString());
     }
 }
