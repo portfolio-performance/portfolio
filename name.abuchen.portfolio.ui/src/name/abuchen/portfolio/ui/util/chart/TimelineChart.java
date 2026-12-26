@@ -5,8 +5,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import org.eclipse.jface.action.IMenuManager;
@@ -308,25 +310,36 @@ public class TimelineChart extends Chart // NOSONAR
         LocalDate start = LocalDate.ofEpochDay((long) range.lower);
         LocalDate end = LocalDate.ofEpochDay((long) range.upper);
         long days = ChronoUnit.DAYS.between(start, end);
-        double dayWidth = Math.ceil((eventNonTradingDay.width) / (days - 1d));
+        long upper = (long) range.upper;
+
+        // the size of the paint event is only the damaged area
+        var plotArea = ((Composite) getPlotArea().getControl()).getClientArea();
+
+        double dayWidth = Math.ceil(plotArea.width / Math.max(1d, days - 1d));
         int markerWidthXLeft = (int) (dayWidth / 2);
-        ArrayList<LocalDate> nonTradingDayDates = new ArrayList<>();
+
+        Set<Long> nonTradingDayEpochDays = new HashSet<>();
         for (NonTradingDayMarker marker : nonTradingDayMarkers)
-        {
-            nonTradingDayDates.add(marker.date);
-        }
+            nonTradingDayEpochDays.add(marker.getEpochDay());
+
         for (NonTradingDayMarker marker : nonTradingDayMarkers)
         {
             int x = xAxis.getPixelCoordinate(marker.getEpochDay());
+
+            // markers are sorted by date; a bar starts half a day left of x
+            if (x - markerWidthXLeft > plotArea.width)
+                break;
+
+            if (nonTradingDayEpochDays.contains(marker.getEpochDay() - 1))
+                continue;
+
             double barWidth = 0;
-            for (LocalDate date = marker.date; date.isBefore(end); date = date.plusDays(1))
+            for (long epochDay = marker.getEpochDay(); epochDay < upper; epochDay++)
             {
-                if (!nonTradingDayDates.contains(date))
+                if (!nonTradingDayEpochDays.contains(epochDay))
                     break;
                 barWidth = barWidth + dayWidth;
             }
-            if (nonTradingDayDates.contains(marker.date.minusDays(1)))
-                continue;
 
             if (barWidth < 3)
                 barWidth = 3;
@@ -334,7 +347,7 @@ public class TimelineChart extends Chart // NOSONAR
             eventNonTradingDay.gc.setLineWidth(0);
             eventNonTradingDay.gc.setAlpha(100);
             eventNonTradingDay.gc.fillRectangle(x - markerWidthXLeft, 25, (int) barWidth,
-                            eventNonTradingDay.height - 25);
+                            plotArea.height - 25);
             eventNonTradingDay.gc.setBackgroundPattern(null);
             eventNonTradingDay.gc.setAlpha(255); // Dirty fix to avoid that the
                                                  // whole chart is adjusted
