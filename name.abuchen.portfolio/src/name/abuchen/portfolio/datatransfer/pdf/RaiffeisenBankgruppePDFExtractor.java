@@ -5,6 +5,7 @@ import static name.abuchen.portfolio.util.TextUtil.concatenate;
 import static name.abuchen.portfolio.util.TextUtil.trim;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -1044,9 +1045,9 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
                         // 07.11. 07.11. Entgelt/Auslagen                                                      1,25 S
                         // 19.02. 07.11. Storno Entgelt SEPA Basisla                                                     1,25 H
                         // @formatter:on
-                        .section("bookingMonth", "day", "month", "note", "amount", "type") //
+                        .section("bookingDay", "bookingMonth", "day", "month", "note", "amount", "type") //
                         .documentContext("currency", "nr", "year") //
-                        .match("^[\\d]{2}\\.(?<bookingMonth>[\\d]{2})\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. (?<note>Entgelt\\/Auslagen|Storno Entgelt) (.* )?(?<amount>[\\.,\\d]+) (?<type>[SH])$") //
+                        .match("^(?<bookingDay>[\\d]{2})\\.(?<bookingMonth>[\\d]{2})\\. (?<day>[\\d]{2})\\.(?<month>[\\d]{2})\\. (?<note>Entgelt\\/Auslagen|Storno Entgelt) (.* )?(?<amount>[\\.,\\d]+) (?<type>[SH])$") //
                         .assign((t, v) -> {
                             // @formatter:off
                             // Is type --> "H" change from FEES to FEES_REFUND
@@ -1058,7 +1059,8 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
 
                             // A refund is booked with the value date of the
                             // original fee, which can be in the previous year
-                            if (Integer.parseInt(v.get("month")) - Integer.parseInt(v.get("bookingMonth")) > 6)
+                            if (t.getType() == AccountTransaction.Type.FEES_REFUND && t.getDateTime()
+                                            .isAfter(asStatementDate(v, v.get("bookingDay"), v.get("bookingMonth"))))
                                 t.setDateTime(t.getDateTime().minusYears(1));
 
                             t.setCurrencyCode(v.get("currency"));
@@ -1642,18 +1644,22 @@ public class RaiffeisenBankgruppePDFExtractor extends AbstractPDFExtractor
      */
     private void dateTranactionHelper(AccountTransaction t, ParsedData v)
     {
+        t.setDateTime(asStatementDate(v, v.get("day"), v.get("month")));
+    }
+
+    private LocalDateTime asStatementDate(ParsedData v, String day, String month)
+    {
         final var SPECIAL_NR = "01";
         final var THRESHOLD_MONTH = 3;
 
         var nr = v.get("nr");
-        var month = Integer.parseInt(v.get("month"));
         var year = Integer.parseInt(v.get("year"));
 
-        if (SPECIAL_NR.equals(nr) && month < THRESHOLD_MONTH)
+        if (SPECIAL_NR.equals(nr) && Integer.parseInt(month) < THRESHOLD_MONTH)
         {
             year++;
         }
 
-        t.setDateTime(asDate(v.get("day") + "." + v.get("month") + "." + year));
+        return asDate(day + "." + month + "." + year);
     }
 }
