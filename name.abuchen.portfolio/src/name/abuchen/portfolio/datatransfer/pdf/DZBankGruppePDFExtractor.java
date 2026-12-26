@@ -470,6 +470,8 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                 }
             }
 
+            context.put("baseCurrency", asCurrencyCode(baseCurrency));
+
             // Create patter of security names
             for (String[] security : securityList)
             {
@@ -578,6 +580,12 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // 16.05.2022 Kauf aus Zulage*1 26,79
         // Anlage 26,79 5,00 309,59 0,087
         //
+        // 25.02.2025
+        // 24.02.2025 Erstattung von Zahlungen Dritter 17,54
+        // Nach Abzug von Abgeltungsteuer,
+        // Solidaritätszuschlag und ggfs. Kirchensteuer
+        // Anlage 17,54 0,00 281,60 0,062
+        //
         // 19.11.2020 Verkauf *1 18.103,67 63,38 -285,637
         //
         // 07.01.2026
@@ -585,6 +593,19 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // Kapitalertragsteuer -1,01
         // inklusive Solidaritätszuschlag
         // Auszahlung 198,99
+        //
+        // 11.11.2024
+        // 08.11.2024 Fremde Gebühren *1 5,60 276,23 -0,020
+        // Kapitalertragsteuer -0,10
+        // inklusive Solidaritätszuschlag
+        // Auszahlung 5,50
+        //
+        // 24.12.2024
+        // 20.12.2024 Verkauf *1 73,35 276,80 -0,265
+        // Servicegebühr -71,70
+        //  inklusive 19,00 % Mehrwertsteuer
+        // Kapitalertragsteuer -1,65
+        // inklusive Solidaritätszuschlag
         //
         // 27.11.2017
         // 2 4.11.2017 Wiederanlage 94,78 0,00 142,61 0,665
@@ -594,7 +615,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         Transaction<BuySellEntry> pdfTransaction1 = new Transaction<>();
         pdfTransaction1.subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY));
 
-        Block firstRelevantLine1 = new Block("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} (Kauf|Wiederanlage|Verkauf|Anlage) .*$");
+        Block firstRelevantLine1 = new Block("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} (Kauf|Wiederanlage|Verkauf|Fremde Gebühren|Erstattung von Zahlungen Dritter|Anlage) .*$");
         type.addBlock(firstRelevantLine1);
         firstRelevantLine1.set(pdfTransaction1);
 
@@ -602,7 +623,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                 .oneOf(
                             section -> section
                                     .attributes("date", "amount", "shares")
-                                    .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) Kauf( aus Zulage\\*[\\d]+)? (?<amount>[\\.,\\d]+)$")
+                                    .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) (Kauf( aus Zulage\\*[\\d]+)?|Erstattung von Zahlungen Dritter) (?<amount>[\\.,\\d]+)$")
                                     .match("^([\\s]+)?Anlage [\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+ (?<shares>[\\.,\\d]+)$")
                                     .assign((t, v) -> {
                                         Map<String, String> context = type.getCurrentContext();
@@ -624,9 +645,35 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                             ,
                             section -> section
                                     .attributes("date", "shares", "amount")
-                                    .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) Verkauf \\*[\\d]+ [\\.,\\d]+ [\\.,\\d]+ \\-(?<shares>[\\.,\\d]+)$")
+                                    .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) (Verkauf|Fremde Gebühren) \\*[\\d]+ [\\.,\\d]+ [\\.,\\d]+ \\-(?<shares>[\\.,\\d]+)$")
                                     .match("^Kapitalertragsteuer \\-[\\.,\\d]+$")
                                     .match("^Auszahlung (?<amount>[\\.,\\d]+)$")
+                                    .assign((t, v) -> {
+                                        Map<String, String> context = type.getCurrentContext();
+
+                                        // We switch to SELL
+                                        t.setType(PortfolioTransaction.Type.SELL);
+
+                                        Security securityData = getSecurity(context, v.getStartLineNumber());
+                                        if (securityData != null)
+                                        {
+                                            v.put("name", securityData.getName());
+                                            v.put("isin", securityData.getIsin());
+                                            v.put("currency", asCurrencyCode(securityData.getCurrency()));
+                                        }
+                                        t.setSecurity(getOrCreateSecurity(v));
+
+                                        t.setDate(asDate(stripBlanks(v.get("date"))));
+                                        t.setShares(asShares(v.get("shares")));
+                                        t.setCurrencyCode(asCurrencyCode(context.get("baseCurrency")));
+                                        t.setAmount(asAmount(v.get("amount")));
+                                    })
+                            ,
+                            // The proceeds after taxes pay the service fee
+                            section -> section
+                                    .attributes("date", "shares", "amount")
+                                    .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) Verkauf \\*[\\d]+ [\\.,\\d]+ [\\.,\\d]+ \\-(?<shares>[\\.,\\d]+)$")
+                                    .match("^Servicegebühr \\-(?<amount>[\\.,\\d]+)$")
                                     .assign((t, v) -> {
                                         Map<String, String> context = type.getCurrentContext();
 
@@ -745,6 +792,20 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                 // @formatter:on
                 .section("note").optional()
                 .match("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} (?<note>Kauf aus Zulage)\\*[\\d]+ [\\.,\\d]+$")
+                .assign((t, v) -> t.setNote(v.get("note")))
+
+                // @formatter:off
+                // 24.02.2025 Erstattung von Zahlungen Dritter 17,54
+                // @formatter:on
+                .section("note").optional()
+                .match("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} (?<note>Erstattung von Zahlungen Dritter) [\\.,\\d]+$")
+                .assign((t, v) -> t.setNote(v.get("note")))
+
+                // @formatter:off
+                // 08.11.2024 Fremde Gebühren *1 5,60 276,23 -0,020
+                // @formatter:on
+                .section("note").optional()
+                .match("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} (?<note>Fremde Gebühren) \\*[\\d]+ [\\.,\\d]+ [\\.,\\d]+ \\-[\\.,\\d]+$")
                 .assign((t, v) -> t.setNote(v.get("note")))
 
                 .wrap(t -> {
@@ -1021,6 +1082,96 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                         return new TransactionItem(t);
                     return null;
                 });
+
+        // @formatter:off
+        // Shares are sold to pay fees. The sale is imported above, the proceeds
+        // after taxes are the fees.
+        //
+        // Third-party fees, e.g. for a returned direct debit:
+        //
+        // 08.11.2024 Fremde Gebühren *1 5,60 276,23 -0,020
+        // Kapitalertragsteuer -0,10
+        // inklusive Solidaritätszuschlag
+        // Auszahlung 5,50
+        //
+        // Service fee:
+        //
+        // 20.12.2024 Verkauf *1 73,35 276,80 -0,265
+        // Servicegebühr -71,70
+        //  inklusive 19,00 % Mehrwertsteuer
+        // Kapitalertragsteuer -1,65
+        // @formatter:on
+        Transaction<AccountTransaction> pdfTransaction8 = new Transaction<>();
+        pdfTransaction8.subject(() -> new AccountTransaction(AccountTransaction.Type.FEES));
+
+        Block firstRelevantLine8 = new Block("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} (Verkauf|Fremde Gebühren) .*$");
+        type.addBlock(firstRelevantLine8);
+        firstRelevantLine8.set(pdfTransaction8);
+
+        pdfTransaction8
+                .optionalOneOf(
+                            section -> section
+                                    .attributes("date", "note", "amount")
+                                    .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) (?<note>Fremde Gebühren) .*$")
+                                    .match("^Auszahlung (?<amount>[\\.,\\d]+)$")
+                                    .assign((t, v) -> {
+                                        Map<String, String> context = type.getCurrentContext();
+
+                                        t.setDateTime(asDate(stripBlanks(v.get("date"))));
+                                        t.setAmount(asAmount(v.get("amount")));
+                                        t.setCurrencyCode(asCurrencyCode(context.get("baseCurrency")));
+                                        t.setNote(v.get("note"));
+                                    })
+                            ,
+                            section -> section
+                                    .attributes("date", "note", "amount")
+                                    .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) Verkauf .*$")
+                                    .match("^(?<note>Servicegebühr) \\-(?<amount>[\\.,\\d]+)$")
+                                    .assign((t, v) -> {
+                                        Map<String, String> context = type.getCurrentContext();
+
+                                        t.setDateTime(asDate(stripBlanks(v.get("date"))));
+                                        t.setAmount(asAmount(v.get("amount")));
+                                        t.setCurrencyCode(asCurrencyCode(context.get("baseCurrency")));
+                                        t.setNote(v.get("note"));
+                                    })
+                        )
+
+                .wrap(t -> {
+                    if (t.getCurrencyCode() != null && t.getAmount() != 0)
+                        return new TransactionItem(t);
+                    return null;
+                });
+
+        // @formatter:off
+        // Refund of commissions, stated after taxes and reinvested. The purchase
+        // is imported above.
+        //
+        // 24.02.2025 Erstattung von Zahlungen Dritter 17,54
+        // Nach Abzug von Abgeltungsteuer,
+        // Solidaritätszuschlag und ggfs. Kirchensteuer
+        // Anlage 17,54 0,00 281,60 0,062
+        // @formatter:on
+        Transaction<AccountTransaction> pdfTransaction9 = new Transaction<>();
+        pdfTransaction9.subject(() -> new AccountTransaction(AccountTransaction.Type.FEES_REFUND));
+
+        Block firstRelevantLine9 = new Block("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} Erstattung von Zahlungen Dritter .*$");
+        type.addBlock(firstRelevantLine9);
+        firstRelevantLine9.set(pdfTransaction9);
+
+        pdfTransaction9
+                .section("date", "note", "amount")
+                .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) (?<note>Erstattung von Zahlungen Dritter) (?<amount>[\\.,\\d]+)$")
+                .assign((t, v) -> {
+                    Map<String, String> context = type.getCurrentContext();
+
+                    t.setDateTime(asDate(stripBlanks(v.get("date"))));
+                    t.setAmount(asAmount(v.get("amount")));
+                    t.setCurrencyCode(asCurrencyCode(context.get("baseCurrency")));
+                    t.setNote(v.get("note"));
+                })
+
+                .wrap(TransactionItem::new);
 
         // @formatter:off
         // Erstattung Kirchensteuer 1,27

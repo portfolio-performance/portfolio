@@ -3,6 +3,7 @@ package name.abuchen.portfolio.datatransfer.pdf.dzbankgruppe;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.check;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.dividend;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.fee;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.feeRefund;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
@@ -2474,6 +2475,314 @@ public class DZBankGruppePDFExtractorTest
                         hasSource("Umsatzuebersicht17.txt"), //
                         hasNote("Abrechnung Nr. 447"), //
                         hasAmount("EUR", 126.14), hasGrossValue("EUR", 126.14), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testUmsatzuebersicht19()
+    {
+        var extractor = new DZBankGruppePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Umsatzuebersicht19.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(3));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("DE0008477076"), hasWkn(null), hasTicker(null), //
+                        hasName("UniFavorit: Aktien"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check sale transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2024-11-08"), hasShares(0.020), //
+                        hasSource("Umsatzuebersicht19.txt"), //
+                        hasNote("Fremde Gebühren"), //
+                        hasAmount("EUR", 5.50), hasGrossValue("EUR", 5.60), //
+                        hasTaxes("EUR", 0.10), hasFees("EUR", 0.00))));
+
+        // check fee transaction
+        assertThat(results, hasItem(fee( //
+                        hasDate("2024-11-08"), //
+                        hasSource("Umsatzuebersicht19.txt"), //
+                        hasNote("Fremde Gebühren"), //
+                        hasAmount("EUR", 5.50), hasGrossValue("EUR", 5.50), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testUmsatzuebersicht20()
+    {
+        var extractor = new DZBankGruppePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Umsatzuebersicht20.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(6L));
+        assertThat(countAccountTransactions(results), is(3L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(10));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("DE0008477076"), hasWkn(null), hasTicker(null), //
+                        hasName("UniFavorit: Aktien"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check sale transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2024-12-20"), hasShares(0.265), //
+                        hasSource("Umsatzuebersicht20.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 71.70), hasGrossValue("EUR", 73.35), //
+                        hasTaxes("EUR", 1.65), hasFees("EUR", 0.00))));
+
+        // check fee transaction
+        assertThat(results, hasItem(fee( //
+                        hasDate("2024-12-20"), //
+                        hasSource("Umsatzuebersicht20.txt"), //
+                        hasNote("Servicegebühr"), //
+                        hasAmount("EUR", 71.70), hasGrossValue("EUR", 71.70), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check sale transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2024-12-20"), hasShares(0.060), //
+                        hasSource("Umsatzuebersicht20.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 16.32), hasGrossValue("EUR", 16.61), //
+                        hasTaxes("EUR", 0.29), hasFees("EUR", 0.00))));
+
+        // check fee transaction
+        assertThat(results, hasItem(fee( //
+                        hasDate("2024-12-20"), //
+                        hasSource("Umsatzuebersicht20.txt"), //
+                        hasNote("Servicegebühr"), //
+                        hasAmount("EUR", 16.32), hasGrossValue("EUR", 16.32), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check sale transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2024-12-20"), hasShares(0.015), //
+                        hasSource("Umsatzuebersicht20.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 4.13), hasGrossValue("EUR", 4.15), //
+                        hasTaxes("EUR", 0.02), hasFees("EUR", 0.00))));
+
+        // check fee transaction
+        assertThat(results, hasItem(fee( //
+                        hasDate("2024-12-20"), //
+                        hasSource("Umsatzuebersicht20.txt"), //
+                        hasNote("Servicegebühr"), //
+                        hasAmount("EUR", 4.13), hasGrossValue("EUR", 4.13), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2024-12-02"), hasShares(1.503), //
+                        hasSource("Umsatzuebersicht20.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 425.00), hasGrossValue("EUR", 425.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2024-11-15"), hasShares(1.401), //
+                        hasSource("Umsatzuebersicht20.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 380.00), hasGrossValue("EUR", 380.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2024-12-16"), hasShares(1.340), //
+                        hasSource("Umsatzuebersicht20.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 380.00), hasGrossValue("EUR", 380.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testUmsatzuebersicht21()
+    {
+        var extractor = new DZBankGruppePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Umsatzuebersicht21.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(5L));
+        assertThat(countAccountTransactions(results), is(2L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(8));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("DE0008477076"), hasWkn(null), hasTicker(null), //
+                        hasName("UniFavorit: Aktien"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check fee refund transaction
+        assertThat(results, hasItem(feeRefund( //
+                        hasDate("2025-02-24"), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasAmount("EUR", 17.54), hasGrossValue("EUR", 17.54), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-02-24"), hasShares(0.062), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasAmount("EUR", 17.54), hasGrossValue("EUR", 17.54), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check fee refund transaction
+        assertThat(results, hasItem(feeRefund( //
+                        hasDate("2025-02-24"), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasAmount("EUR", 3.66), hasGrossValue("EUR", 3.66), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-02-24"), hasShares(0.013), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasAmount("EUR", 3.66), hasGrossValue("EUR", 3.66), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-03-03"), hasShares(1.539), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 425.00), hasGrossValue("EUR", 425.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-02-17"), hasShares(1.308), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 380.00), hasGrossValue("EUR", 380.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-03-17"), hasShares(1.477), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 380.00), hasGrossValue("EUR", 380.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testUmsatzuebersicht21WithClientInUSD()
+    {
+        // the currency is taken from the statement, not from the client
+        var client = new Client();
+        client.setBaseCurrency("USD");
+
+        var extractor = new DZBankGruppePDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Umsatzuebersicht21.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(5L));
+        assertThat(countAccountTransactions(results), is(2L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(8));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("DE0008477076"), hasWkn(null), hasTicker(null), //
+                        hasName("UniFavorit: Aktien"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check fee refund transaction
+        assertThat(results, hasItem(feeRefund( //
+                        hasDate("2025-02-24"), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasAmount("EUR", 17.54), hasGrossValue("EUR", 17.54), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-02-24"), hasShares(0.062), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasAmount("EUR", 17.54), hasGrossValue("EUR", 17.54), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check fee refund transaction
+        assertThat(results, hasItem(feeRefund( //
+                        hasDate("2025-02-24"), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasAmount("EUR", 3.66), hasGrossValue("EUR", 3.66), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-02-24"), hasShares(0.013), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasAmount("EUR", 3.66), hasGrossValue("EUR", 3.66), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-03-03"), hasShares(1.539), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 425.00), hasGrossValue("EUR", 425.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-02-17"), hasShares(1.308), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 380.00), hasGrossValue("EUR", 380.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+
+        // check buy transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2025-03-17"), hasShares(1.477), //
+                        hasSource("Umsatzuebersicht21.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 380.00), hasGrossValue("EUR", 380.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 

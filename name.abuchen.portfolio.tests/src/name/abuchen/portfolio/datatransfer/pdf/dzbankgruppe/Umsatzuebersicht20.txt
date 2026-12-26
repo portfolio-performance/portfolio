@@ -1,0 +1,208 @@
+PDFBox Version: 3.0.8
+Portfolio Performance Version: x
+System: macosx | aarch64 | 25.0.5.1+2-LTS | Azul Systems, Inc.
+-----------------------------------------
+Gern berät Sie:
+Volksbank ABC eG
+Union Investment - Kundenservice
+Telefon: 069 58998-6000
+E-Mail: service@union-investment.de
+Frau Erika Mustermann UnionDepot Komfort: 12345678
+Herrn Max Mustermann Depotinhaber:
+Musterstr. 1 Erika Mustermann,
+12345 Musterstadt Max Mustermann
+31. Dezember 2024
+Guten Tag Frau Mustermann,
+guten Tag Herr Mustermann,
+Sie erhalten heute die Jahresabschluss-Unterlagen für Ihr UnionDepot Komfort.
+Für Ihre Unterlagen
+Abrechnung und Depotauszug
+Der Depotauszug gibt Ihnen einen Gesamtüberblick über die in Ihrem UnionDepot Komfort verwahrten Fonds
+und über den Wert Ihrer Fondsanlage per 31. Dezember 2024. Sofern wir für Sie seit der letzten Abrechnung
+bis zum Jahresende Umsätze in Ihrem UnionDepot Komfort gebucht haben, erhalten Sie zusätzlich eine
+Übersicht über diese Umsätze.
+XXXXXXXXXX
+Steuerbescheinigung
+Ihre Steuerbescheinigung enthält steuerliche Informationen zu Ihrem Depot. Sofern Sie eine
+Steuererklärung abgeben, finden Sie an den jeweiligen Positionen der Steuerbescheinigung die genaue
+Zeilenbezeichnung für das Steuerformular "Anlage KAP". Hinweistexte auf der Steuerbescheinigung erläutern
+Ihnen außerdem die einzelnen Positionen.
+Union Investment Service Bank AG · 60621 Frankfurt am Main
+Tel.: 069 58998-0 · E-Mail: service@union-investment.de · Internet: www.union-investment.de · Registergericht: Amtsgericht Frankfurt am Main HRB 54979
+Vorstand: Christoph Pöhlsen, Barbara Resch, Bettina Tews · Aufsichtsratsvorsitzende: Sonja Albers · Gläubiger-ID: DE81USB00000002100
+Einzahlungen: DZ BANK AG Deutsche Zentral-Genossenschaftsbank, Frankfurt am Main, IBAN: DE34 5006 0400 0000 0006 86 (BIC: GENODEFFXXX)
+Seite 2 von 2
+zum Schreiben vom 31. Dezember 2024
+Sie haben Fragen zu Ihren Unterlagen? Erläuterungen zu allen Themen dieses Anschreibens finden Sie unter
+www.union-investment.de. Oder rufen Sie uns an. Wir sind gern für Sie da.
+Mit freundlichen Grüßen
+Union Investment Service Bank AG
+XXXXX XXXXXX XXXXX XXXXXX
+Leiter Kundenservice Leiterin Kundenservice
+Depot Vorsorge
+Anlagen
+Schluss mit dem Papierkram! Nutzen Sie einfach Ihr elektronisches Postfach für Ihre
+Depotkorrespondenz. Online überblicken Sie jederzeit und überall Ihre Geldanlage:
+www.union-investment.de/online
+Gern berät Sie:
+Volksbank ABC eG
+Union Investment - Kundenservice
+Telefon: 069 58998-6000
+E-Mail: service@union-investment.de
+Frau Erika Mustermann
+Herrn Max Mustermann UnionDepot Komfort: 12345678
+Musterstr. 1 Depotinhaber:
+12345 Musterstadt Erika Mustermann,
+Max Mustermann
+31. Dezember 2024
+Abrechnung Nr. 9
+Unterdepot-Nr.: 1234567801
+Fonds: UniFavorit: Aktien ISIN: DE0008477076
+Buchungs-/ Umsatzart Betrag/EUR Ausgabe- Preis/EUR Anteile
+Preisdatum aufschlag %
+Vortrag vom 15.11.2024 26,611
+24.12.2024
+20.12.2024 Verkauf *1 73,35 276,80 -0,265
+Servicegebühr -71,70
+ inklusive 19,00 % Mehrwertsteuer
+Kapitalertragsteuer -1,65
+inklusive Solidaritätszuschlag
+Bestand am 24.12.2024 26,346
+*1 Die steuerpflichtigen Erträge betragen 6,28 Euro.
+Unterdepot-Nr.: 1234567802
+Fonds: UniFavorit: Aktien ISIN: DE0008477076
+Buchungs-/ Umsatzart Betrag/EUR Ausgabe- Preis/EUR Anteile
+Preisdatum aufschlag %
+Vortrag vom 15.11.2024 9,527
+03.12.2024
+02.12.2024 Kauf 425,00
+Anlage 425,00 0,00 282,70 1,503
+Kauf ohne Ausgabeaufschlag
+24.12.2024
+20.12.2024 Verkauf *1 16,61 276,80 -0,060
+Servicegebühr -16,32
+ inklusive 19,00 % Mehrwertsteuer
+Kapitalertragsteuer -0,29
+inklusive Solidaritätszuschlag
+Bestand am 24.12.2024 10,970
+*1 Die steuerpflichtigen Erträge betragen 1,10 Euro.
+Fortsetzung auf Seite 2
+Union Investment Service Bank AG · 60621 Frankfurt am Main
+Tel.: 069 58998-0 · E-Mail: service@union-investment.de · Internet: www.union-investment.de · Registergericht: Amtsgericht Frankfurt am Main HRB 54979
+Vorstand: Christoph Pöhlsen, Barbara Resch, Bettina Tews · Aufsichtsratsvorsitzende: Sonja Albers · Gläubiger-ID: DE81USB00000002100
+Einzahlungen: DZ BANK AG Deutsche Zentral-Genossenschaftsbank, Frankfurt am Main, IBAN: DE34 5006 0400 0000 0006 86 (BIC: GENODEFFXXX)
+Seite 2 von 4 Datenschutzfeld
+zum Schreiben vom 31. Dezember 2024 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+UnionDepot Komfort: 12345678 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Depotinhaber: XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Erika Mustermann, XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Max Mustermann XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Unterdepot-Nr.: 1234567803
+Fonds: UniFavorit: Aktien ISIN: DE0008477076
+Buchungs-/ Umsatzart Betrag/EUR Ausgabe- Preis/EUR Anteile
+Preisdatum aufschlag %
+Vortrag vom 15.11.2024 3,152
+18.11.2024
+15.11.2024 Kauf 380,00
+Anlage 380,00 0,00 271,24 1,401
+Kauf ohne Ausgabeaufschlag
+17.12.2024
+16.12.2024 Kauf 380,00
+Anlage 380,00 0,00 283,53 1,340
+Kauf ohne Ausgabeaufschlag
+24.12.2024
+20.12.2024 Verkauf *1 4,15 276,80 -0,015
+Servicegebühr -4,13
+ inklusive 19,00 % Mehrwertsteuer
+Kapitalertragsteuer -0,02
+inklusive Solidaritätszuschlag
+Bestand am 24.12.2024 5,878
+*1 Die steuerpflichtigen Erträge betragen 0,11 Euro.
+Steuerübersicht per 31.12.2024
+Es liegt kein Freistellungsauftrag vor.
+Verlustverrechnungstopf für Kapitalerträge in EUR: 0,00
+gezahlte Kapitalertragsteuer in EUR: 25,49
+gezahlte Kirchensteuer in EUR: 0,00
+gezahlter Solidaritätszuschlag in EUR: 1,40
+Fortsetzung auf Seite 3
+Seite 3 von 4
+zum Schreiben vom 31. Dezember 2024
+UnionDepot Komfort: 12345678
+Depotinhaber:
+Erika Mustermann,
+Max Mustermann
+Depotauszug zum 31.12.2024
+Unterdepot- Fondsname/Produktname/Wertpapiername Anteil- Rücknahme-/ Depotwert
+Nr. ISIN/Ertragsverwendung bestand Verkaufspreis Währung
+Verwahrart/Lagerland Währung
+1234567801 UniFavorit: Aktien 26,346 276,37 EUR 7.281,24 EUR
+DE0008477076/ausschüttend
+Girosammelverwahrung/Bundesrepublik Deutschland
+1234567802 UniFavorit: Aktien 10,970 276,37 EUR 3.031,78 EUR
+DE0008477076/ausschüttend
+Girosammelverwahrung/Bundesrepublik Deutschland
+1234567803 UniFavorit: Aktien 5,878 276,37 EUR 1.624,50 EUR
+DE0008477076/ausschüttend
+Girosammelverwahrung/Bundesrepublik Deutschland
+Gesamt-Depotwert 11.937,52 EUR
+Die Bewertung von Fonds (mit Ausnahme von börsengehandelten Investmentfonds, wie "Exchange-Traded-Funds" bzw. "ETC") erfolgt zum je-
+weils letzten verfügbaren Rücknahmepreis. Bei börsengehandelten Wertpapieren wird auf den jeweiligen zuletzt verfügbaren Börsenpreis ab-
+gestellt. In der Depotübersicht sind alle Anteile, bzw. Stücke enthalten, die am Tag der Erstellung dieser Abrechnung in Ihrem Depotbestand
+sind.
+In manchen Fällen weichen die Werte der Depotübersicht von der Abrechnungsübersicht ab. Das kann dann vorkommen, wenn zum Beispiel
+Fonds betroffen sind, die nicht taggleich abgerechnet werden. Das ist bei den meisten Drittfonds oder Finanzportfolioverwaltungen der Fall.
+Hier können Transaktionen zwar bereits für einen der betroffenen Fonds gebucht und abgerechnet sein, für den anderen betroffenen Fonds
+aber noch nicht. In Ihrer nächsten Depotübersicht ist die ausstehende Buchung berücksichtigt.
+Wichtige Hinweise für Sie:
+
+Stimmen Ihre Daten noch und sind sie vollständig?
+Wir sind gesetzlich dazu verpflichtet nachzuhalten, ob die persönlichen Daten in Ihrem Depot noch korrekt und vollständig sind. Für die
+Depotführung benötigen wir grundsätzlich alle relevanten Angaben. Dazu gehören alle Vor- und Zunamen, Geburtsdatum, Geburtsort,
+Staatsangehörigkeit, Branche/Berufsgruppe, Wohnanschrift (gegebenenfalls zusätzlich eine abweichende Versandanschrift), die steuerliche(n)
+Ansässigkeit(en) sowie die Steuer-Identifikationsnummer. Die genannten erforderlichen Informationen werden für den/die Depotinhaber erhoben
+sowie, abgesehen von der Angabe zu der/den steuerliche(n) Ansässigkeit(en), auch für Verfügungsberechtigte und abweichende wirtschaftlich
+Berechtigte. Sie als Depotinhaber/-in sind gesetzlich dazu verpflichtet dabei mitzuwirken, dass alle Angaben vollständig und korrekt der
+Union Investment Service Bank AG mitgeteilt werden. Sofern uns noch nicht alle Angaben vorliegen oder sich Änderungen ergeben haben,
+bitten wir Sie, uns diese unverzüglich mitzuteilen. Welche Daten aktuell in Ihrem Depot vermerkt sind, können Sie beim Kundenservice der
+Union Investment Service Bank AG unter der angegebenen Rufnummer erfragen.
+Im Fall des Fehlens der Steuer-Identifikationsnummer werden wir eine Abfrage beim Bundeszentralamt für Steuern (BZSt) durchführen. Ist dies
+erfolglos, sind wir, nach Paragraf 154 Absatz 2c der Abgabenordnung (AO), verpflichtet, dem BZSt Ihr Depot sowie die hierzu nach Paragraf
+154 Absatz 2 AO erhobenen Daten mitzuteilen.
+Überprüfung Depotauszug
+Bitte überprüfen Sie den Depotauszug und ob wir Ihre Aufträge korrekt ausgeführt haben. Bei Differenzen informieren Sie bitte die Union
+Investment Service Bank AG unverzüglich schriftlich. Geben Sie bitte bei allen Fragen zu diesem Depotauszug die achtstellige Nummer
+12345678 Ihres Depots und den Hinweis "Depotauszug per 31. Dezember 2024" an.
+Allgemeiner Hinweis
+Die Union Investment Service Bank AG weist darauf hin, dass sie ihren Vertriebspartnern nicht-monetäre Zuwendungen in Form von
+kundenorientierten Sach- bzw. Dienstleistungen (z.B. im Rahmen der Kostentransparenzpflichten der Vertriebspartner) gewährt oder
+gewähren kann.
+Ihr Beraterteam vor Ort
+Auf Wunsch steht Ihnen Ihre Beraterin oder Ihr Berater bei der Volksbank ABC eG für ein Beratungsgespräch gerne zur Verfügung.
+Fortsetzung auf Seite 4
+Seite 4 von 4
+zum Schreiben vom 31. Dezember 2024
+UnionDepot Komfort: 12345678
+Depotinhaber:
+Erika Mustermann,
+Max Mustermann
+Schluss mit dem Papierkram! Nutzen Sie einfach Ihr elektronisches Postfach für Ihre Depotkorrespondenz.
+Online überblicken Sie jederzeit und überall Ihre Geldanlage: www.union-investment.de/online
