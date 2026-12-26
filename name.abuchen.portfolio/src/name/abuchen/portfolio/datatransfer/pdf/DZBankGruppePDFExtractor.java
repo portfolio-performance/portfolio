@@ -24,6 +24,7 @@ import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 
@@ -32,6 +33,8 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
 {
     private static final String IS_JOINT_ACCOUNT = "isJointAccount";
     private static final String SALE_SHARES = "saleShares";
+    private static final String HOLDING_NAME = "holdingName";
+    private static final String HOLDING_SHARES = "holdingShares";
     private static final String REALLOCATION_DATE = "reallocationDate";
     private static final String REALLOCATION_NOTE = "reallocationNote";
 
@@ -557,6 +560,35 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                 if (mSale.matches())
                     context.put(SALE_SHARES + "_" + lineNo, mSale.group("shares"));
             }
+
+            // @formatter:off
+            // The holdings at the end of the statement. If a sub-deposit
+            // contains several funds, there is one line for each of them.
+            //
+            // Context keys:
+            // holdingName_(line of holding) = security name, empty if the line has none
+            // holdingShares_(line of holding) = shares
+            //
+            // Example:
+            //
+            // Bestand am 13.11.2026 23,003
+            //
+            // Bestand UniGlobal II A *1 am 13.11.2026 81,142
+            // Bestand UniVorsorge 7 ASP *1 am 13.11.2026 0,000
+            // @formatter:on
+            var pHolding = Pattern.compile(
+                            "^Bestand( (?<name>.*?))?( \\*[\\d]+)? am [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<shares>[\\.,\\d]+)$");
+
+            for (int lineNo = 0; lineNo < lines.length; lineNo++)
+            {
+                var mHolding = pHolding.matcher(lines[lineNo]);
+                if (mHolding.matches())
+                {
+                    var name = mHolding.group("name");
+                    context.put(HOLDING_NAME + "_" + lineNo, name != null ? trim(name) : "");
+                    context.put(HOLDING_SHARES + "_" + lineNo, mHolding.group("shares"));
+                }
+            }
         });
         this.addDocumentTyp(type);
 
@@ -773,6 +805,12 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // inklusive Solidaritätszuschlag
         // 11.12.2020
         // 1 0.12.2020 Wiederanlage 362,80 0,00 53,91 6,730
+        //
+        // Ausschüttung *1 231,23
+        // abgeführte Kapitalertragsteuer -17,90
+        // inklusive Solidaritätszuschlag
+        // 13.11.2026
+        // 12.11.2026 Wiederanlage 213,33 0,00 505,64 0,422
         // @formatter:on
         Transaction<AccountTransaction> pdfTransaction2 = new Transaction<>();
         pdfTransaction2.subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS));
@@ -782,9 +820,9 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         firstRelevantLine2.set(pdfTransaction2);
 
         pdfTransaction2
-                .section("amount", "date", "shares")
+                .section("amount", "date", "reinvestedShares")
                 .match("^(Gesamtaussch.ttung|Aussch.ttung) \\*[\\d]+ (?<amount>[\\.,\\d]+)$")
-                .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) Wiederanlage [\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+ (?<shares>[\\.,\\d]+)$")
+                .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) Wiederanlage [\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+ (?<reinvestedShares>[\\.,\\d]+)$")
                 .assign((t, v) -> {
                     Map<String, String> context = type.getCurrentContext();
 
@@ -797,15 +835,57 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                     }
 
                     t.setDateTime(asDate(stripBlanks(v.get("date"))));
-                    t.setShares(asShares(v.get("shares")));
                     t.setAmount(asAmount(v.get("amount")));
                     t.setCurrencyCode(asCurrencyCode(context.get("baseCurrency")));
                     t.setSecurity(getOrCreateSecurity(v));
+
+                    // The distribution is paid on the holding before the
+                    // reinvestment, which is the last booking before the
+                    // holding at the end of the statement
+                    var holding = getHoldingShares(context, v.getEndLineNumber(), v.get("name"));
+                    if (holding != null)
+                        t.setShares(asShares(holding) - asShares(v.get("reinvestedShares")));
+                })
+
+                // The taxes withheld from the distribution are read only here and not
+                // in addTaxesSectionsTransaction: the block of a purchase reaches
+                // up to the next purchase or reinvestment, i.e. a purchase listed
+                // before the distribution would pick them up as well.
+
+                // @formatter:off
+                // abgeführte Kapitalertragsteuer 0,00
+                // abgeführte Kapitalertragsteuer -17,90
+                // @formatter:on
+                .section("tax").optional()
+                .match("^abgef.hrte Kapitalertragsteuer (\\-)?(?<tax>[\\.,\\d]+)$")
+                .assign((t, v) -> {
+                    Map<String, String> context = type.getCurrentContext();
+
+                    v.put("currency", asCurrencyCode(context.get("baseCurrency")));
+                    processTaxEntries(t, v, type);
+                })
+
+                // @formatter:off
+                // abgeführte Kirchensteuer 0,00
+                // @formatter:on
+                .section("tax").optional()
+                .match("^abgef.hrte Kirchensteuer (\\-)?(?<tax>[\\.,\\d]+)$")
+                .assign((t, v) -> {
+                    Map<String, String> context = type.getCurrentContext();
+
+                    v.put("currency", asCurrencyCode(context.get("baseCurrency")));
+                    processTaxEntries(t, v, type);
                 })
 
                 .wrap(t -> {
                     if (t.getCurrencyCode() != null && t.getAmount() != 0)
+                    {
+                        // The distribution is the gross amount, the withheld
+                        // taxes are deducted before the reinvestment
+                        t.setMonetaryAmount(t.getMonetaryAmount().subtract(t.getUnitSum(Unit.Type.TAX)));
+
                         return new TransactionItem(t);
+                    }
                     return null;
                 });
 
@@ -1381,30 +1461,6 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
 
                             v.put("currency", asCurrencyCode(context.get("baseCurrency")));
                             processTaxEntries(t, v, type);
-                        })
-
-                        // @formatter:off
-                        // abgeführte Kapitalertragsteuer 0,00
-                        // @formatter:on
-                        .section("tax").optional() //
-                        .match("^abgef.hrte Kapitalertragsteuer (?<tax>[\\.,\\d]+)$") //
-                        .assign((t, v) -> {
-                            Map<String, String> context = type.getCurrentContext();
-
-                            v.put("currency", asCurrencyCode(context.get("baseCurrency")));
-                            processTaxEntries(t, v, type);
-                        })
-
-                        // @formatter:off
-                        // abgeführte Kirchensteuer 0,00
-                        // @formatter:on
-                        .section("tax").optional() //
-                        .match("^abgef.hrte Kirchensteuer (?<tax>[\\.,\\d]+)$") //
-                        .assign((t, v) -> {
-                            Map<String, String> context = type.getCurrentContext();
-
-                            v.put("currency", asCurrencyCode(context.get("baseCurrency")));
-                            processTaxEntries(t, v, type);
                         });
     }
 
@@ -1523,6 +1579,21 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
             }
         }
         return answer;
+    }
+
+    /**
+     * Returns the shares of the given security from the consecutive holding
+     * lines starting at the given line, or null if it is not listed there.
+     */
+    private String getHoldingShares(Map<String, String> context, int startLine, String securityName)
+    {
+        for (int lineNo = startLine; context.containsKey(HOLDING_SHARES + "_" + lineNo); lineNo++)
+        {
+            var name = context.get(HOLDING_NAME + "_" + lineNo);
+            if (name.isEmpty() || name.equals(securityName))
+                return context.get(HOLDING_SHARES + "_" + lineNo);
+        }
+        return null;
     }
 
     private Security getSecurity(Map<String, String> context, Integer startTransactionLine)
