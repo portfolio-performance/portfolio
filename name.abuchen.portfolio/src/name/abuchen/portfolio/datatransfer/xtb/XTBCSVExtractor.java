@@ -2,6 +2,7 @@ package name.abuchen.portfolio.datatransfer.xtb;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.ByteBuffer;
@@ -10,8 +11,10 @@ import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,6 +25,7 @@ import java.util.regex.Pattern;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.SecurityCache;
 import name.abuchen.portfolio.model.AccountTransaction;
@@ -46,7 +50,7 @@ public class XTBCSVExtractor implements Extractor
     private static final Pattern SHARES = Pattern
                     .compile("^(?:OPEN BUY|CLOSE (?:BUY|SELL)) (\\d+(?:\\.\\d+)?)(?:/\\d+(?:\\.\\d+)?)? @ .*$");
 
-    private record Columns(int instrument, int ticker, int time, int amount, int id, int comment)
+    private record Columns(int instrument, int ticker, int time, int amount, int id, int comment, int product)
     {
     }
 
@@ -58,7 +62,7 @@ public class XTBCSVExtractor implements Extractor
     @Override
     public String getLabel()
     {
-        return "XTB (CSV)";
+        return Messages.XTBCSVLabel;
     }
 
     @Override
@@ -68,13 +72,26 @@ public class XTBCSVExtractor implements Extractor
         var currencyMatcher = CURRENCY.matcher(inputFile.getName());
         if (!currencyMatcher.matches() || CurrencyUnit.getInstance(currencyMatcher.group(1).toUpperCase()) == null)
         {
-            errors.add(new IllegalArgumentException("XTB account currency is missing from the CSV filename"));
+            errors.add(new IllegalArgumentException(
+                            MessageFormat.format(Messages.XTBCSVMsgCurrencyMissing, inputFile.getName())));
             return items;
         }
         var currency = currencyMatcher.group(1).toUpperCase();
 
-        try (var reader = new StringReader(readContent(inputFile));
-                        var parser = CSVFormat.DEFAULT.builder().setDelimiter(';').get().parse(reader))
+        String content;
+        try
+        {
+            content = readContent(inputFile);
+        }
+        catch (IOException e)
+        {
+            errors.add(e);
+            return items;
+        }
+
+        try (var reader = new StringReader(content);
+                        var parser = CSVFormat.DEFAULT.builder().setDelimiter(detectDelimiter(content)).get()
+                                        .parse(reader))
         {
             var records = parser.getRecords();
             var columns = records.size() >= 5 ? columnsFor(records.get(4)) : null;
@@ -82,12 +99,14 @@ public class XTBCSVExtractor implements Extractor
                             || !"Cash Operations".equals(value(records.get(1), 0))
                             || columns == null)
             {
-                errors.add(new IllegalArgumentException("File is not a supported XTB cash operations CSV export"));
+                errors.add(new IllegalArgumentException(
+                                MessageFormat.format(Messages.XTBCSVMsgFileNotSupported, inputFile.getName())));
                 return items;
             }
 
-            var interestTaxes = matchInterestTaxes(records, columns);
-            var matchedTaxes = new HashSet<>(interestTaxes.values());
+            var taxes = matchInterestTaxes(records, columns);
+            taxes.putAll(matchWithholdingTaxes(records, columns));
+            var matchedTaxes = new HashSet<>(taxes.values());
             var internalTransfers = matchInternalTransfers(records, columns);
             for (int index = 5; index < records.size(); index++)
             {
@@ -95,24 +114,45 @@ public class XTBCSVExtractor implements Extractor
                 if ("Total".equals(value(record, 0)) || matchedTaxes.contains(record)
                                 || internalTransfers.contains(record))
                     continue;
-                try
-                {
-                    process(record, interestTaxes.get(record), columns, currency, securityCache, inputFile.getName(),
-                                    items);
-                }
-                catch (RuntimeException e)
-                {
-                    errors.add(new IllegalArgumentException(
-                                    "XTB CSV line " + record.getRecordNumber() + ": " + e.getMessage(), e));
-                }
+                var tax = taxes.get(record);
+                var processed = tryProcess(record, tax, columns, currency, securityCache, inputFile.getName(), items,
+                                errors);
+
+                // the paired tax must not get lost if its dividend or interest
+                // cannot be imported
+                if (!processed && tax != null)
+                    tryProcess(tax, null, columns, currency, securityCache, inputFile.getName(), items, errors);
             }
         }
         catch (IOException e)
         {
             errors.add(e);
         }
+        catch (UncheckedIOException e)
+        {
+            // commons-csv reports malformed content (e.g. an unclosed quote)
+            // while reading the records
+            errors.add(new IllegalArgumentException(
+                            MessageFormat.format(Messages.XTBCSVMsgFileNotSupported, inputFile.getName()), e));
+        }
 
         return items;
+    }
+
+    private boolean tryProcess(CSVRecord record, CSVRecord matchedTax, Columns columns, String currency,
+                    SecurityCache securityCache, String source, List<Item> items, List<Exception> errors)
+    {
+        try
+        {
+            process(record, matchedTax, columns, currency, securityCache, source, items);
+            return true;
+        }
+        catch (RuntimeException e)
+        {
+            errors.add(new IllegalArgumentException(MessageFormat.format(Messages.XTBCSVMsgErrorInLine,
+                            String.valueOf(record.getRecordNumber()), e.getMessage()), e));
+            return false;
+        }
     }
 
     private Map<CSVRecord, CSVRecord> matchInterestTaxes(List<CSVRecord> records, Columns columns)
@@ -135,11 +175,57 @@ public class XTBCSVExtractor implements Extractor
 
                 try
                 {
-                    var interestDate = LocalDateTime.parse(value(interest, columns.time()), DATE_FORMAT);
-                    var taxDate = LocalDateTime.parse(value(tax, columns.time()), DATE_FORMAT);
-                    if (interestDate.toLocalDate().equals(taxDate.toLocalDate()))
+                    var interestDate = parseDate(interest, columns);
+                    var taxDate = parseDate(tax, columns);
+                    if (interestDate.toLocalDate().equals(taxDate.toLocalDate()) && parseAmount(interest, columns) > 0
+                                    && parseAmount(tax, columns) < 0)
                     {
                         matches.put(interest, tax);
+                        matchedTaxes.add(tax);
+                        break;
+                    }
+                }
+                catch (RuntimeException e)
+                {
+                    // Malformed rows are reported while processing the individual record.
+                }
+            }
+        }
+        return matches;
+    }
+
+    /**
+     * Pairs a dividend with the withholding tax of the same instrument and
+     * product (e.g. "My Trades" or "Investment Plans") booked at the same time,
+     * so that the tax becomes a unit of the dividend (as for the interest tax).
+     * Unpaired taxes are booked as separate transactions.
+     */
+    private Map<CSVRecord, CSVRecord> matchWithholdingTaxes(List<CSVRecord> records, Columns columns)
+    {
+        var matches = new HashMap<CSVRecord, CSVRecord>();
+        var matchedTaxes = new HashSet<CSVRecord>();
+        for (int index = 5; index < records.size(); index++)
+        {
+            var dividend = records.get(index);
+            if (!"Dividend".equals(value(dividend, 0)))
+                continue;
+
+            for (int taxIndex = 5; taxIndex < records.size(); taxIndex++)
+            {
+                var tax = records.get(taxIndex);
+                if (matchedTaxes.contains(tax) || !"Withholding tax".equals(value(tax, 0))
+                                || !value(dividend, columns.ticker()).equals(value(tax, columns.ticker()))
+                                || !value(dividend, columns.product()).equals(value(tax, columns.product()))
+                                || !value(dividend, columns.time()).equals(value(tax, columns.time())))
+                    continue;
+
+                try
+                {
+                    var gross = parseAmount(dividend, columns);
+                    var withheld = -parseAmount(tax, columns);
+                    if (withheld > 0 && withheld <= gross)
+                    {
+                        matches.put(dividend, tax);
                         matchedTaxes.add(tax);
                         break;
                     }
@@ -165,7 +251,7 @@ public class XTBCSVExtractor implements Extractor
 
             try
             {
-                var amount = parseDecimal(value(outgoing, columns.amount()).replace(',', '.'), Values.Amount.factor());
+                var amount = parseAmount(outgoing, columns);
                 if (amount >= 0 || paired.contains(outgoing))
                     continue;
 
@@ -177,8 +263,7 @@ public class XTBCSVExtractor implements Extractor
                                     || !value(outgoing, columns.comment()).equals(value(incoming, columns.comment())))
                         continue;
 
-                    var incomingAmount = parseDecimal(value(incoming, columns.amount()).replace(',', '.'),
-                                    Values.Amount.factor());
+                    var incomingAmount = parseAmount(incoming, columns);
                     if (incomingAmount == -amount)
                     {
                         paired.add(outgoing);
@@ -195,6 +280,15 @@ public class XTBCSVExtractor implements Extractor
         return paired;
     }
 
+    /**
+     * Excel saves a CSV file with the list separator of the regional settings,
+     * e.g. ";" in German and "," in English.
+     */
+    private static char detectDelimiter(String content)
+    {
+        return content.startsWith("Account number,") ? ',' : ';';
+    }
+
     private String readContent(InputFile inputFile) throws IOException
     {
         var bytes = Files.readAllBytes(inputFile.getFile().toPath());
@@ -203,8 +297,8 @@ public class XTBCSVExtractor implements Extractor
             var content = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                             .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
             // Excel's "CSV UTF-8" starts with a byte order mark, which the
-            // decoder keeps as a leading
-            return content.startsWith("﻿") ? content.substring(1) : content;
+            // decoder keeps as a leading character
+            return content.startsWith("\uFEFF") ? content.substring(1) : content;
         }
         catch (CharacterCodingException e)
         {
@@ -215,9 +309,9 @@ public class XTBCSVExtractor implements Extractor
     private Columns columnsFor(CSVRecord record)
     {
         if (matchesHeader(record, HEADER))
-            return new Columns(1, 2, 4, 5, 6, 7);
+            return new Columns(1, 2, 4, 5, 6, 7, 8);
         if (matchesHeader(record, ACCOUNT_HEADER))
-            return new Columns(2, 1, 3, 4, 5, 6);
+            return new Columns(2, 1, 3, 4, 5, 6, 7);
         return null;
     }
 
@@ -231,15 +325,23 @@ public class XTBCSVExtractor implements Extractor
         return true;
     }
 
-    private void process(CSVRecord record, CSVRecord interestTax, Columns columns, String currency,
+    private void process(CSVRecord record, CSVRecord matchedTax, Columns columns, String currency,
                     SecurityCache securityCache, String source, List<Item> items)
     {
         var type = value(record, 0);
-        var date = LocalDateTime.parse(value(record, columns.time()), DATE_FORMAT);
-        var signedAmount = parseDecimal(value(record, columns.amount()).replace(',', '.'), Values.Amount.factor());
+        var date = parseDate(record, columns);
+        var signedAmount = parseAmount(record, columns);
         var amount = Math.abs(signedAmount);
         var comment = value(record, columns.comment());
-        var note = comment + " (XTB ID: " + value(record, columns.id()) + ")";
+        var id = value(record, columns.id());
+        var note = id.isEmpty() ? comment : comment + " (XTB ID: " + id + ")";
+
+        var failureMessage = checkAmount(type, signedAmount);
+        if (failureMessage != null)
+        {
+            items.add(createFailureItem(type, date, currency, signedAmount, note, source, failureMessage));
+            return;
+        }
 
         switch (type)
         {
@@ -247,7 +349,7 @@ public class XTBCSVExtractor implements Extractor
                 var security = lookupSecurity(record, columns, currency, securityCache);
                 var sharesMatcher = SHARES.matcher(comment);
                 if (!sharesMatcher.matches())
-                    throw new IllegalArgumentException("Cannot read trade quantity from " + comment);
+                    throw new IllegalArgumentException(MessageFormat.format(Messages.XTBCSVMsgSharesNotFound, comment));
                 var entry = new BuySellEntry();
                 entry.setType("Stock purchase".equals(type) ? PortfolioTransaction.Type.BUY
                                 : PortfolioTransaction.Type.SELL);
@@ -285,12 +387,11 @@ public class XTBCSVExtractor implements Extractor
                 transaction.setDateTime(date);
                 transaction.setCurrencyCode(currency);
                 transaction.setAmount(amount);
-                if (interestTax != null)
+                if (matchedTax != null)
                 {
-                    var tax = Math.abs(parseDecimal(value(interestTax, columns.amount()).replace(',', '.'),
-                                    Values.Amount.factor()));
+                    var tax = Math.abs(parseAmount(matchedTax, columns));
                     if (tax > amount)
-                        throw new IllegalArgumentException("Interest tax exceeds interest");
+                        throw new IllegalArgumentException(Messages.XTBCSVMsgInterestTaxExceedsInterest);
                     transaction.setAmount(amount - tax);
                     transaction.addUnit(new Unit(Unit.Type.TAX, Money.of(currency, tax)));
                 }
@@ -299,8 +400,65 @@ public class XTBCSVExtractor implements Extractor
                 items.add(new TransactionItem(transaction));
                 break;
             default:
-                throw new IllegalArgumentException("Unsupported transaction type: " + type);
+                // show the row in the import wizard instead of dropping it
+                items.add(createFailureItem(type, date, currency, signedAmount, note, source,
+                                MessageFormat.format(Messages.XTBCSVMsgUnsupportedTransactionType, type)));
+                break;
         }
+    }
+
+    /**
+     * Returns the reason why a row of a supported type cannot be booked: the
+     * amount is zero or has the opposite sign, i.e. the row reverses an earlier
+     * booking. Returns null if the row can be booked.
+     */
+    private String checkAmount(String type, long signedAmount)
+    {
+        return switch (type)
+        {
+            case "Deposit", "Dividend", "Spinoff", "Free funds interest" ->
+                checkSign(signedAmount, Messages.MsgErrorTransactionOrderCancellationUnsupported);
+            case "Withdrawal", "Stock purchase" ->
+                checkSign(-signedAmount, Messages.MsgErrorTransactionOrderCancellationUnsupported);
+            case "Withholding tax", "Tax IFTT", "Free funds interest tax" ->
+                checkSign(-signedAmount, Messages.MsgErrorTransactionTaxCorrectionUnsupported);
+            // a sale without proceeds is a total loss
+            case "Stock sale", "Stock sell" ->
+                signedAmount < 0 ? Messages.MsgErrorTransactionOrderCancellationUnsupported : null;
+            // the result and the financing of a CFD can have either sign
+            case "Swap", "Close trade" ->
+                signedAmount == 0 ? Messages.MsgErrorTransactionTypeNotSupportedOrRequired : null;
+            default -> null;
+        };
+    }
+
+    private String checkSign(long amount, String reversalMessage)
+    {
+        if (amount == 0)
+            return Messages.MsgErrorTransactionTypeNotSupportedOrRequired;
+        return amount < 0 ? reversalMessage : null;
+    }
+
+    private Item createFailureItem(String type, LocalDateTime date, String currency, long signedAmount, String note,
+                    String source, String message)
+    {
+        var transaction = new AccountTransaction();
+        transaction.setType(signedAmount >= 0 ? AccountTransaction.Type.DEPOSIT : AccountTransaction.Type.REMOVAL);
+        transaction.setDateTime(date);
+        transaction.setCurrencyCode(currency);
+        transaction.setAmount(Math.abs(signedAmount));
+        transaction.setNote(note);
+        transaction.setSource(source);
+        var item = new TransactionItem(transaction)
+        {
+            @Override
+            public String getTypeInformation()
+            {
+                return type;
+            }
+        };
+        item.setFailureMessage(message);
+        return item;
     }
 
     private Security lookupSecurity(CSVRecord record, Columns columns, String currency, SecurityCache securityCache)
@@ -308,13 +466,39 @@ public class XTBCSVExtractor implements Extractor
         var ticker = value(record, columns.ticker());
         var name = value(record, columns.instrument());
         if (ticker.isEmpty() || name.isEmpty())
-            throw new IllegalArgumentException("Missing instrument or ticker");
+            throw new IllegalArgumentException(Messages.XTBCSVMsgInstrumentMissing);
         return securityCache.lookup(null, ticker, null, name, () -> new Security(name, currency));
     }
 
     private String value(CSVRecord record, int index)
     {
         return index < record.size() ? record.get(index).trim() : "";
+    }
+
+    private LocalDateTime parseDate(CSVRecord record, Columns columns)
+    {
+        var value = value(record, columns.time());
+        try
+        {
+            return LocalDateTime.parse(value, DATE_FORMAT);
+        }
+        catch (DateTimeParseException e)
+        {
+            throw new IllegalArgumentException(MessageFormat.format(Messages.CSVFormatInvalid, "Time", value), e);
+        }
+    }
+
+    private long parseAmount(CSVRecord record, Columns columns)
+    {
+        var value = value(record, columns.amount());
+        try
+        {
+            return parseDecimal(value.replace(',', '.'), Values.Amount.factor());
+        }
+        catch (NumberFormatException e)
+        {
+            throw new IllegalArgumentException(MessageFormat.format(Messages.CSVFormatInvalid, "Amount", value), e);
+        }
     }
 
     private long parseDecimal(String value, long factor)
