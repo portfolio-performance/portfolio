@@ -9,7 +9,6 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swtchart.Chart;
 import org.eclipse.swtchart.IAxis;
 import org.eclipse.swtchart.ILegend;
-import org.eclipse.swtchart.IPlotArea;
 import org.eclipse.swtchart.ITitle;
 import org.w3c.dom.css.CSSValue;
 
@@ -30,6 +29,11 @@ public class ChartCSSHandler extends AbstractCSSPropertySWTHandler implements IC
                     throws Exception
     {
         if (!(control instanceof Chart chart))
+            return;
+
+        // on Windows, disposing the focused plot area restyles the chart meanwhile
+        var plotArea = chart.getPlotArea();
+        if (plotArea != null && plotArea.getControl().isDisposed())
             return;
 
         if (AXIS_COLOR.equalsIgnoreCase(property) && (value.getCssValueType() == CSSValue.CSS_PRIMITIVE_VALUE))
@@ -70,7 +74,6 @@ public class ChartCSSHandler extends AbstractCSSPropertySWTHandler implements IC
 
             chart.setBackground(newColor);
 
-            IPlotArea plotArea = chart.getPlotArea();
             if (plotArea != null)
                 plotArea.setBackground(newColor);
             ILegend legend = chart.getLegend();

@@ -3,29 +3,29 @@
 <target name="portfolio-target-definition" sequenceNumber="29">
 <locations>
 	<location includeAllPlatforms="false" includeConfigurePhase="false" includeMode="planner" includeSource="true" type="InstallableUnit">
-		<repository location="https://download.eclipse.org/tools/orbit/simrel/orbit-aggregation/2026-06"/>
+		<repository location="https://download.eclipse.org/tools/orbit/simrel/orbit-aggregation/release/4.42.0"/>
 		<unit id="org.junit" version="4.13.2.v20240929-1000"/>
 		<unit id="org.junit.source" version="4.13.2.v20240929-1000"/>
-		<unit id="bcpg" version="1.84.0"/>
-		<unit id="bcpg.source" version="1.84.0"/>
-		<unit id="bcpkix" version="1.84.0"/>
-		<unit id="bcpkix.source" version="1.84.0"/>
-		<unit id="net.bytebuddy.byte-buddy" version="1.18.8"/>
-		<unit id="net.bytebuddy.byte-buddy.source" version="1.18.8"/>
-		<unit id="net.bytebuddy.byte-buddy-agent" version="1.18.8"/>
-		<unit id="net.bytebuddy.byte-buddy-agent.source" version="1.18.8"/>
+		<unit id="bcpg" version="1.87.0"/>
+		<unit id="bcpg.source" version="1.87.0"/>
+		<unit id="bcpkix" version="1.87.0"/>
+		<unit id="bcpkix.source" version="1.87.0"/>
+		<unit id="net.bytebuddy.byte-buddy" version="1.18.17"/>
+		<unit id="net.bytebuddy.byte-buddy.source" version="1.18.17"/>
+		<unit id="net.bytebuddy.byte-buddy-agent" version="1.18.17"/>
+		<unit id="net.bytebuddy.byte-buddy-agent.source" version="1.18.17"/>
 		<unit id="org.apache.commons.math3" version="3.6.1"/>
 		<unit id="org.apache.commons.math3.source" version="3.6.1"/>
 		<unit id="org.hamcrest.core" version="2.2.0.v20230809-1000"/>
 		<unit id="org.hamcrest.core.source" version="2.2.0.v20230809-1000"/>
 		<unit id="org.hamcrest.library" version="2.2.0.v20230809-1000"/>
 		<unit id="org.hamcrest.library.source" version="2.2.0.v20230809-1000"/>
-		<unit id="org.mockito.mockito-core" version="5.23.0"/>
-		<unit id="org.mockito.mockito-core.source" version="5.23.0"/>
-		<unit id="slf4j.api" version="2.0.18"/>
-		<unit id="slf4j.api.source" version="2.0.18"/>
-		<unit id="slf4j.nop" version="2.0.18"/>
-		<unit id="slf4j.nop.source" version="2.0.18"/>
+		<unit id="org.mockito.mockito-core" version="5.24.0"/>
+		<unit id="org.mockito.mockito-core.source" version="5.24.0"/>
+		<unit id="slf4j.api" version="2.0.20"/>
+		<unit id="slf4j.api.source" version="2.0.20"/>
+		<unit id="slf4j.nop" version="2.0.20"/>
+		<unit id="slf4j.nop.source" version="2.0.20"/>
 	</location>
 	<location includeAllPlatforms="false" includeConfigurePhase="false" includeMode="planner" includeSource="true" type="InstallableUnit">
 		<repository location="https://download.eclipse.org/nebula/updates/release/3.4.0/"/>

@@ -329,8 +329,11 @@ public class ClientInput
                 if (!saved)
                     return;
 
+                // only now: if saving fails, the next save must go to the
+                // previous file
                 clientFile = localFile;
                 label = localFile.getName();
+
                 storePreferences(true);
 
                 broker.post(UIConstants.Event.File.SAVED, clientFile.getAbsolutePath());

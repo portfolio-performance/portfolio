@@ -6,7 +6,9 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.junit.Test;
 
@@ -16,6 +18,8 @@ import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.online.QuoteFeedData;
 import name.abuchen.portfolio.online.QuoteFeedException;
 import name.abuchen.portfolio.online.impl.SiftingQuoteFeed.AssetClass;
+import name.abuchen.portfolio.util.Pair;
+import name.abuchen.portfolio.util.WebAccess.WebAccessException;
 
 @SuppressWarnings("nls")
 public class SiftingQuoteFeedTest
@@ -48,6 +52,24 @@ public class SiftingQuoteFeedTest
                       }
                     }
                     """;
+
+    @Test
+    public void testRetryAfterPrefersBodyOverHeader()
+    {
+        var header = List.of(new Pair<>("Retry-After", "60"));
+
+        assertThat(retryAfter(header, "{\"retry_after\":5}"), is(Duration.ofSeconds(6)));
+        assertThat(retryAfter(header, "{\"retry_after\":-1}"), is(Duration.ofSeconds(61)));
+        assertThat(retryAfter(header, "{}"), is(Duration.ofSeconds(61)));
+        assertThat(retryAfter(header, null), is(Duration.ofSeconds(61)));
+        assertThat(retryAfter(List.of(), "{}"), is(Duration.ofSeconds(30)));
+        assertThat(retryAfter(List.of(), null), is(Duration.ofSeconds(30)));
+    }
+
+    private static Duration retryAfter(List<Pair<String, String>> headers, String body)
+    {
+        return SiftingQuoteFeed.extractRetryAfter(new WebAccessException("HTTP 429", 429, headers, body));
+    }
 
     @Test
     public void testExtractBars()

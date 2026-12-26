@@ -140,9 +140,4 @@ abstract class Task
     }
 
     public abstract UpdateStatus update() throws QuoteFeedException;
-
-    public QuoteFeed getFeed()
-    {
-        return feed;
-    }
 }

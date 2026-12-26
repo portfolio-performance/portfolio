@@ -406,7 +406,11 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
             @Override
             public Color getForeground(Object element)
             {
-                return colorFor((AccountTransaction) element);
+                // the offset account of a transfer sees the opposite direction
+                var t = (AccountTransaction) element;
+                return colorFor(t.getCrossEntry() instanceof AccountTransferEntry entry
+                                ? (AccountTransaction) entry.getCrossTransaction(t)
+                                : t);
             }
 
             @Override
