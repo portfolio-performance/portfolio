@@ -37,7 +37,13 @@ public class ClientIRRYield
         // calculate IRR only if there any transaction or valuations at all.
         // There might be none in the selected interval.
         if (!values.isEmpty())
-            irr = IRR.calculate(dates, values);
+        {
+            // without any inflow, IRR.calculate reports a total loss (-100 %).
+            // There is no rate if the assets are negative at the end
+            boolean hasInflow = values.stream().anyMatch(v -> v > 0);
+            irr = !hasInflow && snapshotEnd.getMonetaryAssets().isNegative() ? Double.NaN
+                            : IRR.calculate(dates, values);
+        }
 
         return new ClientIRRYield(irr);
     }
