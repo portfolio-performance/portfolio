@@ -1,8 +1,5 @@
 package name.abuchen.portfolio.ui.views;
 
-import static name.abuchen.portfolio.util.ArraysUtil.accumulateAndToDouble;
-import static name.abuchen.portfolio.util.ArraysUtil.toDouble;
-
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -36,7 +33,6 @@ import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
-import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyClient;
 import name.abuchen.portfolio.ui.Images;
@@ -51,6 +47,8 @@ import name.abuchen.portfolio.ui.util.chart.TimelineChartCSVExporter;
 import name.abuchen.portfolio.ui.util.chart.TimelineChartToolTip;
 import name.abuchen.portfolio.ui.util.format.AmountNumberFormat;
 import name.abuchen.portfolio.ui.util.format.ThousandsNumberFormat;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeries.ClientDataSeries;
+import name.abuchen.portfolio.ui.views.dataseries.StatementOfAssetsSeriesBuilder;
 import name.abuchen.portfolio.util.Interval;
 
 public class PortfolioBalanceChart
@@ -295,7 +293,8 @@ public class PortfolioBalanceChart
             // reverse the order
 
             var lineSeries = chart.addDateSeries(portfolioUUID, index.getDates(),
-                            toDouble(index.getTotals(), Values.Amount.divider()), colorTotals, portfolioName);
+                            StatementOfAssetsSeriesBuilder.getValues(index, ClientDataSeries.TOTALS), colorTotals,
+                            portfolioName);
             lineSeries.setAntialias(swtAntialias);
 
             if (chartConfig.contains(ChartDetails.ABSOLUTE_INVESTED_CAPITAL))
@@ -378,7 +377,7 @@ public class PortfolioBalanceChart
 
     private void addAbsoluteInvestedCapital(PerformanceIndex index, int swtAntialias)
     {
-        double[] values = toDouble(index.calculateAbsoluteInvestedCapital(), Values.Amount.divider());
+        var values = StatementOfAssetsSeriesBuilder.getValues(index, ClientDataSeries.ABSOLUTE_INVESTED_CAPITAL);
         String lineID = Messages.LabelAbsoluteInvestedCapital;
 
         var lineSeries = chart.addDateSeries(lineID, index.getDates(), values, colorAbsoluteInvestedCapital, lineID);
@@ -388,7 +387,7 @@ public class PortfolioBalanceChart
 
     private void addAbsoluteDeltaAllRecords(PerformanceIndex index, int swtAntialias)
     {
-        double[] values = toDouble(index.calculateAbsoluteDelta(), Values.Amount.divider());
+        var values = StatementOfAssetsSeriesBuilder.getValues(index, ClientDataSeries.ABSOLUTE_DELTA_ALL_RECORDS);
 
         double[] valuesRelativePositive = new double[values.length];
         double[] valuesRelativeNegative = new double[values.length];
@@ -430,7 +429,7 @@ public class PortfolioBalanceChart
 
     private void addTaxes(PerformanceIndex index, int swtAntialias)
     {
-        double[] values = accumulateAndToDouble(index.getTaxes(), Values.Amount.divider());
+        var values = StatementOfAssetsSeriesBuilder.getValues(index, ClientDataSeries.TAXES_ACCUMULATED);
         String lineID = Messages.LabelAccumulatedTaxes;
 
         var lineSeries = chart.addDateSeries(lineID, index.getDates(), values, colorTaxesAccumulated, lineID);
@@ -439,7 +438,7 @@ public class PortfolioBalanceChart
 
     private void addFees(PerformanceIndex index, int swtAntialias)
     {
-        double[] values = accumulateAndToDouble(index.getFees(), Values.Amount.divider());
+        var values = StatementOfAssetsSeriesBuilder.getValues(index, ClientDataSeries.FEES_ACCUMULATED);
         String lineID = Messages.LabelFeesAccumulated;
 
         var lineSeries = chart.addDateSeries(lineID, index.getDates(), values, colorFeesAccumulated, lineID);
