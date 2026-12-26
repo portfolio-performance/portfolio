@@ -1,84 +1,89 @@
+```
 PDFBox Version: 1.8.17
-Portfolio Performance Version: 0.62.0
+Portfolio Performance Version: 0.63.1
 -----------------------------------------
-StarMoney 29.04.2023
-Sparkasse Bankleitzahl: 79351730SWIFT-BIC: BYLADEM1HAS
-Ostunterfranken IBAN: DE07793517300000999999 
-Max Mustermann Konto Kontoauszug Seite
-999999 16 1 von 3
-Buch.-Tag Wert Verwendungszweck/Erläuterungen Umsatz (EUR)
-Startsaldo am 26.08.2015 in EUR 229,38
-31.08 31.08.15 Kartenzahlung -54,69
-ZEHNER ENERGIE
-SVWZ+2015-08-30T20.35.54 Ka rte5 2016-12
-ABWA+ZEHNER ENERGIE GMBH//B AD KOENIGSHOFEN/DE
-01.09 01.09.15 Entgeltabrechnung -6,20
-Entgeltabrechnung siehe Anlage
-01.09 01.09.15 Basis-Lastschrift -29,50
-IGM Schweinfurt
-EREF+33000393 MREF+1199999999
-CRED+DE71ZZZ00000053593 SVWZ+BEITRAG BIS 08/15 MAND
-ATSREF 1199999999 GLAEUBIGE R-ID DE71ZZZ00000053593 NAE
-CHSTER BEITRAGSEINZUG IN BE KANNTER HOEHE UND VEREINBAR
-TEM TURNUS
-01.09 01.09.15 Zahlungseingang 200,00
-WINFRIED Mustermann
-KREF+b2d9ac38ae-1673719-958 4639-20150901
-SVWZ+Rueckzahlung Rest 5600
-Endsaldo am 01.09.2015 in EUR 667,50
-StarMoney 29.04.2023
-Sparkasse Bankleitzahl: 79351730SWIFT-BIC: BYLADEM1HAS
-Ostunterfranken IBAN: DE07793517300000999999 
-Max Mustermann Konto Kontoauszug Seite
-999999 16 2 von 3
-Anlage Rechnungsabschluss:
-Abrechnung 31.08.2015
-Information zur Abrechnung
-Entgelte vom 01.08.2015 bis 31.08.2015                               6,20-
-Entgelte / Auslagen                                    6,20-
---------------
-Abrechnung 31.08.2015                                                6,20-
-Rechnungsnummer: 20150901-BY036-00001066326
-SPARKASSE OSTUNTERFRANKEN UST ID: DE133906625
-GENEHMIGUNGSFIKTION:
+S Sparkasse
+Schweinfurt-Haßberge
+341 00 00 81
+Herrn Ihr Ansprechpartner:
+Max Max Lena Hochrein
+Strasse. 8 Kundenberatung Hofheim
+99999 Stadtt Marktplatz 7
+97461 Hofheim i.UFr.
+Telefon 09521 58-750
+Fax 09521 58-499
+lena.hochrein@sparkasse-sw-has.de
+ 
+ 
+ 
+1. Juli 2019
+. Kontoauszug 6/2019 Seite 1 von 5
+Giro Plus 190999999, DE78 7935 0101 0190 9999 99
+  
+Datum Wert Erläuterung Betrag Soll EUR Betrag Haben EUR
+ Kontostand am 31.05.2019, Auszug Nr.    5            2.171,00+
+13.06.2019 13.06.2019 Überweisung Vordruck              800,00-
+Max Max
+28.06.2019 29.06.2019 Entgeltabrechnung                8,50-
+siehe Anlage Nr. 1
+siehe Anlage Nr. 2
+ Kontostand am 28.06.2019 um 20:04 Uhr            2.148,03+
+Der Kontostand kann Beträge mit späterer Wertstellung enthalten, bitte Hinweise zum Kontoauszug beachten.
+. Anzahl Anlagen 2
+Sparkasse Schweinfurt-Haßberge Anstalt des öffentlichen Rechts Telefon 09721/721-0 www.sparkasse-sw-has.de
+Jägersbrunnen 1-7 HR Nr. A/1124 (AG Schweinfurt) Telefax 09721/721-3229 info@sparkasse-sw-has.de
+97421 Schweinfurt USt-IdNr. DE 133 906 578 BLZ: 793 501 01 BIC: BYLADEM1KSW
+Sparkassen-Finanzgruppe
+0.53.2.3980805 970181.0.10.01 0(F2a7ssung November 2013) - (V1) 
+Finanz Informatik 
+Urheberrechtlich geschützt
+S Sparkasse
+Schweinfurt-Haßberge
+Kontoauszug 6/2019 Seite 4 von 5
+Giro Plus 190999999, DE78 7935 0101 0190 9999 99 Max Max
+Entgeltabschluss: Anlage     1
+ 
+Entgelte vom 01.06.2019 bis 28.06.2019                               8,50-
+ 
+Entgelte / Auslagen                                    8,50-
+                                                            --------------
+Abrechnung 28.06.2019                                                8,50-
+Rechnungsnummer: 20190628-BY044-00007824535
+ 
+Bitte beachten Sie die Hinweise zum Kontoauszug.
+Hinweise zum Kontoauszug:
 Sehr geehrte Kundin, sehr geehrter Kunde,
-bitte prüfen Sie die Buchungen und Berechnungen in diesem Kontoauszug.
-Eventuelle Rückfragen besprechen Sie bitte mit Ihrem Kundenberater.
-Einwendungen gegen den Kontoauszug richten Sie bitte unverzüglich an unsere
-Revisionsabteilung. Unsere Anschrift(en) entnehmen Sie bitte unserem Preis-
-und Leistungsverzeichnis.
-Der angegebene Kontostand berücksichtigt nicht die Wertstellung der einzel-
-nen Buchungen. Dies bedeutet, dass der genannte Betrag nicht dem für die
-Zinsrechnung maßgeblichen Kontostand entsprechen muss und bei Verfügungen
-möglicherweise Zinsen für die Inanspruchnahme einer eingeräumten oder gedul-
-deten Kontoüberziehung anfallen können.
-Rechnungsabschlüsse gelten als genehmigt, sofern Sie innerhalb von sechs
-Wochen nach Zugang keine Einwendungen erheben. Einwendungen gegen Rechnungs-
-abschlüsse müssen der Sparkasse schriftlich oder, wenn im Rahmen der Ge-
-schäftsbeziehung der elektronische Kommunikationsweg vereinbart wurde (z.B.
-Online-Banking), auf diesem Wege zugehen. Zur Fristwahrung genügt die recht-
-zeitige Absendung (Nr. 7 Abs. 3 unserer Allgemeinen Geschäftsbedingungen).
-Gutschriften aus eingereichten Schecks, Lastschriften und anderen
-Einzugspapieren erfolgen unter dem Vorbehalt der Einlösung.
-Schecks und andere Einzugspapiere sind erst dann eingelöst, wenn sie nicht
-bis zum Ablauf des übernächsten Bankarbeitstages storniert oder korrigiert
-werden. Diese Papiere sind auch eingelöst, wenn die Sparkasse ihren
-Einlösungswillen schon vorher Dritten gegenüber erkennbar bekundet hat (z.B.
-durch Bezahltmeldung). Für Lastschriften gelten die Einlösungsregeln in
-den hierfür vereinbarten besonderen Bedingungen.
-Sparkontoauszüge heften Sie bitte in Ihr Loseblatt-Sparkassenbuch ein.
-Dieser Kontoauszug gilt im Zusammenhang mit den zugrunde liegenden Verträgen
-laut angegebener Kontonummer als Rechnung im Sinne des UStG.
-Guthaben sind als Einlagen nach Maßgabe des Einlagensicherungsgesetzes
-entschädigungsfähig. Nähere Informationen können dem Informationsbogen
-für den Einleger entnommen werden.
-Unsere für den Geschäftsverkehr mit Ihnen geltenden Allgemeinen Geschäfts-
-bedingungen und besonderen Bedingungen stellen wir Ihnen auf Wunsch gern
-zur Verfügung.
-StarMoney 29.04.2023
-Sparkasse Bankleitzahl: 79351730SWIFT-BIC: BYLADEM1HAS
-Ostunterfranken IBAN: DE07793517300000999999 
-Max Mustermann Konto Kontoauszug Seite
-999999 16 3 von 3
+bitte prüfen Sie die Buchungen und Berechnungen in diesem Kontoauszug. Eventuelle Rückfragen besprechen Sie bitte mit Ihrem
+. Kundenberater.
+l Einwendungen gegen den Kontoauszug richten Sie bitte unverzüglich an unsere Revisionsabteilung. Unsere Anschrift(en)
+entnehmen Sie bitte unserem Preis- und Leistungsverzeichnis.
+l Der angegebene Kontostand berücksichtigt nicht die Wertstellung der einzelnen Buchungen. Dies bedeutet, dass der genannte
+Betrag nicht dem für die Zinsrechnung maßgeblichen Kontostand entsprechen muss und bei Verfügungen möglicherweise
+Zinsen für die Inanspruchnahme einer eingeräumten oder geduldeten Kontoüberziehung anfallen können.
+l Rechnungsabschlüsse gelten als genehmigt, sofern Sie innerhalb von sechs Wochen nach Zugang keine Einwendungen erheben.
+Einwendungen gegen Rechnungsabschlüsse müssen der Sparkasse zugehen. Zur Fristwahrung genügt die rechtzeitige
+Absendung (Nr. 7 Abs. 3 unserer Allgemeinen Geschäftsbedingungen).
+l Gutschriften aus eingereichten Schecks, Lastschriften und anderen Einzugspapieren erfolgen unter dem Vorbehalt der
+Einlösung.
+l Schecks und andere Einzugspapiere sind erst dann eingelöst, wenn sie nicht bis zum Ablauf des übernächsten Bankarbeitstages
+storniert oder korrigiert werden. Diese Papiere sind auch eingelöst, wenn die Sparkasse ihren Einlösungswillen schon vorher
+Dritten gegenüber erkennbar bekundet hat (z. B. durch Bezahltmeldung). Für Lastschriften gelten die Einlösungsregeln in den
+hierfür vereinbarten besonderen Bedingungen.
+l Sparkontoauszüge heften Sie bitte in Ihr Loseblatt-Sparkassenbuch ein.
+l Dieser Kontoauszug gilt im Zusammenhang mit den zugrunde liegenden Verträgen laut angegebener Kontonummer als
+Rechnung im Sinne des UStG.
+l Guthaben sind als Einlagen nach Maßgabe des Einlagensicherungsgesetzes entschädigungsfähig. Nähere Informationen können
+dem "Informationsbogen für den Einleger" entnommen werden.
+Unsere für den Geschäftsverkehr mit Ihnen geltenden Allgemeinen Geschäftsbedingungen und besonderen Bedingungen stellen
+wir Ihnen auf Wunsch gern zur Verfügung.
 Mit freundlichen Grüßen
-Ihre Sparkasse
+Ihre Sparkasse Schweinfurt-Haßberge
+Sparkasse Schweinfurt-Haßberge Anstalt des öffentlichen Rechts Telefon 09721/721-0 www.sparkasse-sw-has.de
+Jägersbrunnen 1-7 HR Nr. A/1124 (AG Schweinfurt) Telefax 09721/721-3229 info@sparkasse-sw-has.de
+97421 Schweinfurt USt-IdNr. DE 133 906 578 BLZ: 793 501 01 BIC: BYLADEM1KSW
+Sparkassen-Finanzgruppe
+0.53.2.3980805 970181.0.10.01 0(F2a7ssung November 2013) - (V1) 
+Finanz Informatik 
+Urheberrechtlich geschützt
+
+```

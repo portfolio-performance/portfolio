@@ -1,50 +1,41 @@
 PDFBox Version: 3.0.8
-Portfolio Performance Version: 0.90.0
-System: macosx | aarch64 | 21.0.5+11-LTS | Azul Systems, Inc.
+Portfolio Performance Version: 0.91.0
+System: linux | x86_64 | 25.0.5.1+2-1-26.04.1-Ubuntu | Ubuntu
 -----------------------------------------
-BELEGDRUCK=J
-ORIGINAL=1
-FAXVERSAND=N
- EMAILVERSAND=N
-Wertpapierabrechnung DEPOTNUMMER=875/6932/647
- DEPOTUNTERBEZEICHNUNG=
-VERSANDARTENSCHLUESSEL=0000
-Kauf ADRESSZEILE1=Frau
-Kommissionsgeschäft ADRESSZEILE2=jvuzzF JpRVtU
-ADRESSZEILE3=mr ieesfTXqsBT 2
-ADRESSZEILE4=58586 GUMQiM
-       ADRESSZEILE5=
-iPgz  Depot-Nr. Abrechnungs-Nr. ADRESSZEILE6=
-GDkHyM dvyMAo  100/2797/157 56742941 BELEGNUMMER=4227
-PJ eljZNmshQJo 3  qhqHAXDhDUpL=1
-43543 Ciznki  STEUERERSTATTUNG=N
+Postfach 11 08 48 · 10838 Berlin  
+Depotnummer
+ 9211893129
+ Kundennummer 5390754633
+ JePvbFmK toLAZUE
+Auftragsnummer 257592/39.00
+Herrn Datum 12.11.2026
+acSnlOlF ImxTFVR Ihr Berater BeratungsCenter
+pWCDiMJTpJrH. 90 VORQwjTcQHnpuF
+38270 zXJJYR Telefon 030/869-86969
+Rechnungsnummer W00551-0000266901/26
+Umsatzsteuer-ID DE345337710 
  
-Depotinhaber
-DQbRvg VfpsLV
-  
-Wir haben für Sie gekauft Wiesbaden, 07.03.2011
-  
-Gattungsbezeichnung ISIN
-E.ON AG Namens-Aktien o.N. DE000ENAG999
-Nominal Kurs
-STK 170,000 EUR 23,1950
-  
-Handelstag 07.03.201 1 Kurswert                    EUR 3.943,15-
-Handelszeit 12:10 Orderentgelt                EUR 15,76-
-Börse Xetra/EDE Fremde Spesen               EUR 0,60-
-Verwahrart Girosammelverwahrung
+Wertpapier Abrechnung Kauf 
+Nominale Wertpapierbezeichnung ISIN (WKN)
+Stück 150 VANECK MSTR.DM DIVIDEND.UC.ETF NL0011683594 (A2JAHJ)
+AANDELEN OOP TOONDER O.N. 
+Handels-/Ausführungsplatz Tradegate (Best Execution)
+Börsensegment XGAT
+Market-Order
+Limit billigst
+Schlusstag/-Zeit 12.11.2026 12:37:39 Auftraggeber ZRibRLPI YjEwNjd
+Ausführungskurs 57,25 EUR Auftragserteilung/ -ort Online-Banking
+Girosammeldepot Sammelurkunde/-eintragung
+Kurswert 8.587,50- EUR
+Provision 0,95- EUR
+Ausmachender Betrag 8.588,45- EUR
  
-Wert  Konto-Nr. Betrag zu Ihren Lasten  
-09.03.2011 32/7781/462 EUR 3.959,51
-  
+Den Gegenwert buchen wir mit Valuta 16.11.2026 zu Lasten des Kontos 1342006736
+(IBAN DE02 1005 0000 9869 0679 43), BLZ 10050000 (BIC BELADEBEXXX).
+Die Wertpapiere schreiben wir Ihrem Depotkonto gut.
+Sofern keine Umsatzsteuer ausgewiesen ist, handelt es sich um eine umsatzsteuerbefreite Finanzdienstleistung. 
  
- 
-Fremde Spesen beinhalten ggf. gesetzliche MwSt.
-Wir werden in Ihrem Depot wie angegeben buchen.
- 
-Mit freundlichen Grüßen
-S Broker AG & Co. KG
-Dieser Beleg wird maschinell erstellt und daher nicht unterschrieben.
-           
-3.31/ABREABHNHANDKFDI/IwbPFZkf/224033/642771/385142
-            
+Für das Geschäft wurde keine Anlageberatung erbracht.
+Dieses Dokument wurde maschinell erstellt und wird nicht unterschrieben.
+9058.95840114.5633580sZ15  
+
