@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -63,9 +64,30 @@ public class LifeCycleManager
     @Inject
     Logger logger;
 
+    private final Optional<String> workspaceMessage;
+
+    public LifeCycleManager()
+    {
+        // runs before the injection of the (instance scoped) preferences
+        // because the instance location cannot be changed afterwards
+        Optional<String> message;
+        try
+        {
+            message = XDGWorkspaceLocation.apply();
+        }
+        catch (RuntimeException e)
+        {
+            // an exception would prevent the creation of the lifecycle manager
+            message = Optional.of("Could not apply the XDG workspace location: " + e); //$NON-NLS-1$
+        }
+        workspaceMessage = message;
+    }
+
     @PostContextCreate
     public void doPostContextCreate(IEclipseContext context)
     {
+        workspaceMessage.ifPresent(logger::info);
+
         checkForCustomCSSFile();
         checkForModelChanges();
         checkForRequestToClearPersistedState();
