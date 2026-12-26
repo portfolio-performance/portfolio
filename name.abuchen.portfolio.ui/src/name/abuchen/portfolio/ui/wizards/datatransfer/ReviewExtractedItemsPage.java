@@ -7,6 +7,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,6 +38,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 
+import name.abuchen.portfolio.datatransfer.DuplicatesWithinImport;
 import name.abuchen.portfolio.datatransfer.Extractor;
 import name.abuchen.portfolio.datatransfer.Extractor.SkippedItem;
 import name.abuchen.portfolio.datatransfer.ImportAction;
@@ -658,7 +660,6 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
         actions.add(new CheckTransactionDateAction());
         actions.add(new CheckValidTypesAction());
         actions.add(new CheckSecurityRelatedValuesAction());
-        actions.add(new DetectDuplicatesAction(client));
         actions.add(new CheckCurrenciesAction());
         actions.add(new CheckForexGrossValueAction());
 
@@ -680,35 +681,76 @@ public class ReviewExtractedItemsPage extends AbstractWizardPage implements Impo
             else
             {
                 for (ImportAction action : actions)
-                {
-                    try
-                    {
-                        ImportAction.Status actionStatus = entry.getItem().apply(action, this);
-                        entry.addStatus(actionStatus);
-                    }
-                    catch (Exception e)
-                    {
-                        // if any of the import action fails to due unexpected
-                        // error, we must not abort but mark the item as not
-                        // importable and continue
-
-                        entry.addStatus(new ImportAction.Status(ImportAction.Status.Code.ERROR, e.getMessage()));
-                        allErrors.add(e);
-
-                        // write to application log as this is most likely than
-                        // not a programming error
-                        PortfolioPlugin.log(e);
-                    }
-                }
-
-                entry.getStatus().filter(s -> s.getCode() == ImportAction.Status.Code.ERROR)
-                                .forEach(status -> allErrors
-                                                .add(new IOException(MessageFormat.format(Messages.LabelColonSeparated,
-                                                                status.getMessage(), entry.getItem().toString()))));
+                    apply(action, entry, allErrors);
             }
         }
 
+        var importable = entries.stream()
+                        .filter(entry -> !entry.getItem().isFailure() && !entry.getItem().isSkipped()).toList();
+
+        // after the import actions, because copies without errors are preferred
+        checkDuplicates(importable, allErrors);
+
+        for (ExtractedEntry entry : importable)
+        {
+            entry.getStatus().filter(s -> s.getCode() == ImportAction.Status.Code.ERROR)
+                            .forEach(status -> allErrors
+                                            .add(new IOException(MessageFormat.format(Messages.LabelColonSeparated,
+                                                            status.getMessage(), entry.getItem().toString()))));
+        }
+
         errorTableViewer.setInput(allErrors);
+    }
+
+    private void apply(ImportAction action, ExtractedEntry entry, List<Exception> allErrors)
+    {
+        try
+        {
+            ImportAction.Status actionStatus = entry.getItem().apply(action, this);
+            entry.addStatus(actionStatus);
+        }
+        catch (Exception e)
+        {
+            // if any of the import action fails to due unexpected
+            // error, we must not abort but mark the item as not
+            // importable and continue
+
+            entry.addStatus(new ImportAction.Status(ImportAction.Status.Code.ERROR, e.getMessage()));
+            allErrors.add(e);
+
+            // write to application log as this is most likely than
+            // not a programming error
+            PortfolioPlugin.log(e);
+        }
+    }
+
+    private void checkDuplicates(List<ExtractedEntry> entries, List<Exception> allErrors)
+    {
+        var items = entries.stream().map(ExtractedEntry::getItem).toList();
+
+        Set<Extractor.Item> itemsWithErrors = Collections.newSetFromMap(new IdentityHashMap<>());
+        entries.stream().filter(entry -> entry.getMaxCode() == Code.ERROR)
+                        .forEach(entry -> itemsWithErrors.add(entry.getItem()));
+
+        // only the PDF import reads several files at once
+        var hasSourceKey = items.stream().anyMatch(item -> item.getData(DuplicatesWithinImport.SOURCE_KEY) != null);
+        var duplicatesWithinImport = DuplicatesWithinImport.of(hasSourceKey ? items : List.of(),
+                        itemsWithErrors::contains);
+
+        // otherwise a copy which is not imported could use up the existing
+        // transaction, and the usable copy would be imported again
+        var detectDuplicates = new DetectDuplicatesAction(client, items, this, item -> itemsWithErrors.contains(item)
+                        || duplicatesWithinImport.keptCopyOf(item).isPresent());
+
+        for (ExtractedEntry entry : entries)
+        {
+            apply(detectDuplicates, entry, allErrors);
+
+            duplicatesWithinImport.keptCopyOf(entry.getItem())
+                            .ifPresent(kept -> entry.addStatus(new ImportAction.Status(Code.WARNING,
+                                            MessageFormat.format(Messages.LabelAlsoContainedInFile,
+                                                            kept.getSource()))));
+        }
     }
 
 }
