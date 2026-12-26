@@ -7,6 +7,7 @@ import static name.abuchen.portfolio.util.TextUtil.trim;
 
 import java.math.BigDecimal;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
@@ -158,6 +159,15 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                                                         .assign((t, v) -> t.setShares(asShares(v.get("shares")))))
 
                         .oneOf( //
+                                        // @formatter:off
+                                        // E-Vermögensverwaltung Datum: 14.01.2025
+                                        // 14415821 TWEM 11:09:36 14.000 CHF 10.0834
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("date", "time") //
+                                                        .match("^E\\-Vermögensverwaltung Datum: (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                                                        .match("^[\\d]+ [A-Z]{4} (?<time>[\\d]{2}:[\\d]{2}:[\\d]{2}) [\\.'\\d\\s]+ [A-Z]{3} [\\.'\\d\\s]+.*$") //
+                                                        .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time")))),
                                         // @formatter:off
                                         // Gemäss Ihrem Kaufauftrag vom 25.09.2018 haben wir folgende Transaktionen vorgenommen:
                                         // Gemäss Ihrem Verkaufsauftrag vom 20.09.2018 haben wirfolgende Transaktionen vorgenommen:
@@ -434,8 +444,16 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date") //
-                                                        .match(".* Valuta[\\s]{1,}(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*") //
+                                                        .match("^.* Valuta[\\s]{1,}(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
                                                         .assign((t, v) -> t.setDateTime(asDate(v.get("date")))))
+
+                        // @formatter:off
+                        // Ausführungsdatum 02.05.2019
+                        // Ausführung 12.10.2023
+                        // @formatter:on
+                        .section("exDate").optional() //
+                        .match("^Ausführung(sdatum)? (?<exDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                        .assign((t, v) -> t.setExDate(asDate(v.get("exDate"))))
 
                         // @formatter:off
                         // Total EUR 20.93
@@ -719,6 +737,9 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
 
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.FEES))
 
+                        // The statement only adds up the account fees of the
+                        // year. The fees themselves are booked with the account
+                        // statements ("Kontoauszug").
                         // @formatter:off
                         // Gebührenausweis 01.01.2015 - 31.12.2015
                         // Zusammenstellung der belasteten Kontoführungsgebühr:
@@ -735,6 +756,8 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                             t.setAmount(asAmount(v.get("amount")));
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                             t.setNote("Gebührenausweis " + v.get("note"));
+
+                            v.markAsFailure(Messages.MsgErrorTransactionAlternativeDocumentRequired);
                         })
 
                         .wrap(TransactionItem::new);
