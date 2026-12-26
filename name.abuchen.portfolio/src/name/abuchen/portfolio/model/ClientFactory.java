@@ -696,7 +696,8 @@ public class ClientFactory
         if (flags.contains(SaveFlag.ENCRYPTED) && client.getSecret() == null)
             throw new IOException(Messages.MsgPasswordMissing);
 
-        writeFile(client, file, null, flags, true);
+        // keep the flags: autosave can overlap with "save as"
+        writeFile(client, file, null, flags, false);
     }
 
     public static void saveAs(final Client client, final File file, char[] password, Set<SaveFlag> flags)

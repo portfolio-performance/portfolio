@@ -338,6 +338,24 @@ public class ClientFactoryTest
     }
 
     @Test
+    public void testSaveOverlappingSaveAsKeepsTheNewFormat() throws IOException
+    {
+        var client = new InterruptibleClient();
+        var encrypted = EnumSet.of(SaveFlag.BINARY, SaveFlag.ENCRYPTED, SaveFlag.AES256);
+        var file = tempFolder.newFile("test.portfolio");
+        var autosave = tempFolder.newFile("test.autosave.portfolio");
+        var other = tempFolder.newFile("other.portfolio");
+        ClientFactory.saveAs(client, file, null, EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED));
+
+        client.whileWriting = () -> ClientFactory.saveAs(client, other, "new".toCharArray(), encrypted);
+        ClientFactory.save(client, autosave);
+
+        ClientFactory.save(client, other);
+        assertTrue(ClientFactory.isEncrypted(other));
+        ClientFactory.load(other, "new".toCharArray(), new NullProgressMonitor());
+    }
+
+    @Test
     public void testCompressedAndEncryptedFilesRoundTrip() throws IOException
     {
         var password = "secret".toCharArray();
