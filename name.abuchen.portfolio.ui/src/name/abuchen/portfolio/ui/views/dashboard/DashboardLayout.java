@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.ui.views.dashboard;
 
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Composite;
@@ -19,15 +20,21 @@ public class DashboardLayout extends Layout
         if (children.length == 0)
             return new Point(wHint, hHint);
 
+        int total = getTotalWeight(children);
+
         int height = 0;
 
         for (Control child : children)
         {
-            // at the moment, the width of the column does not matter because
-            // none of the widgets actually wrap so we can safely ignore the
-            // computed width
+            // same width as in #layout: wrapped text is higher in narrow columns
+            int width = wHint;
+            if (wHint != SWT.DEFAULT && total > 0)
+            {
+                int widthPerWeight = (wHint - (children.length * SPACING)) / total;
+                width = Math.max(((Column) child.getData()).getWeight() * widthPerWeight, 0);
+            }
 
-            Point size = child.computeSize(wHint, hHint);
+            Point size = child.computeSize(width, hHint);
             height = Math.max(height, size.y);
         }
 
@@ -41,9 +48,7 @@ public class DashboardLayout extends Layout
         if (children.length == 0)
             return;
 
-        int total = 0;
-        for (Control child : children)
-            total += ((Column) child.getData()).getWeight();
+        int total = getTotalWeight(children);
         if (total == 0)
             return;
 
@@ -61,5 +66,13 @@ public class DashboardLayout extends Layout
 
             x += (weight * widthPerWeight) + SPACING;
         }
+    }
+
+    private static int getTotalWeight(Control[] children)
+    {
+        int total = 0;
+        for (Control child : children)
+            total += ((Column) child.getData()).getWeight();
+        return total;
     }
 }
