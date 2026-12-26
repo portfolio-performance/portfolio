@@ -19,7 +19,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTaxes;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTicker;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasWkn;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.inboundCash;
-import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.interest;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.interestCharge;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.outboundCash;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.removal;
@@ -45,10 +45,12 @@ import java.util.List;
 import org.junit.Test;
 
 import name.abuchen.portfolio.Messages;
+import name.abuchen.portfolio.datatransfer.Extractor.AccountTransferItem;
 import name.abuchen.portfolio.datatransfer.actions.AssertImportActions;
 import name.abuchen.portfolio.datatransfer.pdf.DADATBankenhausPDFExtractor;
 import name.abuchen.portfolio.datatransfer.pdf.PDFInputFile;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 
 @SuppressWarnings("nls")
@@ -766,7 +768,7 @@ public class DADATBankenhausPDFExtractorTest
         new AssertImportActions().check(results, "EUR");
 
         // check interest transaction
-        assertThat(results, hasItem(interest( //
+        assertThat(results, hasItem(interestCharge( //
                         hasDate("2021-03-31T00:00"), //
                         hasSource("Kontoauszug09.txt"), //
                         hasNote("Sollzinsen"), //
@@ -1191,7 +1193,7 @@ public class DADATBankenhausPDFExtractorTest
         new AssertImportActions().check(results, "EUR");
 
         // check interest transaction
-        assertThat(results, hasItem(interest( //
+        assertThat(results, hasItem(interestCharge( //
                         hasDate("2021-09-30T00:00"), //
                         hasSource("Kontoauszug20.txt"), //
                         hasNote("Sollzinsen"), //
@@ -1286,6 +1288,10 @@ public class DADATBankenhausPDFExtractorTest
                         hasSource("Kontoauszug22.txt"), hasNote(null))));
         assertThat(results, hasItem(inboundCash(hasDate("2021-11-15"), hasAmount("EUR", 2500.00), //
                         hasSource("Kontoauszug22.txt"), hasNote(null))));
+
+        // check direction of the cash transfer
+        assertThat(results.stream().filter(AccountTransferItem.class::isInstance).findFirst().orElseThrow()
+                        .getTypeInformation(), is(PortfolioTransaction.Type.TRANSFER_OUT.toString()));
     }
 
     @Test
@@ -1607,10 +1613,14 @@ public class DADATBankenhausPDFExtractorTest
         new AssertImportActions().check(results, "EUR");
 
         // check cash transfer transaction
-        assertThat(results, hasItem(outboundCash(hasDate("2024-01-07"), hasAmount("EUR", 20000.00), //
+        assertThat(results, hasItem(outboundCash(hasDate("2025-01-07"), hasAmount("EUR", 20000.00), //
                         hasSource("Kontoauszug28.txt"), hasNote(null))));
-        assertThat(results, hasItem(inboundCash(hasDate("2024-01-07"), hasAmount("EUR", 20000.00), //
+        assertThat(results, hasItem(inboundCash(hasDate("2025-01-07"), hasAmount("EUR", 20000.00), //
                         hasSource("Kontoauszug28.txt"), hasNote(null))));
+
+        // check direction of the cash transfer
+        assertThat(results.stream().filter(AccountTransferItem.class::isInstance).findFirst().orElseThrow()
+                        .getTypeInformation(), is(PortfolioTransaction.Type.TRANSFER_IN.toString()));
 
         // assert transaction
         assertThat(results, hasItem(fee( //
