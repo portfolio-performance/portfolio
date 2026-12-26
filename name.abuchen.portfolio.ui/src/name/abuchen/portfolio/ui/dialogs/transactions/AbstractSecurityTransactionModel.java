@@ -121,8 +121,9 @@ public abstract class AbstractSecurityTransactionModel extends AbstractModel
                 case GROSS_VALUE:
                     this.exchangeRate = unit.getExchangeRate();
                     this.grossValue = unit.getForex().getAmount();
-                    this.quote = BigDecimal.valueOf(
-                                    this.grossValue * Values.Share.factor() / (this.shares * Values.Amount.divider()));
+                    this.quote = this.shares == 0 ? BigDecimal.ZERO
+                                    : BigDecimal.valueOf(this.grossValue * Values.Share.factor()
+                                                    / (this.shares * Values.Amount.divider()));
                     break;
                 case FEE:
                     if (unit.getForex() != null)
