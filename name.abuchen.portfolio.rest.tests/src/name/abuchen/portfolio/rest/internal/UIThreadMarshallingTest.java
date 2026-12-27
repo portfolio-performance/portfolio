@@ -75,6 +75,7 @@ public class UIThreadMarshallingTest
         call("GET", "/v1/files", null);
         call("GET", "/v1/files/" + fileId + "/instruments", null);
         call("GET", "/v1/files/" + fileId + "/instruments/" + security.getUUID(), null);
+        call("GET", "/v1/files/" + fileId + "/instruments/" + security.getUUID() + "/prices", null);
         call("GET", "/v1/files/" + fileId + "/cash-accounts", null);
         call("GET", "/v1/files/" + fileId + "/investment-accounts", null);
         call("GET", "/v1/files/" + fileId + "/holdings", null);

@@ -1054,6 +1054,79 @@
           "wire": "reportingCurrency"
         }
       ]
+    },
+    {
+      "name": "pp_list_instrument_prices",
+      "operationId": "listInstrumentPrices",
+      "method": "GET",
+      "pathTemplate": "/v1/files/{file}/instruments/{uuid}/prices",
+      "description": "Historical closing prices of one instrument in its own currency (`currencyCode`), sorted chronologically ascending, plus `totalCount` (matching entries before `limit`) and the latest intraday quote (`latest`, including `high`, `low`, `volume` when available) if recorded.\n\nNo currency conversion is applied. An instrument with no stored prices returns an empty `items` array, not a 404. `startDate`, `endDate` and `limit` filter `items` only and do not affect `latest`. Pass `startDate`, `endDate` and/or `limit` to keep large multi-year histories compact; `limit` returns the most recent matching entries (including when combined with `startDate`), still sorted ascending.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "Which portfolio file to work in — the `id` or `alias` from pp_list_files. Required; there is no default file."
+          },
+          "uuid": {
+            "type": "string",
+            "description": "The instrument's `uuid`, from pp_list_instruments. Nothing else resolves: a name, ISIN, WKN or ticker symbol will not."
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Optional inclusive lower date bound, as YYYY-MM-DD. Prices before this date are omitted."
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Optional inclusive upper date bound, as YYYY-MM-DD. Prices after this date are omitted; must not be before `startDate`."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional maximum number of historical prices to return (positive integer). When more matching prices exist, returns the most recent `limit` entries in ascending chronological order."
+          }
+        },
+        "required": [
+          "file",
+          "uuid"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "uuid",
+          "where": "path",
+          "wire": "uuid"
+        },
+        {
+          "arg": "startDate",
+          "where": "query",
+          "wire": "startDate"
+        },
+        {
+          "arg": "endDate",
+          "where": "query",
+          "wire": "endDate"
+        },
+        {
+          "arg": "limit",
+          "where": "query",
+          "wire": "limit"
+        }
+      ]
     }
   ]
 }

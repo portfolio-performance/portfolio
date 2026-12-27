@@ -1304,6 +1304,72 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/files/{file}/instruments/{uuid}/prices:
+    parameters:
+      - $ref: "#/components/parameters/File"
+      - $ref: "#/components/parameters/Uuid"
+    get:
+      operationId: listInstrumentPrices
+      tags: [Instruments]
+      summary: List one instrument's historical prices
+      description: |
+        The stored historical closing prices of a single instrument in the
+        instrument's own currency (`currencyCode`), sorted chronologically
+        ascending by `date`, together with the latest intraday quote (`latest`)
+        when present.
+
+        An instrument that exists but has no stored historical prices returns
+        `200` with `items: []`, not a `404`. A `404` means the file or
+        instrument is unknown.
+
+        No currency conversion is applied: these are the raw quotes recorded
+        for the instrument. `startDate`, `endDate` and `limit` filter `items`
+        only and do not affect `latest`. When `limit` is given, the **most
+        recent** `limit` matching entries are returned (including when combined
+        with `startDate`), still sorted chronologically ascending; `totalCount`
+        reports how many entries matched before `limit` was applied.
+      parameters:
+        - $ref: "#/components/parameters/StartDate"
+        - $ref: "#/components/parameters/EndDate"
+        - $ref: "#/components/parameters/PriceLimit"
+      responses:
+        "200":
+          description: The instrument's historical prices and optional latest quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstrumentPricesResponse"
+              examples:
+                default:
+                  value:
+                    uuid: 8a1e0c4b-2f5d-4e6a-b1c3-7d9f0a2e4c68
+                    name: Apple Inc.
+                    currencyCode: USD
+                    totalCount: 2
+                    latest:
+                      date: "2026-08-27"
+                      value: 225.4
+                      high: 226.1
+                      low: 223.8
+                      volume: 41234567
+                    items:
+                      - date: "2026-08-25"
+                        value: 221.15
+                      - date: "2026-08-26"
+                        value: 224
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1332,6 +1398,38 @@ components:
       description: The `uuid` of the entity within the file
       schema:
         type: string
+    StartDate:
+      name: startDate
+      in: query
+      required: false
+      description: |
+        Optional inclusive lower bound (ISO 8601 date, `YYYY-MM-DD`). Prices
+        before this date are excluded.
+      schema:
+        type: string
+        format: date
+    EndDate:
+      name: endDate
+      in: query
+      required: false
+      description: |
+        Optional inclusive upper bound (ISO 8601 date, `YYYY-MM-DD`). Prices
+        after this date are excluded. Must not be before `startDate`; an
+        inverted range is rejected `400 invalid-range`.
+      schema:
+        type: string
+        format: date
+    PriceLimit:
+      name: limit
+      in: query
+      required: false
+      description: |
+        Optional maximum number of historical prices to return (positive
+        integer). When more matching prices exist, the most recent `limit`
+        entries are returned, still sorted chronologically ascending.
+      schema:
+        type: integer
+        minimum: 1
     OpeningDate:
       name: openingDate
       in: query
@@ -1614,6 +1712,68 @@ components:
           type: string
         name:
           type: string
+
+    HistoricalPrice:
+      type: object
+      description: One stored historical closing price.
+      required: [date, value]
+      properties:
+        date:
+          type: string
+          format: date
+        value:
+          type: number
+          description: The quote in the instrument's own `currencyCode`.
+
+    LatestPrice:
+      type: object
+      description: |
+        The latest intraday quote recorded for the instrument, when available.
+        `value`, `high`, `low` and `volume` are omitted when unavailable in the
+        feed.
+      required: [date]
+      properties:
+        date:
+          type: string
+          format: date
+        value:
+          type: number
+        high:
+          type: number
+        low:
+          type: number
+        volume:
+          type: integer
+
+    InstrumentPricesResponse:
+      type: object
+      description: |
+        An instrument's stored historical closing prices in its own currency,
+        with the optional latest intraday quote.
+      required: [uuid, name, currencyCode, totalCount, items]
+      properties:
+        uuid:
+          type: string
+        name:
+          type: string
+        currencyCode:
+          type: [string, "null"]
+          description: |
+            The instrument's own declared currency, or `null` for a
+            currency-less instrument such as an index or a CPI series.
+        totalCount:
+          type: integer
+          minimum: 0
+          description: |
+            Total number of historical prices matching `startDate` / `endDate`
+            before `limit` is applied. When `totalCount` exceeds `items.length`,
+            earlier matching entries were omitted by `limit`.
+        latest:
+          $ref: "#/components/schemas/LatestPrice"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoricalPrice"
 
     Trade:
       type: object
