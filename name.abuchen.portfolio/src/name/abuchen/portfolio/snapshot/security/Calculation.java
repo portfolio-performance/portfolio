@@ -70,6 +70,10 @@ import name.abuchen.portfolio.money.CurrencyConverter;
     {
     }
 
+    public void visit(CurrencyConverter converter, CalculationLineItem.DividendReversal t)
+    {
+    }
+
     public void visit(CurrencyConverter converter, CalculationLineItem.TransactionItem item, PortfolioTransaction t)
     {
     }
@@ -88,6 +92,8 @@ import name.abuchen.portfolio.money.CurrencyConverter;
                 visit(converter, atEnd);
             else if (item instanceof CalculationLineItem.DividendPayment dividend)
                 visit(converter, dividend);
+            else if (item instanceof CalculationLineItem.DividendReversal reversal)
+                visit(converter, reversal);
             else if (item instanceof CalculationLineItem.TransactionItem txItem)
             {
                 Transaction tx = txItem.getTransaction().orElseThrow(IllegalArgumentException::new);

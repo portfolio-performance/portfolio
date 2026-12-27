@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.money.CurrencyConverter;
@@ -27,6 +28,8 @@ import name.abuchen.portfolio.util.Dates;
      */
     private static class Payment
     {
+        private final CalculationLineItem.DividendPayment item;
+
         /**
          * Amount of the payment.
          */
@@ -56,6 +59,7 @@ import name.abuchen.portfolio.util.Dates;
          */
         public Payment(CurrencyConverter converter, CalculationLineItem.DividendPayment t, Security security)
         {
+            this.item = t;
             this.amount = t.getGrossValue().with(converter.at(t.getDateTime()));
             LocalDateTime time = t.getDateTime();
             this.year = time.getYear();
@@ -101,6 +105,7 @@ import name.abuchen.portfolio.util.Dates;
     }
 
     private final List<Payment> payments = new ArrayList<>();
+    private final List<CalculationLineItem.DividendReversal> reversals = new ArrayList<>();
     private Periodicity periodicity;
     private MutableMoney sum;
     private double rateOfReturnPerYear;
@@ -108,18 +113,33 @@ import name.abuchen.portfolio.util.Dates;
     @Override
     public void finish(CurrencyConverter converter, List<CalculationLineItem> lineItems)
     {
+        // first sort
+        Collections.sort(payments, (r, l) -> r.date.compareTo(l.date));
+
+        // the total sum includes reversed payments: due to exchange rates, a
+        // payment and its reversal do not necessarily add up to zero
+        for (Payment p : payments)
+            sum.add(p.amount);
+        for (var reversal : reversals)
+            sum.subtract(reversal.getGrossValue().with(converter.at(reversal.getDateTime())));
+
+        reversals.removeIf(this::removeReversedPayment);
+
+        // the remaining reversals reduce the rate of return
+        double sumRateOfReturn = 0;
+        for (var reversal : reversals)
+            sumRateOfReturn -= getRateOfReturn(converter, reversal);
+
         // no payments result in no periodicity
         if (payments.isEmpty())
         {
             this.periodicity = Periodicity.NONE;
+            this.rateOfReturnPerYear = reversals.isEmpty() ? 0 : sumRateOfReturn / getNumberOfYears(reversals);
             return;
         }
 
         // default is unknown periodicity
         this.periodicity = Periodicity.UNKNOWN;
-
-        // first sort
-        Collections.sort(payments, (r, l) -> r.date.compareTo(l.date));
 
         // get first and last payment
         LocalDate firstPayment = payments.get(0).date;
@@ -127,15 +147,9 @@ import name.abuchen.portfolio.util.Dates;
 
         int significantCount = 0;
         int insignificantYears = 0;
-        double sumRateOfReturn = 0;
 
-        // first calc total sum of all payments
         for (Payment p : payments)
-        {
-            // add to total sum
-            sum.add(p.amount);
             sumRateOfReturn += p.rateOfReturn;
-        }
 
         int years = 0;
 
@@ -222,6 +236,34 @@ import name.abuchen.portfolio.util.Dates;
         }
     }
 
+    /**
+     * Removes the payment that is taken back by the given reversal. Returns
+     * false if the payment is not part of the reporting period.
+     */
+    private boolean removeReversedPayment(CalculationLineItem.DividendReversal reversal)
+    {
+        return reversal.tx().getCrossEntry() instanceof DividendReversalEntry entry
+                        && payments.removeIf(p -> p.item.tx() == entry.getDividend());
+    }
+
+    /**
+     * Returns the (positive) rate by which the reversal reduces the rate of
+     * return, or NaN if there are no costs to relate it to.
+     */
+    private double getRateOfReturn(CurrencyConverter converter, CalculationLineItem.DividendReversal reversal)
+    {
+        var amount = reversal.getGrossValue().with(converter.at(reversal.getDateTime()));
+        var cost = reversal.getMovingAverageCost();
+
+        return cost == null || cost.isZero() ? Double.NaN : amount.getAmount() / (double) cost.getAmount();
+    }
+
+    private int getNumberOfYears(List<CalculationLineItem.DividendReversal> items)
+    {
+        var years = items.stream().mapToInt(item -> item.getDateTime().getYear()).summaryStatistics();
+        return years.getMax() - years.getMin() + 1;
+    }
+
     public DividendCalculationResult getResult()
     {
         return new DividendCalculationResult(sum.toMoney(), getLastDividendPayment(), payments.size(), periodicity,
@@ -270,5 +312,11 @@ import name.abuchen.portfolio.util.Dates;
     {
         // construct new payment and add it to the list
         payments.add(new Payment(converter, t, getSecurity()));
+    }
+
+    @Override
+    public void visit(CurrencyConverter converter, CalculationLineItem.DividendReversal t)
+    {
+        reversals.add(t);
     }
 }

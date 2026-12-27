@@ -257,6 +257,16 @@ import name.abuchen.portfolio.snapshot.trail.TrailRecord;
         t.setTotalShares(getSharesHeld());
     }
 
+    @Override
+    public void visit(CurrencyConverter converter, CalculationLineItem.DividendReversal t)
+    {
+        var tx = t.getTransaction().orElseThrow(IllegalArgumentException::new);
+        fees -= tx.getUnitSum(Unit.Type.FEE, converter).getAmount();
+        taxes -= tx.getUnitSum(Unit.Type.TAX, converter).getAmount();
+
+        t.setMovingAverageCost(getCost(CostMethod.MOVING_AVERAGE, TaxesAndFees.INCLUDED));
+    }
+
     public CostCalculationResult getResult()
     {
         return new CostCalculationResult(getSharesHeld(), getCost(CostMethod.FIFO, TaxesAndFees.INCLUDED),

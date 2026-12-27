@@ -82,11 +82,49 @@ public interface CalculationLineItem
 
     }
 
-    public static class DividendPayment extends TransactionItem
+    public abstract static class DividendItem extends TransactionItem
+    {
+        private Money movingAverageCost;
+
+        private DividendItem(TransactionPair<?> transaction)
+        {
+            super(transaction);
+        }
+
+        /**
+         * Returns the costs based on moving average. It is the cost of the
+         * total position of the given security. However, a dividend payment may
+         * only be about partial holdings, for example if the security is held
+         * in multiple securities accounts.
+         */
+        /* package */ Money getMovingAverageCost()
+        {
+            return movingAverageCost;
+        }
+
+        /* package */ void setMovingAverageCost(Money movingAverageCost)
+        {
+            this.movingAverageCost = movingAverageCost;
+        }
+
+        public long getGrossValueAmount()
+        {
+            long taxes = tx().getUnits().filter(u -> u.getType() == Unit.Type.TAX)
+                            .collect(MoneyCollectors.sum(tx().getCurrencyCode(), Unit::getAmount)).getAmount();
+
+            return tx().getAmount() + taxes;
+        }
+
+        public Money getGrossValue()
+        {
+            return Money.of(tx().getCurrencyCode(), getGrossValueAmount());
+        }
+    }
+
+    public static class DividendPayment extends DividendItem
     {
         private long totalShares;
         private Money fifoCost;
-        private Money movingAverageCost;
 
         private DividendPayment(TransactionPair<?> transaction)
         {
@@ -114,22 +152,6 @@ public interface CalculationLineItem
             this.fifoCost = fifoCost;
         }
 
-        /**
-         * Returns the costs based on moving average. It is the cost of the
-         * total position of the given security. However, a dividend payment may
-         * only be about partial holdings, for example if the security is held
-         * in multiple securities accounts.
-         */
-        /* package */ Money getMovingAverageCost()
-        {
-            return movingAverageCost;
-        }
-
-        /* package */ void setMovingAverageCost(Money movingAverageCost)
-        {
-            this.movingAverageCost = movingAverageCost;
-        }
-
         /* package */ void setTotalShares(long totalShares)
         {
             this.totalShares = totalShares;
@@ -150,6 +172,7 @@ public interface CalculationLineItem
 
         public double getPersonalDividendYieldMovingAverage()
         {
+            var movingAverageCost = getMovingAverageCost();
             if ((movingAverageCost == null) || (movingAverageCost.getAmount() <= 0))
                 return 0;
 
@@ -173,18 +196,17 @@ public interface CalculationLineItem
                             .divide(BigDecimal.valueOf(shares), Values.MC) //
                             .setScale(0, RoundingMode.HALF_EVEN).longValue();
         }
+    }
 
-        public long getGrossValueAmount()
+    /**
+     * Takes back a dividend payment. As with the transaction itself, all values
+     * are positive.
+     */
+    public static class DividendReversal extends DividendItem
+    {
+        private DividendReversal(TransactionPair<?> transaction)
         {
-            long taxes = tx().getUnits().filter(u -> u.getType() == Unit.Type.TAX)
-                            .collect(MoneyCollectors.sum(tx().getCurrencyCode(), Unit::getAmount)).getAmount();
-
-            return tx().getAmount() + taxes;
-        }
-
-        public Money getGrossValue()
-        {
-            return Money.of(tx().getCurrencyCode(), getGrossValueAmount());
+            super(transaction);
         }
     }
 
@@ -277,11 +299,15 @@ public interface CalculationLineItem
 
     public static CalculationLineItem of(TransactionPair<?> transaction)
     {
-        boolean isDividendPayment = transaction.getTransaction() instanceof AccountTransaction
-                        && ((AccountTransaction) transaction.getTransaction())
-                                        .getType() == AccountTransaction.Type.DIVIDENDS;
+        if (transaction.getTransaction() instanceof AccountTransaction tx)
+        {
+            if (tx.getType() == AccountTransaction.Type.DIVIDENDS)
+                return new DividendPayment(transaction);
+            else if (tx.getType() == AccountTransaction.Type.DIVIDEND_REVERSAL)
+                return new DividendReversal(transaction);
+        }
 
-        return isDividendPayment ? new DividendPayment(transaction) : new TransactionItem(transaction);
+        return new TransactionItem(transaction);
     }
 
     public static CalculationLineItem of(Portfolio portfolio, PortfolioTransaction transaction)

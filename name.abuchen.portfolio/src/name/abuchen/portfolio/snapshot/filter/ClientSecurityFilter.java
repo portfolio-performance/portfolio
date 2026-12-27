@@ -111,6 +111,7 @@ public class ClientSecurityFilter implements ClientFilter
         switch (type)
         {
             case DIVIDENDS:
+            case DIVIDEND_REVERSAL:
                 long taxes = t.getUnitSum(Unit.Type.TAX).getAmount();
                 long amount = t.getAmount();
 
@@ -120,10 +121,11 @@ public class ClientSecurityFilter implements ClientFilter
 
                 t.getUnits().filter(u -> u.getType() != Unit.Type.TAX).forEach(copy::addUnit);
 
-                getAccount.apply((Account) pair.getOwner()).internalAddTransaction(copy);
+                getAccount.apply((Account) pair.getOwner()).internalAddCopy(t, copy);
                 getAccount.apply((Account) pair.getOwner())
                                 .internalAddTransaction(new AccountTransaction(t.getDateTime(), t.getCurrencyCode(),
-                                                amount + taxes, null, AccountTransaction.Type.REMOVAL));
+                                                amount + taxes, null, type.isDebit() ? AccountTransaction.Type.DEPOSIT
+                                                                : AccountTransaction.Type.REMOVAL));
                 break;
             case FEES:
                 getAccount.apply((Account) pair.getOwner()).internalAddTransaction(t);

@@ -41,6 +41,12 @@ import name.abuchen.portfolio.money.MutableMoney;
     }
 
     @Override
+    public void visit(CurrencyConverter converter, CalculationLineItem.DividendReversal t)
+    {
+        delta.subtract(t.getValue().with(converter.at(t.getDateTime())));
+    }
+
+    @Override
     public void visit(CurrencyConverter converter, CalculationLineItem.TransactionItem item, AccountTransaction t)
     {
         Type type = t.getType();

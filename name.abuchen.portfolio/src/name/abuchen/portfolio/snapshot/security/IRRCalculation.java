@@ -34,12 +34,23 @@ import name.abuchen.portfolio.money.Values;
     public void visit(CurrencyConverter converter, CalculationLineItem.DividendPayment t)
     {
         dates.add(t.getDateTime().toLocalDate());
+        values.add(getAmountBeforeTaxes(converter, t) / Values.Amount.divider());
+    }
 
+    @Override
+    public void visit(CurrencyConverter converter, CalculationLineItem.DividendReversal t)
+    {
+        dates.add(t.getDateTime().toLocalDate());
+        values.add(-getAmountBeforeTaxes(converter, t) / Values.Amount.divider());
+    }
+
+    private long getAmountBeforeTaxes(CurrencyConverter converter, CalculationLineItem.DividendItem t)
+    {
         long taxes = t.getTransaction().orElseThrow(IllegalArgumentException::new).getUnitSum(Unit.Type.TAX, converter)
                         .getAmount();
         long amount = t.getValue().with(converter.at(t.getDateTime())).getAmount();
 
-        values.add((amount + taxes) / Values.Amount.divider());
+        return amount + taxes;
     }
 
     @Override
