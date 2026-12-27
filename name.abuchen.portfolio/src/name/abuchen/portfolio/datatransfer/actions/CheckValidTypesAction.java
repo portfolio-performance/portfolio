@@ -24,6 +24,7 @@ public class CheckValidTypesAction implements ImportAction
             case SELL:
             case TRANSFER_IN:
             case TRANSFER_OUT:
+            case DIVIDEND_REVERSAL:
                 return new Status(Status.Code.ERROR, MessageFormat.format(Messages.MsgCheckInvalidTransactionType,
                                 transaction.getType().toString()));
             case DEPOSIT:

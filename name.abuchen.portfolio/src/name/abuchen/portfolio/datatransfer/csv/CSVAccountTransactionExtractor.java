@@ -65,6 +65,10 @@ import name.abuchen.portfolio.money.Money;
     @Override
     void extract(List<Item> items, String[] rawValues, Map<String, Column> field2column) throws ParseException
     {
+        // the file does not tell which dividend is reversed
+        if (getEnum(FieldCode.TYPE, Type.class, rawValues, field2column) == Type.DIVIDEND_REVERSAL)
+            throw new ParseException(Messages.CSVImportDividendReversalUnsupported, 0);
+
         // check if we have a security
         var security = getSecurity(rawValues, field2column, s -> s.setCurrencyCode(
                         getCurrencyCode(FieldCode.CURRENCY, rawValues, field2column)));
