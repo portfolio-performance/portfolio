@@ -52,7 +52,18 @@ final class ScalableSelectionDialog extends Dialog
         return "•••• " + id.substring(Math.max(0, id.length() - 6)); //$NON-NLS-1$
     }
 
-    static String name(Portfolio p)
+    static String targetLabel(Portfolio portfolio, List<Portfolio> targets)
+    {
+        String label = name(portfolio);
+        if (targets.stream().noneMatch(p -> p != portfolio && name(p).equals(label)))
+            return label;
+        var id = portfolio.getUUID();
+        var prefix = id.substring(0, Math.min(8, id.length()));
+        boolean collision = targets.stream().anyMatch(p -> p != portfolio && p.getUUID().startsWith(prefix));
+        return label + " (" + (collision ? id : prefix) + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    private static String name(Portfolio p)
     {
         return p.getName() + "  ·  " + p.getReferenceAccount().getName(); //$NON-NLS-1$
     }
@@ -82,13 +93,7 @@ final class ScalableSelectionDialog extends Dialog
         new Label(body, SWT.NONE).setText(file.replace("&", "&&")); //$NON-NLS-1$ //$NON-NLS-2$
         target = combo(body, Messages.ColumnPortfolio + " · " + Messages.ColumnReferenceAccount); //$NON-NLS-1$
         for (var p : targets)
-        {
-            var text = name(p);
-            if (targets.stream().filter(t -> name(t).equals(text)).count() > 1)
-                target.add(text + " (" + p.getUUID().substring(0, 8) + ")"); //$NON-NLS-1$ //$NON-NLS-2$
-            else
-                target.add(text);
-        }
+            target.add(targetLabel(p, targets));
         if (choice != null)
             target.select(targets.indexOf(choice.target()));
 

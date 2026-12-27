@@ -173,6 +173,42 @@ public class ScalableImportTest
     }
 
     @Test
+    public void partialImportOfTwoIdenticalPurchasesResumesByBrokerId()
+    {
+        var next = move("second", "BUY", "-11.50", ISIN, "0.12345678", "10.00", "1.25", "0.25");
+        var input = report(buy(), next);
+        var original = preview(input);
+        ScalableImport.apply(client, portfolio, input, List.of(original.getFirst()));
+        var remaining = preview(input);
+        assertEquals(Status.DUPLICATE, remaining.getFirst().status());
+        assertEquals(Status.READY, remaining.getLast().status());
+        assertThrows(IllegalArgumentException.class, () -> ScalableImport.apply(client, portfolio, input, original));
+        ScalableImport.apply(client, portfolio, input, List.of(remaining.getLast()));
+        assertEquals(2, portfolio.getTransactions().size());
+        assertTrue(preview(input).stream().allMatch(row -> row.status() == Status.DUPLICATE));
+    }
+
+    @Test
+    public void editedSameDayEntryCannotBeConfusedWithSecondPurchase()
+    {
+        var next = move("second", "BUY", "-11.50", ISIN, "0.12345678", "10.00", "1.25", "0.25");
+        var input = report(buy(), next);
+        ScalableImport.apply(client, portfolio, input, List.of(preview(input).getFirst()));
+        var trade = (BuySellEntry) cash.getTransactions().getFirst().getCrossEntry();
+        trade.setAmount(23_00);
+        trade.setShares(24_691_356L);
+        assertTrue(preview(input).stream().allMatch(row -> row.status() == Status.AMBIGUOUS));
+    }
+
+    @Test
+    public void anotherBookingDoesNotHideAnIndividualMatchOnNearbyDate()
+    {
+        cash.addTransaction(new AccountTransaction(DATE.minusDays(2).atStartOfDay(), "EUR", 450, null, Type.FEES));
+        cash.addTransaction(new AccountTransaction(DATE.minusDays(2).atStartOfDay(), "EUR", 120, null, Type.FEES));
+        assertEquals(Status.AMBIGUOUS, status(fee()));
+    }
+
+    @Test
     public void preventsStaleTargetsAndPartialBatches()
     {
         var input = report(fee(), buy());

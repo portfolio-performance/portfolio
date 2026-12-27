@@ -95,6 +95,17 @@ public class ScalableBalancesTest
     }
 
     @Test
+    public void distinguishIdenticalTargetNamesInSelectionAndPreview()
+    {
+        var other = new Portfolio(depot.getName());
+        other.setReferenceAccount(cash);
+        var targets = List.of(depot, other);
+        assertEquals("Portfolio  ·  Cash", ScalableSelectionDialog.targetLabel(depot, List.of(depot)));
+        assertFalse(ScalableSelectionDialog.targetLabel(depot, targets)
+                        .equals(ScalableSelectionDialog.targetLabel(other, targets)));
+    }
+
+    @Test
     public void labelsAndMaskedIdentifiers()
     {
         for (var status : Status.values())

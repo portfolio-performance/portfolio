@@ -61,7 +61,7 @@ final class ScalablePreviewDialog extends Dialog
         this.data = data;
         this.rows = ScalableImport.preview(client, target, data);
         this.balances = ScalableBalances.compare(target, data, LocalDate.now());
-        this.targetName = ScalableSelectionDialog.name(target);
+        this.targetName = ScalableSelectionDialog.targetLabel(target, ScalableBalances.targets(client));
         setShellStyle(getShellStyle() | SWT.RESIZE);
     }
 
@@ -275,7 +275,8 @@ final class ScalablePreviewDialog extends Dialog
             return;
         try
         {
-            if (!targetName.equals(ScalableSelectionDialog.name(target)) || !ScalableBalances.targets(client).contains(target)
+            var targets = ScalableBalances.targets(client);
+            if (!targets.contains(target) || !targetName.equals(ScalableSelectionDialog.targetLabel(target, targets))
                             || !balances.equals(ScalableBalances.compare(target, data, LocalDate.now())))
                 throw new IllegalArgumentException();
             ScalableImport.apply(client, target, data, batch);

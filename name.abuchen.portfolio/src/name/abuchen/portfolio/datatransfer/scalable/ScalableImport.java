@@ -71,9 +71,10 @@ public final class ScalableImport
     private final Report report;
     private final Map<String, List<Security>> securities = new HashMap<>();
     private final Map<Key, Amount> booked = new HashMap<>();
+    private final Map<Key, Set<Amount>> bookedItems = new HashMap<>();
     private final Map<Key, Amount> incoming = new HashMap<>();
     private final Set<Key> conflicts = new HashSet<>();
-    private final Set<String> sources = new HashSet<>();
+    private final Set<String> matchedIds = new HashSet<>();
     private final Set<String> repeatedIds = new HashSet<>();
 
     private ScalableImport(Client client, Portfolio target, Report report)
@@ -90,15 +91,21 @@ public final class ScalableImport
             if (security.getIsin() != null)
                 securities.computeIfAbsent(security.getIsin(), key -> new ArrayList<>()).add(security);
 
+        var bySource = new HashMap<String, Movement>();
+        for (var movement : report.movements())
+            if (bySource.put(source(movement), movement) != null)
+                repeatedIds.add(movement.id());
+
         var cashEntries = new HashSet<>(account.getTransactions());
         var trades = new HashSet<>(target.getTransactions());
         for (var owner : client.getAccounts())
             for (var entry : owner.getTransactions())
             {
-                if (entry.getSource() != null)
-                    sources.add(entry.getSource());
+                var candidate = bySource.get(entry.getSource());
                 if (owner == account)
-                    index(entry, trades);
+                    index(entry, trades, candidate);
+                else if (candidate != null)
+                    conflicts.add(key(candidate));
             }
 
         // A delivery or a trade against a different cash account may already account for the shares.
@@ -112,13 +119,10 @@ public final class ScalableImport
                             entry.getSecurity().getIsin()));
         }
 
-        var ids = new HashSet<String>();
         for (var movement : report.movements())
         {
-            if (!ids.add(movement.id()))
-                repeatedIds.add(movement.id());
             var key = key(movement);
-            if (key == null)
+            if (key == null || matchedIds.contains(movement.id()))
                 continue;
             if (movement.cancellation() || !"SETTLED".equals(movement.status()))
             {
@@ -137,7 +141,7 @@ public final class ScalableImport
         }
     }
 
-    private void index(AccountTransaction entry, Set<PortfolioTransaction> trades)
+    private void index(AccountTransaction entry, Set<PortfolioTransaction> trades, Movement candidate)
     {
         var type = switch (entry.getType())
         {
@@ -154,11 +158,34 @@ public final class ScalableImport
                             || !trades.contains(trade.getPortfolioTransaction()))
             {
                 conflicts.add(key);
+                if (candidate != null)
+                    conflicts.add(key(candidate));
                 return;
             }
             shares = trade.getPortfolioTransaction().getShares();
         }
-        booked.merge(key, new Amount(entry.getAmount(), shares), Amount::plus);
+        var value = new Amount(entry.getAmount(), shares);
+        // Remove exact source matches from both daily totals so partial imports can resume.
+        if (candidate != null)
+        {
+            var expected = key(candidate);
+            if (key.equals(expected) && !candidate.cancellation() && "SETTLED".equals(candidate.status()))
+            {
+                try
+                {
+                    if (value.equals(amount(candidate, key)) && matchedIds.add(candidate.id()))
+                        return;
+                }
+                catch (ArithmeticException e)
+                {
+                    // Invalid or edited amounts need manual reconciliation.
+                }
+            }
+            conflicts.add(expected);
+            conflicts.add(key);
+        }
+        bookedItems.computeIfAbsent(key, k -> new HashSet<>()).add(value);
+        booked.merge(key, value, Amount::plus);
     }
 
     private static Key key(Movement m)
@@ -248,13 +275,16 @@ public final class ScalableImport
             var value = amount(m, key);
             if (conflicts.contains(key))
                 return Status.AMBIGUOUS;
+            if (matchedIds.contains(m.id()))
+                return Status.DUPLICATE;
             if (booked.containsKey(key))
             {
                 // A single order may already be booked as several fills. Never select only the unmatched part.
                 return booked.get(key).equals(incoming.get(key)) ? Status.DUPLICATE : Status.AMBIGUOUS;
             }
-            if (sources.contains(source(m)) || booked.entrySet().stream().anyMatch(e -> key.related(e.getKey())
-                            && (value.equals(e.getValue()) || e.getValue().equals(incoming.get(key)))))
+            if (booked.entrySet().stream().anyMatch(e -> key.related(e.getKey())
+                            && (value.equals(e.getValue()) || e.getValue().equals(incoming.get(key))
+                                            || bookedItems.get(e.getKey()).contains(value))))
                 return Status.AMBIGUOUS;
             // A deposit or withdrawal may actually be one side of an internal transfer.
             if (key.type() == Type.DEPOSIT || key.type() == Type.REMOVAL)
