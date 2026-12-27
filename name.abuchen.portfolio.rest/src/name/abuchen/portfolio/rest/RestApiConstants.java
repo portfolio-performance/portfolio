@@ -42,7 +42,7 @@ public final class RestApiConstants
      * openapi.yaml by {@code OpenApiSpecDriftTest} rather than parsed at
      * runtime, so the server needs no YAML reader to answer /v1/version.
      */
-    public static final String API_VERSION = "1.0.0"; //$NON-NLS-1$
+    public static final String API_VERSION = "1.1.0"; //$NON-NLS-1$
 
     private RestApiConstants()
     {

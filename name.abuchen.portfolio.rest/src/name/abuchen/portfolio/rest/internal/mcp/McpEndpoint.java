@@ -24,7 +24,7 @@ import name.abuchen.portfolio.rest.internal.VersionHandler;
 
 /**
  * The Model Context Protocol front door: one route, {@code POST /mcp}, serving
- * the sixteen tools of {@code mcp-tools.json} over Streamable HTTP.
+ * the tools of {@code mcp-tools.json} over Streamable HTTP.
  * <p/>
  * <b>No session model.</b> No {@code Mcp-Session-Id} is issued, responses are
  * plain {@code application/json} whatever {@code Accept} asks for, and
