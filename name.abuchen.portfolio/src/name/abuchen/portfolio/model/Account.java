@@ -172,6 +172,7 @@ public class Account implements TransactionOwner<AccountTransaction>, Investment
                                     return t.getAmount();
                                 case FEES:
                                 case INTEREST_CHARGE:
+                                case DIVIDEND_REVERSAL:
                                 case TAXES:
                                 case REMOVAL:
                                 case BUY:

@@ -923,6 +923,44 @@ private static final long serialVersionUID = 0L;
     return exDate_ == null ? name.abuchen.portfolio.model.proto.v1.PLocalDateTime.getDefaultInstance() : exDate_;
   }
 
+  public static final int REVERSALDATE_FIELD_NUMBER = 19;
+  private name.abuchen.portfolio.model.proto.v1.PLocalDateTime reversalDate_;
+  /**
+   * <pre>
+   * only for dividends; the reversal is identified by otherUuid
+   * </pre>
+   *
+   * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+   * @return Whether the reversalDate field is set.
+   */
+  @java.lang.Override
+  public boolean hasReversalDate() {
+    return ((bitField0_ & 0x00000800) != 0);
+  }
+  /**
+   * <pre>
+   * only for dividends; the reversal is identified by otherUuid
+   * </pre>
+   *
+   * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+   * @return The reversalDate.
+   */
+  @java.lang.Override
+  public name.abuchen.portfolio.model.proto.v1.PLocalDateTime getReversalDate() {
+    return reversalDate_ == null ? name.abuchen.portfolio.model.proto.v1.PLocalDateTime.getDefaultInstance() : reversalDate_;
+  }
+  /**
+   * <pre>
+   * only for dividends; the reversal is identified by otherUuid
+   * </pre>
+   *
+   * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+   */
+  @java.lang.Override
+  public name.abuchen.portfolio.model.proto.v1.PLocalDateTimeOrBuilder getReversalDateOrBuilder() {
+    return reversalDate_ == null ? name.abuchen.portfolio.model.proto.v1.PLocalDateTime.getDefaultInstance() : reversalDate_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -990,6 +1028,9 @@ private static final long serialVersionUID = 0L;
     }
     if (((bitField0_ & 0x00000400) != 0)) {
       output.writeMessage(18, getExDate());
+    }
+    if (((bitField0_ & 0x00000800) != 0)) {
+      output.writeMessage(19, getReversalDate());
     }
     getUnknownFields().writeTo(output);
   }
@@ -1061,6 +1102,10 @@ private static final long serialVersionUID = 0L;
     if (((bitField0_ & 0x00000400) != 0)) {
       size += com.google.protobuf.CodedOutputStream
         .computeMessageSize(18, getExDate());
+    }
+    if (((bitField0_ & 0x00000800) != 0)) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeMessageSize(19, getReversalDate());
     }
     size += getUnknownFields().getSerializedSize();
     memoizedSize = size;
@@ -1151,6 +1196,11 @@ private static final long serialVersionUID = 0L;
       if (!getExDate()
           .equals(other.getExDate())) return false;
     }
+    if (hasReversalDate() != other.hasReversalDate()) return false;
+    if (hasReversalDate()) {
+      if (!getReversalDate()
+          .equals(other.getReversalDate())) return false;
+    }
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -1227,6 +1277,10 @@ private static final long serialVersionUID = 0L;
     if (hasExDate()) {
       hash = (37 * hash) + EXDATE_FIELD_NUMBER;
       hash = (53 * hash) + getExDate().hashCode();
+    }
+    if (hasReversalDate()) {
+      hash = (37 * hash) + REVERSALDATE_FIELD_NUMBER;
+      hash = (53 * hash) + getReversalDate().hashCode();
     }
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
@@ -1361,6 +1415,7 @@ private static final long serialVersionUID = 0L;
         getUnitsFieldBuilder();
         getUpdatedAtFieldBuilder();
         getExDateFieldBuilder();
+        getReversalDateFieldBuilder();
       }
     }
     @java.lang.Override
@@ -1406,6 +1461,11 @@ private static final long serialVersionUID = 0L;
       if (exDateBuilder_ != null) {
         exDateBuilder_.dispose();
         exDateBuilder_ = null;
+      }
+      reversalDate_ = null;
+      if (reversalDateBuilder_ != null) {
+        reversalDateBuilder_.dispose();
+        reversalDateBuilder_ = null;
       }
       return this;
     }
@@ -1524,6 +1584,12 @@ private static final long serialVersionUID = 0L;
             : exDateBuilder_.build();
         to_bitField0_ |= 0x00000400;
       }
+      if (((from_bitField0_ & 0x00040000) != 0)) {
+        result.reversalDate_ = reversalDateBuilder_ == null
+            ? reversalDate_
+            : reversalDateBuilder_.build();
+        to_bitField0_ |= 0x00000800;
+      }
       result.bitField0_ |= to_bitField0_;
     }
 
@@ -1635,6 +1701,9 @@ private static final long serialVersionUID = 0L;
       }
       if (other.hasExDate()) {
         mergeExDate(other.getExDate());
+      }
+      if (other.hasReversalDate()) {
+        mergeReversalDate(other.getReversalDate());
       }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
@@ -1768,6 +1837,13 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00020000;
               break;
             } // case 146
+            case 154: {
+              input.readMessage(
+                  getReversalDateFieldBuilder().getBuilder(),
+                  extensionRegistry);
+              bitField0_ |= 0x00040000;
+              break;
+            } // case 154
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -3400,6 +3476,161 @@ private static final long serialVersionUID = 0L;
         exDate_ = null;
       }
       return exDateBuilder_;
+    }
+
+    private name.abuchen.portfolio.model.proto.v1.PLocalDateTime reversalDate_;
+    private com.google.protobuf.SingleFieldBuilderV3<
+        name.abuchen.portfolio.model.proto.v1.PLocalDateTime, name.abuchen.portfolio.model.proto.v1.PLocalDateTime.Builder, name.abuchen.portfolio.model.proto.v1.PLocalDateTimeOrBuilder> reversalDateBuilder_;
+    /**
+     * <pre>
+     * only for dividends; the reversal is identified by otherUuid
+     * </pre>
+     *
+     * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+     * @return Whether the reversalDate field is set.
+     */
+    public boolean hasReversalDate() {
+      return ((bitField0_ & 0x00040000) != 0);
+    }
+    /**
+     * <pre>
+     * only for dividends; the reversal is identified by otherUuid
+     * </pre>
+     *
+     * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+     * @return The reversalDate.
+     */
+    public name.abuchen.portfolio.model.proto.v1.PLocalDateTime getReversalDate() {
+      if (reversalDateBuilder_ == null) {
+        return reversalDate_ == null ? name.abuchen.portfolio.model.proto.v1.PLocalDateTime.getDefaultInstance() : reversalDate_;
+      } else {
+        return reversalDateBuilder_.getMessage();
+      }
+    }
+    /**
+     * <pre>
+     * only for dividends; the reversal is identified by otherUuid
+     * </pre>
+     *
+     * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+     */
+    public Builder setReversalDate(name.abuchen.portfolio.model.proto.v1.PLocalDateTime value) {
+      if (reversalDateBuilder_ == null) {
+        if (value == null) {
+          throw new NullPointerException();
+        }
+        reversalDate_ = value;
+      } else {
+        reversalDateBuilder_.setMessage(value);
+      }
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * only for dividends; the reversal is identified by otherUuid
+     * </pre>
+     *
+     * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+     */
+    public Builder setReversalDate(
+        name.abuchen.portfolio.model.proto.v1.PLocalDateTime.Builder builderForValue) {
+      if (reversalDateBuilder_ == null) {
+        reversalDate_ = builderForValue.build();
+      } else {
+        reversalDateBuilder_.setMessage(builderForValue.build());
+      }
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * only for dividends; the reversal is identified by otherUuid
+     * </pre>
+     *
+     * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+     */
+    public Builder mergeReversalDate(name.abuchen.portfolio.model.proto.v1.PLocalDateTime value) {
+      if (reversalDateBuilder_ == null) {
+        if (((bitField0_ & 0x00040000) != 0) &&
+          reversalDate_ != null &&
+          reversalDate_ != name.abuchen.portfolio.model.proto.v1.PLocalDateTime.getDefaultInstance()) {
+          getReversalDateBuilder().mergeFrom(value);
+        } else {
+          reversalDate_ = value;
+        }
+      } else {
+        reversalDateBuilder_.mergeFrom(value);
+      }
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * only for dividends; the reversal is identified by otherUuid
+     * </pre>
+     *
+     * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+     */
+    public Builder clearReversalDate() {
+      bitField0_ = (bitField0_ & ~0x00040000);
+      reversalDate_ = null;
+      if (reversalDateBuilder_ != null) {
+        reversalDateBuilder_.dispose();
+        reversalDateBuilder_ = null;
+      }
+      onChanged();
+      return this;
+    }
+    /**
+     * <pre>
+     * only for dividends; the reversal is identified by otherUuid
+     * </pre>
+     *
+     * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+     */
+    public name.abuchen.portfolio.model.proto.v1.PLocalDateTime.Builder getReversalDateBuilder() {
+      bitField0_ |= 0x00040000;
+      onChanged();
+      return getReversalDateFieldBuilder().getBuilder();
+    }
+    /**
+     * <pre>
+     * only for dividends; the reversal is identified by otherUuid
+     * </pre>
+     *
+     * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+     */
+    public name.abuchen.portfolio.model.proto.v1.PLocalDateTimeOrBuilder getReversalDateOrBuilder() {
+      if (reversalDateBuilder_ != null) {
+        return reversalDateBuilder_.getMessageOrBuilder();
+      } else {
+        return reversalDate_ == null ?
+            name.abuchen.portfolio.model.proto.v1.PLocalDateTime.getDefaultInstance() : reversalDate_;
+      }
+    }
+    /**
+     * <pre>
+     * only for dividends; the reversal is identified by otherUuid
+     * </pre>
+     *
+     * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+     */
+    private com.google.protobuf.SingleFieldBuilderV3<
+        name.abuchen.portfolio.model.proto.v1.PLocalDateTime, name.abuchen.portfolio.model.proto.v1.PLocalDateTime.Builder, name.abuchen.portfolio.model.proto.v1.PLocalDateTimeOrBuilder> 
+        getReversalDateFieldBuilder() {
+      if (reversalDateBuilder_ == null) {
+        reversalDateBuilder_ = new com.google.protobuf.SingleFieldBuilderV3<
+            name.abuchen.portfolio.model.proto.v1.PLocalDateTime, name.abuchen.portfolio.model.proto.v1.PLocalDateTime.Builder, name.abuchen.portfolio.model.proto.v1.PLocalDateTimeOrBuilder>(
+                getReversalDate(),
+                getParentForChildren(),
+                isClean());
+        reversalDate_ = null;
+      }
+      return reversalDateBuilder_;
     }
     @java.lang.Override
     public final Builder setUnknownFields(
