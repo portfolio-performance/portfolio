@@ -129,6 +129,7 @@
           <children xsi:type="menu:DynamicMenuContribution" xmi:id="_WatchlistMenuContribution" elementId="name.abuchen.portfolio.ui.menu.online.watchlist.contribution" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.WatchlistPriceUpdateMenuContribution"/>
         </children>
         <children xsi:type="menu:MenuSeparator" xmi:id="_OvJsIL3OEeqoTtTaIzseTQ" elementId="name.abuchen.portfolio.bootstrap.menuseparator.6"/>
+        <children xsi:type="menu:HandledMenuItem" xmi:id="_ScalableImportMenu" elementId="name.abuchen.portfolio.ui.menu.online.importScalable" label="%menu.online.scalable.label" iconURI="platform:/plugin/name.abuchen.portfolio.ui/icons/import_file.png" command="_ScalableImportCommand"/>
         <children xsi:type="menu:HandledMenuItem" xmi:id="_PV6KIL3OEeqoTtTaIzseTQ" elementId="name.abuchen.portfolio.ui.menu.online.uploadToDivvyDiary" label="%menu.online.divvydiary.label" iconURI="platform:/plugin/name.abuchen.portfolio.ui/icons/logos/divvydiary.svg" command="_ZWCyUL3OEeqoTtTaIzseTQ">
           <visibleWhen xsi:type="ui:ImperativeExpression" xmi:id="_cLemQAxoEe6sSLPjYVyvlw" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.preferences.DivvyDiaryAPIKeyConfiguredExpression"/>
         </children>
@@ -218,6 +219,7 @@
   <handlers xmi:id="_XnhhkJkDEemdcMPaSHoNPw" elementId="name.abuchen.portfolio.ui.handler.openWithLastView" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.OpenWithLastViewHandler" command="_ttUJcJkCEemdcMPaSHoNPw"/>
   <handlers xmi:id="_nh13gJl3EemdcMPaSHoNPw" elementId="name.abuchen.portfolio.ui.handler.showHideSidebar" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.ShowHideSidebarHandler" command="_kGDGEJl3EemdcMPaSHoNPw"/>
   <handlers xmi:id="_VFcfMBM9EeqsXLK6ns2Lug" elementId="name.abuchen.portfolio.ui.handler.saveErrorLog" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.SaveErrorLogHandler" command="_PZoy8BM9EeqsXLK6ns2Lug"/>
+  <handlers xmi:id="_ScalableImportHandler" elementId="name.abuchen.portfolio.ui.handler.importScalable" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.ScalableImportHandler" command="_ScalableImportCommand"/>
   <handlers xmi:id="_QjA2cL3OEeqoTtTaIzseTQ" elementId="name.abuchen.portfolio.ui.handler.uploadToDivvyDiary" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.UploadToDivvyDiaryHandler" command="_ZWCyUL3OEeqoTtTaIzseTQ"/>
   <handlers xmi:id="_YLz7IDFOEeuGXeKVI3KJtQ" elementId="name.abuchen.portfolio.handler.selectAll" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.SelectAllHandler" command="_gxx18DFPEeuGXeKVI3KJtQ"/>
   <handlers xmi:id="_epQgkO8hEeyrZdV12xoNqg" elementId="name.abuchen.portfolio.ui.handler.activateDiscreetMode" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.ActivateDiscreetModeHandler" command="_oL7wsO8hEeyrZdV12xoNqg"/>
@@ -334,6 +336,7 @@
     <parameters xmi:id="_Ge7JsKpPEeuHB9RTOqgi4A" elementId="name.abuchen.portfolio.ui.param.tag" name="tag"/>
   </commands>
   <commands xmi:id="_PZoy8BM9EeqsXLK6ns2Lug" elementId="name.abuchen.portfolio.ui.command.saveErrorLog" commandName="saveErrorLog"/>
+  <commands xmi:id="_ScalableImportCommand" elementId="name.abuchen.portfolio.ui.command.importScalable" commandName="importScalable"/>
   <commands xmi:id="_ZWCyUL3OEeqoTtTaIzseTQ" elementId="name.abuchen.portfolio.ui.command.uploadToDivvyDiary" commandName="uploadToDivvyDiary"/>
   <commands xmi:id="_gxx18DFPEeuGXeKVI3KJtQ" elementId="name.abuchen.portfolio.ui.command.selectAll" commandName="selectAll"/>
   <commands xmi:id="_oL7wsO8hEeyrZdV12xoNqg" elementId="name.abuchen.portfolio.ui.command.activateDiscreetMode" commandName="activateDiscreetMode"/>
