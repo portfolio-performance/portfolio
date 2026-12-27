@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityEvent;
 import name.abuchen.portfolio.model.SecurityPrice;
@@ -105,6 +106,14 @@ public class StockSplitModel extends BindingHelper.Model
                         .setScale(0, RoundingMode.HALF_EVEN).longValue();
     }
 
+    /* package */ boolean isAffected(Transaction t)
+    {
+        // the reversal has the same shares as the dividend, even if the split
+        // happens in between
+        var tx = t.getCrossEntry() instanceof DividendReversalEntry entry ? entry.getDividend() : t;
+        return tx.getDateTime().toLocalDate().isBefore(exDate);
+    }
+
     @Override
     public void applyChanges()
     {
@@ -119,7 +128,7 @@ public class StockSplitModel extends BindingHelper.Model
             for (TransactionPair<?> pair : transactions)
             {
                 Transaction t = pair.getTransaction();
-                if (t.getDateTime().toLocalDate().isBefore(exDate))
+                if (isAffected(t))
                     t.setShares(calculateNewStock(t.getShares()));
             }
         }

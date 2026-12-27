@@ -1558,7 +1558,8 @@ public class SecuritiesChart
     {
         List<AccountTransaction> dividends = client.getAccounts().stream().flatMap(a -> a.getTransactions().stream()) //
                         .filter(t -> t.getSecurity() == security) //
-                        .filter(t -> t.getType() == AccountTransaction.Type.DIVIDENDS) //
+                        .filter(t -> t.getType() == AccountTransaction.Type.DIVIDENDS
+                                        || t.getType() == AccountTransaction.Type.DIVIDEND_REVERSAL) //
                         .filter(t -> chartInterval.contains(t.getDateTime())) //
                         .sorted(Transaction.BY_DATE) //
                         .toList(); //
@@ -1667,9 +1668,11 @@ public class SecuritiesChart
 
     private String getDividendLabel(AccountTransaction t)
     {
+        int sign = t.getType().isDebit() ? -1 : 1;
+
         if (t.getShares() == 0L)
         {
-            return "\u2211 " + t.getGrossValue().toString(); //$NON-NLS-1$
+            return "\u2211 " + t.getGrossValue().multiply(sign).toString(); //$NON-NLS-1$
         }
         else
         {
@@ -1678,7 +1681,7 @@ public class SecuritiesChart
 
             long perShare = Math.round(gross * Values.Share.divider() * Values.Quote.factorToMoney() / t.getShares());
 
-            return Values.Quote.format(perShare);
+            return Values.Quote.format(sign * perShare);
         }
     }
 

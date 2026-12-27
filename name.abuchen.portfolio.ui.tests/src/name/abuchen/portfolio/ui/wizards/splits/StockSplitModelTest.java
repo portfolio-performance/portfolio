@@ -4,9 +4,14 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import org.junit.Test;
 
+import name.abuchen.portfolio.junit.AccountBuilder;
+import name.abuchen.portfolio.junit.SecurityBuilder;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.money.Values;
 
 public class StockSplitModelTest
@@ -33,6 +38,39 @@ public class StockSplitModelTest
         model.setOldShares(new BigDecimal(1));
         assertThat(model.calculateNewQuote(6), is(2L)); // quote is divided by 3
         assertThat(model.calculateNewStock(3), is(9L)); // stock is multiplied by 3
+    }
+
+    @Test
+    public void testReversedDividendKeepsSameSharesAsReversal()
+    {
+        var client = new Client();
+        var security = new SecurityBuilder().addTo(client);
+        var account = new AccountBuilder() //
+                        .dividend("2025-06-01", Values.Amount.factorize(100), security) //$NON-NLS-1$
+                        .dividend("2025-08-01", Values.Amount.factorize(100), security) //$NON-NLS-1$
+                        .addTo(client);
+
+        var beforeSplit = account.getTransactions().get(0);
+        var afterSplit = account.getTransactions().get(1);
+        beforeSplit.setShares(Values.Share.factorize(10));
+        afterSplit.setShares(Values.Share.factorize(20));
+
+        var first = new DividendReversalEntry(account, beforeSplit, LocalDate.of(2025, 9, 1));
+        first.insert();
+        var second = new DividendReversalEntry(account, afterSplit, LocalDate.of(2025, 9, 1));
+        second.insert();
+
+        var model = new StockSplitModel(client, security);
+        model.setExDate(LocalDate.of(2025, 7, 1));
+        model.setNewShares(new BigDecimal(2));
+        model.setOldShares(new BigDecimal(1));
+        model.setChangeTransactions(true);
+        model.applyChanges();
+
+        assertThat(beforeSplit.getShares(), is(Values.Share.factorize(20)));
+        assertThat(first.getReversal().getShares(), is(Values.Share.factorize(20)));
+        assertThat(afterSplit.getShares(), is(Values.Share.factorize(20)));
+        assertThat(second.getReversal().getShares(), is(Values.Share.factorize(20)));
     }
 
     @Test

@@ -610,6 +610,9 @@ public class PerformanceView extends AbstractHistoricView
                         case TAX_REFUND:
                             return Values.Money.format(at.getMonetaryAmount().multiply(-1),
                                             getClient().getBaseCurrency());
+                        case DIVIDEND_REVERSAL:
+                            return Values.Money.format(at.getUnitSum(Unit.Type.TAX).multiply(-1),
+                                            getClient().getBaseCurrency());
                         default:
                             // do nothing -> print unit sum
                     }
@@ -647,6 +650,9 @@ public class PerformanceView extends AbstractHistoricView
                             return Values.Money.format(t.getMonetaryAmount(), getClient().getBaseCurrency());
                         case FEES_REFUND:
                             return Values.Money.format(t.getMonetaryAmount().multiply(-1),
+                                            getClient().getBaseCurrency());
+                        case DIVIDEND_REVERSAL:
+                            return Values.Money.format(t.getUnitSum(Unit.Type.FEE).multiply(-1),
                                             getClient().getBaseCurrency());
                         default:
                             // do nothing --> print unit sum

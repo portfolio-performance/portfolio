@@ -148,6 +148,8 @@ public class CalculationLineItemPane implements InformationPanePage
                 CalculationLineItem item = (CalculationLineItem) e;
                 if (item instanceof CalculationLineItem.DividendPayment dividend)
                     return Values.Money.format(dividend.getGrossValue(), client.getBaseCurrency());
+                else if (item instanceof CalculationLineItem.DividendReversal reversal)
+                    return Values.Money.format(reversal.getGrossValue().multiply(-1), client.getBaseCurrency());
                 else
                     return null;
             }
@@ -212,7 +214,7 @@ public class CalculationLineItemPane implements InformationPanePage
             public String getText(Object e)
             {
                 CalculationLineItem item = (CalculationLineItem) e;
-                if (item instanceof CalculationLineItem.DividendPayment)
+                if (item instanceof CalculationLineItem.DividendItem)
                     return null;
                 else
                     return Values.Money.format(item.getValue(), client.getBaseCurrency());
