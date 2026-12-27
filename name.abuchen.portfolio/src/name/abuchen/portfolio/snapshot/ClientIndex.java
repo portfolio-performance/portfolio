@@ -45,6 +45,8 @@ import name.abuchen.portfolio.util.Interval;
         dividends = new long[size];
         interest = new long[size];
         interestCharge = new long[size];
+        optionPremium = new long[size];
+        optionPremiumCharge = new long[size];
         buys = new long[size];
         sells = new long[size];
         fees = new long[size];
@@ -146,6 +148,15 @@ import name.abuchen.portfolio.util.Interval;
                                     case INTEREST_CHARGE:
                                         addValue(interest, t.getCurrencyCode(), -t.getAmount(), interval, d);
                                         addValue(interestCharge, t.getCurrencyCode(), t.getAmount(), interval, d);
+                                        break;
+                                    case OPTION_PREMIUM:
+                                        addValue(taxes, t.getCurrencyCode(), t.getUnitSum(Unit.Type.TAX).getAmount(),
+                                                        interval, d);
+                                        addValue(optionPremium, t.getCurrencyCode(), t.getAmount(), interval, d);
+                                        break;
+                                    case OPTION_PREMIUM_CHARGE:
+                                        addValue(optionPremium, t.getCurrencyCode(), -t.getAmount(), interval, d);
+                                        addValue(optionPremiumCharge, t.getCurrencyCode(), t.getAmount(), interval, d);
                                         break;
                                     case FEES:
                                         addValue(fees, t.getCurrencyCode(), t.getAmount(), interval, d);

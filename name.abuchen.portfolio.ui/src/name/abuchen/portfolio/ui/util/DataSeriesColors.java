@@ -44,6 +44,12 @@ public final class DataSeriesColors
     private Color interestChargeColor = Colors.DARK_GREEN;
     private Color interestChargeAccumulatedColor = Colors.DARK_GREEN;
 
+    private Color optionPremiumsColor = Colors.getColor(0, 109, 119);
+    private Color optionPremiumsAccumulatedColor = Colors.getColor(0, 109, 119);
+
+    private Color optionPremiumChargeColor = Colors.getColor(155, 86, 0);
+    private Color optionPremiumChargeAccumulatedColor = Colors.getColor(155, 86, 0);
+
     private Color earningsColor = Colors.DARK_GREEN;
     private Color earningsAccumulatedColor = Colors.DARK_GREEN;
 
@@ -212,6 +218,46 @@ public final class DataSeriesColors
     public void setInterestChargeAccumulatedColor(RGBA color)
     {
         this.interestChargeAccumulatedColor = Colors.getColor(color.rgb);
+    }
+
+    public Color optionPremiumsColor()
+    {
+        return optionPremiumsColor;
+    }
+
+    public void setOptionPremiumsColor(RGBA color)
+    {
+        this.optionPremiumsColor = Colors.getColor(color.rgb);
+    }
+
+    public Color optionPremiumsAccumulatedColor()
+    {
+        return optionPremiumsAccumulatedColor;
+    }
+
+    public void setOptionPremiumsAccumulatedColor(RGBA color)
+    {
+        this.optionPremiumsAccumulatedColor = Colors.getColor(color.rgb);
+    }
+
+    public Color optionPremiumChargeColor()
+    {
+        return optionPremiumChargeColor;
+    }
+
+    public void setOptionPremiumChargeColor(RGBA color)
+    {
+        this.optionPremiumChargeColor = Colors.getColor(color.rgb);
+    }
+
+    public Color optionPremiumChargeAccumulatedColor()
+    {
+        return optionPremiumChargeAccumulatedColor;
+    }
+
+    public void setOptionPremiumChargeAccumulatedColor(RGBA color)
+    {
+        this.optionPremiumChargeAccumulatedColor = Colors.getColor(color.rgb);
     }
 
     public Color earningsColor()

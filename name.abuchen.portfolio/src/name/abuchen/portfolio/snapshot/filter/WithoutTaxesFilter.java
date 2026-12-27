@@ -155,6 +155,7 @@ public class WithoutTaxesFilter implements ClientFilter
                     break;
                 case DIVIDENDS:
                 case INTEREST:
+                case OPTION_PREMIUM:
                     stripTaxes(t, pseudoAccount);
                     break;
                 case BUY:
@@ -173,6 +174,7 @@ public class WithoutTaxesFilter implements ClientFilter
                 case DEPOSIT:
                 case REMOVAL:
                 case INTEREST_CHARGE:
+                case OPTION_PREMIUM_CHARGE:
                     pseudoAccount.internalAddTransaction(t);
                     break;
                 default:
@@ -183,7 +185,8 @@ public class WithoutTaxesFilter implements ClientFilter
 
     private void stripTaxes(AccountTransaction t, ReadOnlyAccount readOnlyAccount)
     {
-        if (t.getType() != AccountTransaction.Type.DIVIDENDS && t.getType() != AccountTransaction.Type.INTEREST)
+        if (t.getType() != AccountTransaction.Type.DIVIDENDS && t.getType() != AccountTransaction.Type.INTEREST
+                        && t.getType() != AccountTransaction.Type.OPTION_PREMIUM)
             throw new UnsupportedOperationException();
 
         Money taxes = t.getUnitSum(Unit.Type.TAX);

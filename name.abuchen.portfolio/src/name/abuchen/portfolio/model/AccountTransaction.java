@@ -17,7 +17,8 @@ public class AccountTransaction extends Transaction
         FEES(true), FEES_REFUND(false), //
         TAXES(true), TAX_REFUND(false), //
         BUY(true), SELL(false), //
-        TRANSFER_IN(false), TRANSFER_OUT(true);
+        TRANSFER_IN(false), TRANSFER_OUT(true), //
+        OPTION_PREMIUM(false), OPTION_PREMIUM_CHARGE(true);
 
         private static final ResourceBundle RESOURCES = ResourceBundle.getBundle("name.abuchen.portfolio.model.labels"); //$NON-NLS-1$
 
@@ -36,6 +37,11 @@ public class AccountTransaction extends Transaction
         public boolean isCredit()
         {
             return !isDebit;
+        }
+
+        public boolean isOptionPremium()
+        {
+            return this == OPTION_PREMIUM || this == OPTION_PREMIUM_CHARGE;
         }
 
         @Override
@@ -117,7 +123,7 @@ public class AccountTransaction extends Transaction
 
     /**
      * Returns the gross value, i.e. the value before taxes and fees are
-     * applied. At the moment, only dividend transactions are supported.
+     * applied.
      */
     @Override
     public Money getGrossValue()

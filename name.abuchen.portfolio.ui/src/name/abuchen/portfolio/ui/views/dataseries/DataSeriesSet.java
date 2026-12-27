@@ -81,16 +81,22 @@ public class DataSeriesSet
 
     private void buildStatementOfAssetsDerivedDataSeries(ColorWheel wheel)
     {
-        var typesForInterestPayments = EnumSet.of(ClientDataSeries.INTEREST, //
+        var accountOnlyTypes = EnumSet.of(ClientDataSeries.INTEREST, //
                         ClientDataSeries.INTEREST_ACCUMULATED, //
                         ClientDataSeries.INTEREST_CHARGE, //
-                        ClientDataSeries.INTEREST_CHARGE_ACCUMULATED);
+                        ClientDataSeries.INTEREST_CHARGE_ACCUMULATED, //
+                        ClientDataSeries.OPTION_PREMIUMS, //
+                        ClientDataSeries.OPTION_PREMIUMS_ACCUMULATED, //
+                        ClientDataSeries.OPTION_PREMIUM_CHARGE, //
+                        ClientDataSeries.OPTION_PREMIUM_CHARGE_ACCUMULATED);
 
         var typesWithBarChart = EnumSet.of(ClientDataSeries.DIVIDENDS, //
                         ClientDataSeries.EARNINGS, //
                         ClientDataSeries.FEES, //
                         ClientDataSeries.INTEREST, //
                         ClientDataSeries.INTEREST_CHARGE, //
+                        ClientDataSeries.OPTION_PREMIUMS, //
+                        ClientDataSeries.OPTION_PREMIUM_CHARGE, //
                         ClientDataSeries.TAXES, //
                         ClientDataSeries.TRANSFERALS);
 
@@ -116,11 +122,9 @@ public class DataSeriesSet
                 if (type == ClientDataSeries.DELTA_PERCENTAGE)
                     continue; // NOSONAR
 
-                // skip interest and interest charge for portfolios and
-                // securities - not supported
                 if ((baseDataSeries.getType() == DataSeries.Type.SECURITY
                                 || baseDataSeries.getType() == DataSeries.Type.PORTFOLIO)
-                                && typesForInterestPayments.contains(type))
+                                && accountOnlyTypes.contains(type))
                     continue;
 
                 var label = type.getLabel() + ": " + baseDataSeries.getLabel(); //$NON-NLS-1$
@@ -208,6 +212,25 @@ public class DataSeriesSet
 
         series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.INTEREST_CHARGE_ACCUMULATED,
                         Messages.LabelAccumulatedInterestCharge, colors.interestChargeAccumulatedColor().getRGB());
+        availableSeries.add(series);
+
+        series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.OPTION_PREMIUMS,
+                        name.abuchen.portfolio.Messages.LabelOptionPremiums, colors.optionPremiumsColor().getRGB());
+        series.setLineChart(false);
+        availableSeries.add(series);
+
+        series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.OPTION_PREMIUMS_ACCUMULATED,
+                        Messages.LabelAccumulatedOptionPremiums, colors.optionPremiumsAccumulatedColor().getRGB());
+        availableSeries.add(series);
+
+        series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.OPTION_PREMIUM_CHARGE,
+                        Messages.LabelOptionPremiumCharge, colors.optionPremiumChargeColor().getRGB());
+        series.setLineChart(false);
+        availableSeries.add(series);
+
+        series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.OPTION_PREMIUM_CHARGE_ACCUMULATED,
+                        Messages.LabelAccumulatedOptionPremiumCharge,
+                        colors.optionPremiumChargeAccumulatedColor().getRGB());
         availableSeries.add(series);
 
         series = new DataSeries(DataSeries.Type.CLIENT, ClientDataSeries.EARNINGS, Messages.LabelEarnings,

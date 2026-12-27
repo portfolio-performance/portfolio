@@ -196,6 +196,12 @@ DataSeries {
 	interest-charge-color: #02f500;
 	interest-charge-accumulated-color: #02f500;
 
+	option-premiums-color: #48C6C3;
+	option-premiums-accumulated-color: #48C6C3;
+
+	option-premium-charge-color: #F6AE4B;
+	option-premium-charge-accumulated-color: #F6AE4B;
+
 	earnings-color: #02f500;
 	earnings-accumulated-color: #02f500;
 

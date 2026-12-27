@@ -25,15 +25,18 @@ public class GroupEarningsByAccount
         private final Money dividends;
         private final Money fees;
         private final Money interest;
+        private final Money optionPremiums;
         private final Money sum;
         private final Money taxes;
 
-        public Item(Account account, Money dividends, Money fees, Money interest, Money sum, Money taxes)
+        public Item(Account account, Money dividends, Money fees, Money interest, Money optionPremiums, Money sum,
+                        Money taxes)
         {
             this.account = account;
             this.dividends = dividends;
             this.fees = fees;
             this.interest = interest;
+            this.optionPremiums = optionPremiums;
             this.sum = sum;
             this.taxes = taxes;
         }
@@ -56,6 +59,11 @@ public class GroupEarningsByAccount
         public Money getInterest()
         {
             return interest;
+        }
+
+        public Money getOptionPremiums()
+        {
+            return optionPremiums;
         }
 
         public Money getSum()
@@ -88,6 +96,7 @@ public class GroupEarningsByAccount
             MutableMoney dividends = MutableMoney.of(account.getCurrencyCode());
             MutableMoney fees = MutableMoney.of(account.getCurrencyCode());
             MutableMoney interest = MutableMoney.of(account.getCurrencyCode());
+            MutableMoney optionPremiums = MutableMoney.of(account.getCurrencyCode());
             MutableMoney sum = MutableMoney.of(account.getCurrencyCode());
             MutableMoney taxes = MutableMoney.of(account.getCurrencyCode());
 
@@ -114,6 +123,15 @@ public class GroupEarningsByAccount
                             sum.subtract(at.getGrossValue());
                             taxes.add(at.getUnitSum(Unit.Type.TAX));
                             fees.add(at.getUnitSum(Unit.Type.FEE));
+                            break;
+                        case OPTION_PREMIUM:
+                            optionPremiums.add(at.getGrossValue());
+                            sum.add(at.getGrossValue());
+                            taxes.add(at.getUnitSum(Unit.Type.TAX));
+                            break;
+                        case OPTION_PREMIUM_CHARGE:
+                            optionPremiums.subtract(at.getGrossValue());
+                            sum.subtract(at.getGrossValue());
                             break;
                         case FEES:
                             fees.add(at.getMonetaryAmount());
@@ -154,10 +172,10 @@ public class GroupEarningsByAccount
 
             }
 
-            if (!dividends.isZero() || !fees.isZero() || !interest.isZero() || !sum.isZero() || !taxes.isZero())
+            if (!dividends.isZero() || !fees.isZero() || !interest.isZero() || !optionPremiums.isZero() || !taxes.isZero())
             {
-                Item item = new Item(account, dividends.toMoney(), fees.toMoney(), interest.toMoney(), sum.toMoney(),
-                                taxes.toMoney());
+                Item item = new Item(account, dividends.toMoney(), fees.toMoney(), interest.toMoney(),
+                                optionPremiums.toMoney(), sum.toMoney(), taxes.toMoney());
                 items.add(item);
             }
         }

@@ -1,7 +1,6 @@
 package name.abuchen.portfolio.ui.views.dataseries;
 
 import static name.abuchen.portfolio.util.ArraysUtil.accumulateAndToDouble;
-import static name.abuchen.portfolio.util.ArraysUtil.add;
 import static name.abuchen.portfolio.util.ArraysUtil.toDouble;
 
 import name.abuchen.portfolio.money.Values;
@@ -88,12 +87,23 @@ public class StatementOfAssetsSeriesBuilder extends AbstractChartSeriesBuilder
             case INTEREST_CHARGE_ACCUMULATED:
                 values = accumulateAndToDouble(clientIndex.getInterestCharge(), Values.Amount.divider());
                 break;
+            case OPTION_PREMIUMS:
+                values = toDouble(clientIndex.getOptionPremium(), Values.Amount.divider());
+                break;
+            case OPTION_PREMIUMS_ACCUMULATED:
+                values = accumulateAndToDouble(clientIndex.getOptionPremium(), Values.Amount.divider());
+                break;
+            case OPTION_PREMIUM_CHARGE:
+                values = toDouble(clientIndex.getOptionPremiumCharge(), Values.Amount.divider());
+                break;
+            case OPTION_PREMIUM_CHARGE_ACCUMULATED:
+                values = accumulateAndToDouble(clientIndex.getOptionPremiumCharge(), Values.Amount.divider());
+                break;
             case EARNINGS:
-                values = toDouble(add(clientIndex.getDividends(), clientIndex.getInterest()), Values.Amount.divider());
+                values = toDouble(clientIndex.calculateEarnings(), Values.Amount.divider());
                 break;
             case EARNINGS_ACCUMULATED:
-                values = accumulateAndToDouble(add(clientIndex.getDividends(), clientIndex.getInterest()),
-                                Values.Amount.divider());
+                values = accumulateAndToDouble(clientIndex.calculateEarnings(), Values.Amount.divider());
                 break;
             case FEES:
                 values = toDouble(clientIndex.getFees(), Values.Amount.divider());

@@ -88,7 +88,8 @@ public class AccountTransactionModel extends AbstractModel
     {
         switch (type)
         {
-            case DEPOSIT, REMOVAL, FEES, FEES_REFUND, TAXES, TAX_REFUND, INTEREST, INTEREST_CHARGE, DIVIDENDS:
+            case DEPOSIT, REMOVAL, FEES, FEES_REFUND, TAXES, TAX_REFUND, INTEREST, INTEREST_CHARGE, DIVIDENDS,
+                            OPTION_PREMIUM, OPTION_PREMIUM_CHARGE:
                 return;
             case BUY, SELL, TRANSFER_IN, TRANSFER_OUT:
             default:
@@ -213,7 +214,7 @@ public class AccountTransactionModel extends AbstractModel
 
     public boolean supportsTaxUnits()
     {
-        return type == AccountTransaction.Type.DIVIDENDS || type == AccountTransaction.Type.INTEREST;
+        return type == Type.DIVIDENDS || type == Type.INTEREST || type == Type.OPTION_PREMIUM;
     }
 
     public boolean supportsFees()

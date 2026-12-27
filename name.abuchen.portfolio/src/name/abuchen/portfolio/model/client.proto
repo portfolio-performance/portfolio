@@ -163,6 +163,8 @@ message PTransaction {
     TAX_REFUND = 12;
     FEE = 13;
     FEE_REFUND = 14;
+    OPTION_PREMIUM = 15;
+    OPTION_PREMIUM_CHARGE = 16;
   }
 	
   string uuid = 1;

@@ -191,7 +191,7 @@ public class DetectDuplicatesAction implements ImportAction
         if (!other.getCurrencyCode().equals(subject.getCurrencyCode()))
             return false;
 
-        if (other.getAmount() != subject.getAmount() && !hasEquivalentInterestAmount(subject, other))
+        if (other.getAmount() != subject.getAmount() && !hasEquivalentEarningsAmount(subject, other))
             return false;
 
         if (other.getShares() != subject.getShares() && !hasMissingDividendShares(subject, other))
@@ -203,10 +203,11 @@ public class DetectDuplicatesAction implements ImportAction
         return true;
     }
 
-    private boolean hasEquivalentInterestAmount(Transaction subject, Transaction other)
+    private boolean hasEquivalentEarningsAmount(Transaction subject, Transaction other)
     {
         if (!(subject instanceof AccountTransaction accountTransaction)
-                        || accountTransaction.getType() != AccountTransaction.Type.INTEREST)
+                        || (accountTransaction.getType() != AccountTransaction.Type.INTEREST
+                                        && accountTransaction.getType() != AccountTransaction.Type.OPTION_PREMIUM))
             return false;
 
         long subjectTax = subject.getUnitSum(Unit.Type.TAX).getAmount();

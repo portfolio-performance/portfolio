@@ -269,7 +269,7 @@ public abstract class PaymentsMatrixTab implements PaymentsTab
         // register layout data first: on GTK, configuring the column can trigger a layout
         layout.setColumnData(column.getColumn(), new ColumnPixelData(200));
 
-        column.getColumn().setText(Messages.ColumnSecurity);
+        column.getColumn().setText(model.getMode().getVehicleColumnLabel());
         column.setLabelProvider(new ColumnLabelProvider()
         {
             @Override

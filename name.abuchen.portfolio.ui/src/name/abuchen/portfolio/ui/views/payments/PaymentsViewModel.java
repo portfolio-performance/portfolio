@@ -42,33 +42,41 @@ public class PaymentsViewModel
     {
         DIVIDENDS(Messages.LabelDividends, AccountTransaction.Type.DIVIDENDS), //
         INTEREST(Messages.LabelInterest, AccountTransaction.Type.INTEREST, AccountTransaction.Type.INTEREST_CHARGE), //
+        OPTION_PREMIUMS(name.abuchen.portfolio.Messages.LabelOptionPremiums, AccountTransaction.Type.OPTION_PREMIUM,
+                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE), //
         EARNINGS(Messages.LabelEarnings, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST,
-                        AccountTransaction.Type.INTEREST_CHARGE), //
-        TAXES(Messages.ColumnTaxes, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST,
-                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.TAXES,
-                        AccountTransaction.Type.TAX_REFUND), //
-        FEES(Messages.ColumnFees, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST,
-                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.FEES,
-                        AccountTransaction.Type.FEES_REFUND), //
-        TRADES(Messages.LabelPaymentsTradeProfitLoss, null), //
-        ALL("\u2211", AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST, //$NON-NLS-1$
-                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.TAXES,
-                        AccountTransaction.Type.TAX_REFUND, AccountTransaction.Type.FEES,
-                        AccountTransaction.Type.FEES_REFUND), //
+                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.OPTION_PREMIUM,
+                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE), //
+        TAXES(Messages.ColumnTaxes, EARNINGS, AccountTransaction.Type.TAXES, AccountTransaction.Type.TAX_REFUND), //
+        FEES(Messages.ColumnFees, EARNINGS, AccountTransaction.Type.FEES, AccountTransaction.Type.FEES_REFUND), //
+        TRADES(Messages.LabelPaymentsTradeProfitLoss), //
+        ALL("\u2211", EARNINGS, AccountTransaction.Type.TAXES, AccountTransaction.Type.TAX_REFUND, //$NON-NLS-1$
+                        AccountTransaction.Type.FEES, AccountTransaction.Type.FEES_REFUND), //
         SAVING(Messages.LabelSaving, AccountTransaction.Type.DEPOSIT, AccountTransaction.Type.REMOVAL);
 
-        private String label;
-        private Set<AccountTransaction.Type> types;
+        private final String label;
+        private final Set<AccountTransaction.Type> types = EnumSet.noneOf(AccountTransaction.Type.class);
 
-        private Mode(String label, AccountTransaction.Type first, AccountTransaction.Type... rest)
+        private Mode(String label, AccountTransaction.Type... types)
         {
             this.label = label;
-            this.types = first == null ? EnumSet.noneOf(AccountTransaction.Type.class) : EnumSet.of(first, rest);
+            this.types.addAll(Arrays.asList(types));
+        }
+
+        private Mode(String label, Mode base, AccountTransaction.Type... types)
+        {
+            this(label, types);
+            this.types.addAll(base.types);
         }
 
         public String getLabel()
         {
             return label;
+        }
+
+        String getVehicleColumnLabel()
+        {
+            return this == INTEREST || this == OPTION_PREMIUMS ? Messages.ColumnAccount : Messages.ColumnSecurity;
         }
 
         public boolean isAccountTxIncluded(AccountTransaction transaction)

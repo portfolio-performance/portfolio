@@ -69,9 +69,11 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Strings;
 import com.thoughtworks.xstream.XStream;
 import com.thoughtworks.xstream.XStreamException;
+import com.thoughtworks.xstream.converters.MarshallingContext;
 import com.thoughtworks.xstream.converters.collections.MapConverter;
 import com.thoughtworks.xstream.converters.reflection.ReflectionConverter;
 import com.thoughtworks.xstream.converters.reflection.ReflectionProvider;
+import com.thoughtworks.xstream.io.HierarchicalStreamWriter;
 import com.thoughtworks.xstream.mapper.Mapper;
 
 import name.abuchen.portfolio.Messages;
@@ -445,7 +447,7 @@ public class ClientFactory
                     int contentType = body instanceof ProtobufWriter ? 2 : 1;
 
                     encrypted.write(ByteBuffer.allocate(4).putInt(contentType).array());
-                    encrypted.write(ByteBuffer.allocate(4).putInt(client.getVersion()).array());
+                    encrypted.write(ByteBuffer.allocate(4).putInt(client.getVersionForWriting()).array());
 
                     // wrap with zip output stream
                     try (ZipOutputStream zipout = new ZipOutputStream(encrypted))
@@ -976,6 +978,8 @@ public class ClientFactory
                 // added exDate date field
             case 69: // NOSONAR
                 // add (optional) weight to client filter
+            case 70: // NOSONAR
+                // option premiums are new account transaction types
 
                 client.setVersion(Client.CURRENT_VERSION);
                 break;
@@ -1843,6 +1847,26 @@ public class ClientFactory
         if (xstreamWriter == null)
         {
             xstreamWriter = xstreamFactory();
+
+            // Write the required version without mutating the client during an overlapping autosave.
+            xstreamWriter.registerConverter(new ReflectionConverter(xstreamWriter.getMapper(),
+                            xstreamWriter.getReflectionProvider(), Client.class)
+            {
+                @Override
+                protected void doMarshal(Object source, HierarchicalStreamWriter writer, MarshallingContext context)
+                {
+                    context.put(Client.class, ((Client) source).getVersionForWriting());
+                    super.doMarshal(source, writer, context);
+                }
+
+                @Override
+                protected void marshallField(MarshallingContext context, Object value, Field field)
+                {
+                    if ("version".equals(field.getName())) //$NON-NLS-1$
+                        value = context.get(Client.class);
+                    super.marshallField(context, value, field);
+                }
+            });
 
             // add the immutable types only when writing the file because there
             // are files out in the wild that still have referenced objects

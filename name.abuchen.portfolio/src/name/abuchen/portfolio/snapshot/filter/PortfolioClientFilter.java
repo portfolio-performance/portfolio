@@ -413,6 +413,8 @@ public class PortfolioClientFilter implements ClientFilter
                 case REMOVAL:
                 case INTEREST:
                 case INTEREST_CHARGE:
+                case OPTION_PREMIUM:
+                case OPTION_PREMIUM_CHARGE:
                     // do nothing
                     break;
                 default:
@@ -475,6 +477,8 @@ public class PortfolioClientFilter implements ClientFilter
                 case REMOVAL:
                 case INTEREST:
                 case INTEREST_CHARGE:
+                case OPTION_PREMIUM:
+                case OPTION_PREMIUM_CHARGE:
                     pseudoAccount.internalAddTransaction(scaled(t, accountWeight));
                     break;
                 default:

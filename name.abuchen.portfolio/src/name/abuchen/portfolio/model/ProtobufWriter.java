@@ -512,6 +512,14 @@ import name.abuchen.portfolio.money.Money;
 
                     break;
 
+                case OPTION_PREMIUM:
+                case OPTION_PREMIUM_CHARGE:
+                    var premium = new AccountTransaction(newTransaction.getUuid());
+                    premium.setType(AccountTransaction.Type.valueOf(type.name()));
+                    loadCommonTransaction(newTransaction, premium, lookup, false);
+                    lookup.getAccount(newTransaction.getAccount()).addTransaction(premium);
+                    break;
+
                 case TAX:
                     AccountTransaction tax = new AccountTransaction(newTransaction.getUuid());
                     tax.setType(AccountTransaction.Type.TAXES);
@@ -865,7 +873,7 @@ import name.abuchen.portfolio.money.Money;
     {
         PClient.Builder newClient = PClient.newBuilder();
 
-        newClient.setVersion(client.getVersion());
+        newClient.setVersion(client.getVersionForWriting());
         newClient.setBaseCurrency(client.getBaseCurrency());
 
         saveSecurities(client, newClient);
@@ -1132,6 +1140,12 @@ import name.abuchen.portfolio.money.Money;
                 break;
             case INTEREST_CHARGE:
                 newTransaction.setTypeValue(PTransaction.Type.INTEREST_CHARGE_VALUE);
+                break;
+            case OPTION_PREMIUM:
+                newTransaction.setTypeValue(PTransaction.Type.OPTION_PREMIUM_VALUE);
+                break;
+            case OPTION_PREMIUM_CHARGE:
+                newTransaction.setTypeValue(PTransaction.Type.OPTION_PREMIUM_CHARGE_VALUE);
                 break;
             case DIVIDENDS:
                 newTransaction.setTypeValue(PTransaction.Type.DIVIDEND_VALUE);

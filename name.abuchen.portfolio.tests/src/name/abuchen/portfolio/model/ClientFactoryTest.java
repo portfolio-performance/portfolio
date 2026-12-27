@@ -24,7 +24,11 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import name.abuchen.portfolio.Messages;
+import name.abuchen.portfolio.junit.AccountBuilder;
+import name.abuchen.portfolio.model.AccountTransaction.Type;
+import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.money.CurrencyUnit;
+import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 
 @SuppressWarnings("nls")
@@ -257,6 +261,47 @@ public class ClientFactoryTest
         var binary = new File(tempFolder.getRoot(), "client.portfolio");
         ClientFactory.saveAs(fromXml, binary, null, EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED));
         assertEquals(expected, updatedAt(ClientFactory.load(binary, null, new NullProgressMonitor())));
+    }
+
+    @Test
+    public void testOptionPremiumFileVersionAndRoundTrip() throws IOException
+    {
+        var client = new Client();
+        var account = new AccountBuilder().interest("2023-02-01", 123).interest_charge("2023-02-02", 45).addTo(client);
+        var date = LocalDate.of(2023, 2, 3).atTime(13, 30);
+        var received = new AccountTransaction(date, "EUR", 7500, null, Type.OPTION_PREMIUM);
+        received.setNote("Premium");
+        received.addUnit(new Unit(Unit.Type.TAX, Money.of("EUR", 2500)));
+        var paid = new AccountTransaction(date.plusDays(2), "EUR", 3500, null, Type.OPTION_PREMIUM_CHARGE);
+
+        for (var flags : List.of(EnumSet.of(SaveFlag.XML), EnumSet.of(SaveFlag.XML, SaveFlag.ID_REFERENCES),
+                        EnumSet.of(SaveFlag.XML, SaveFlag.COMPRESSED), EnumSet.of(SaveFlag.BINARY, SaveFlag.COMPRESSED),
+                        EnumSet.of(SaveFlag.BINARY, SaveFlag.ENCRYPTED)))
+        {
+            var file = tempFolder.newFile();
+            var password = flags.contains(SaveFlag.ENCRYPTED) ? "synthetic".toCharArray() : null;
+            ClientFactory.saveAs(client, file, password, flags);
+            var original = ClientFactory.load(file, password, new NullProgressMonitor());
+            assertEquals(70, original.getFileVersionAfterRead());
+            var originalAccount = original.getAccounts().getFirst();
+            originalAccount.addTransaction(received);
+            originalAccount.addTransaction(paid);
+
+            ClientFactory.save(original, file);
+            var restored = ClientFactory.load(file, password, new NullProgressMonitor());
+            assertEquals(71, restored.getFileVersionAfterRead());
+            var transactions = restored.getAccounts().getFirst().getTransactions();
+            assertEquals(List.of(Type.INTEREST, Type.INTEREST_CHARGE, Type.OPTION_PREMIUM, Type.OPTION_PREMIUM_CHARGE),
+                            transactions.stream().map(AccountTransaction::getType).toList());
+            assertEquals(received.getUUID(), transactions.get(2).getUUID());
+            assertEquals(received.getDateTime(), transactions.get(2).getDateTime());
+            assertEquals(received.getNote(), transactions.get(2).getNote());
+            assertEquals(7500, transactions.get(2).getAmount());
+            assertEquals(10000, transactions.get(2).getGrossValueAmount());
+            assertEquals(paid.getUUID(), transactions.get(3).getUUID());
+            assertEquals(3500, transactions.get(3).getAmount());
+            assertEquals(2, account.getTransactions().size());
+        }
     }
 
     @Test
