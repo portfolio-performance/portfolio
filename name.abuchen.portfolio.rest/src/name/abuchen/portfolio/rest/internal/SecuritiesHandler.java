@@ -14,6 +14,7 @@ import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.CurrencyUnit;
+import name.abuchen.portfolio.util.Isin;
 
 public final class SecuritiesHandler
 {
@@ -75,6 +76,61 @@ public final class SecuritiesHandler
 
     private SecuritiesHandler()
     {
+    }
+
+    @SuppressWarnings("nls")
+    public static JsonElement create(Client client, JsonObject body)
+    {
+        var security = new Security();
+        var errors = new ArrayList<ApiException.FieldError>();
+        for (String required : List.of("name", "currencyCode"))
+        {
+            if (!body.has(required) || body.get(required).isJsonNull())
+                errors.add(new ApiException.FieldError(required, "required", "A value is required"));
+        }
+        for (var entry : body.entrySet())
+        {
+            var field = WRITABLE_FIELDS.get(entry.getKey());
+            if (field == null)
+            {
+                errors.add(new ApiException.FieldError(entry.getKey(), "unknown-field", "Field is not writable"));
+                continue;
+            }
+            var error = field.validator().validate(client, security, entry.getKey(), entry.getValue());
+            if (error != null)
+                errors.add(error);
+            else
+                field.setter().set(security, entry.getValue());
+        }
+        if (security.getName() != null)
+            security.setName(security.getName().strip());
+        security.setIsin(identifier(security.getIsin()));
+        security.setWkn(identifier(security.getWkn()));
+        security.setTickerSymbol(identifier(security.getTickerSymbol()));
+        if (security.getIsin() != null && !Isin.isValid(security.getIsin()))
+            errors.add(new ApiException.FieldError("isin", "invalid-value", "Expected a valid ISIN"));
+        if (!errors.isEmpty())
+            throw ApiException.validation(errors);
+
+        for (var existing : client.getSecurities())
+        {
+            if ((security.getIsin() != null && security.getIsin().equalsIgnoreCase(identifier(existing.getIsin())))
+                            || (security.getWkn() != null && security.getWkn().equalsIgnoreCase(identifier(existing.getWkn())))
+                            || (security.getCurrencyCode().equals(existing.getCurrencyCode())
+                                            && (security.getName().strip().equalsIgnoreCase(identifier(existing.getName()))
+                                                            || (security.getTickerSymbol() != null && security
+                                                                            .getTickerSymbol().equalsIgnoreCase(identifier(existing.getTickerSymbol()))))))
+                throw ApiException.conflict("instrument-exists", "A matching instrument exists",
+                                existing.getUUID(), List.of());
+        }
+        client.addSecurity(security);
+        client.markDirty();
+        return EntityJson.toJson(client, security);
+    }
+
+    private static String identifier(String text)
+    {
+        return text == null || text.isBlank() ? null : text.strip();
     }
 
     public static JsonElement list(Client client)

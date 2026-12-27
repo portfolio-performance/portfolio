@@ -17,9 +17,12 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import name.abuchen.portfolio.junit.AccountBuilder;
+import name.abuchen.portfolio.junit.PortfolioBuilder;
 import name.abuchen.portfolio.junit.SecurityBuilder;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
@@ -197,6 +200,179 @@ public class McpToolCallTest
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
+
+    private JsonObject booking(String type, String day)
+    {
+        if (client.getAccounts().isEmpty())
+            new AccountBuilder("EUR").addTo(client);
+        var body = new JsonObject();
+        body.addProperty("uuid", UUID.randomUUID().toString());
+        body.addProperty("type", type);
+        body.addProperty("account", client.getAccounts().getFirst().getUUID());
+        body.addProperty("date", day);
+        body.addProperty("source", "synthetic.pdf");
+        body.add("amount", JsonParser.parseString("{\"value\":42.05,\"currency\":\"EUR\"}"));
+        return body;
+    }
+
+    private JsonObject invoke(String tool, JsonObject body)
+    {
+        var input = body.deepCopy();
+        input.addProperty("file", "sample");
+        return call(tool, input.toString());
+    }
+
+    private String previewId;
+
+    private JsonObject batch(boolean preview, JsonObject... items)
+    {
+        var body = new JsonObject();
+        var rows = new JsonArray();
+        for (var item : items)
+            rows.add(item);
+        body.add("transactions", rows);
+        body.addProperty("dryRun", preview);
+        if (!preview && previewId != null)
+            body.addProperty("previewId", previewId);
+        var result = invoke("pp_apply_transactions", body);
+        if (preview && !isError(result))
+            previewId = JsonParser.parseString(text(result).split("\n", 2)[0]).getAsJsonObject().get("previewId").getAsString();
+        return result;
+    }
+
+    @Test
+    public void testBatchReceiptAndRetryAfterLostResponse()
+    {
+        var deposit = booking("deposit", "2026-03-01");
+        var fee = booking("fees", "2026-03-02");
+        var preview = batch(true, deposit, fee);
+        assertThat(text(preview), containsString("Preview only"));
+        assertThat(text(preview), not(containsString("not saved to disk")));
+        assertThat(client.getAllTransactions().isEmpty(), is(true));
+
+        var receipt = batch(false, deposit, fee);
+        assertThat(text(receipt), containsString("\"created\":2"));
+        assertThat(text(receipt), containsString("not saved to disk"));
+        assertThat(text(receipt), containsString(fee.get("uuid").getAsString()));
+        assertThat(isError(batch(false, deposit, fee)), is(true));
+        assertThat(client.getAllTransactions().size(), is(2));
+    }
+
+    @Test
+    public void testDuplicateOrInvalidMemberLeavesNoPartialBatch()
+    {
+        var deposit = booking("deposit", "2026-01-15");
+        var fee = booking("fees", "2026-01-16");
+        assertThat(isError(batch(false, deposit, fee, deposit)), is(true));
+        fee.getAsJsonObject("amount").addProperty("value", -5);
+        assertThat(isError(batch(false, deposit, fee)), is(true));
+        assertThat(isError(call("pp_apply_transactions", "{\"file\":\"sample\",\"transactions\":[" + deposit + "]}")), is(true));
+        assertThat(isError(call("pp_apply_transactions",
+                        "{\"file\":\"sample\",\"dryRun\":\"false\",\"transactions\":[" + deposit + "]}")), is(true));
+        assertThat(client.getAllTransactions().isEmpty(), is(true));
+    }
+
+    @Test
+    public void testPreviewBindsAllValuesAndCurrentState()
+    {
+        var deposit = booking("deposit", "2026-03-01");
+        assertThat(isError(batch(false, deposit)), is(true));
+        assertThat(isError(batch(true, deposit)), is(false));
+        var amended = deposit.deepCopy();
+        amended.addProperty("date", "2026-03-02");
+        assertThat(isError(batch(false, amended)), is(true));
+        assertThat(client.getAllTransactions().isEmpty(), is(true));
+        assertThat(isError(batch(true, deposit)), is(false));
+        assertThat(isError(invoke("pp_create_transaction", booking("fees", "2026-03-05"))), is(false));
+        assertThat(isError(batch(false, deposit)), is(true));
+        assertThat(client.getAllTransactions().size(), is(1));
+    }
+
+    @Test
+    public void testStoredTransactionLifecycle()
+    {
+        var deposit = booking("deposit", "2026-03-01");
+        var ref = new JsonObject();
+        ref.add("uuid", deposit.get("uuid"));
+        assertThat(isError(invoke("pp_create_transaction", deposit)), is(false));
+        assertThat(isError(invoke("pp_create_transaction", deposit)), is(true));
+        assertThat(text(invoke("pp_get_transaction", ref)), containsString("synthetic.pdf"));
+
+        deposit.addProperty("note", "corrected");
+        assertThat(isError(invoke("pp_replace_transaction", deposit)), is(false));
+        assertThat(text(invoke("pp_get_transaction", ref)), containsString("corrected"));
+        assertThat(client.getAccounts().getFirst().getTransactions().getFirst().getAmount(), is(4205L));
+        assertThat(isError(invoke("pp_delete_transaction", ref)), is(false));
+        assertThat(client.getAllTransactions().isEmpty(), is(true));
+        assertThat(isError(invoke("pp_get_transaction", ref)), is(true));
+    }
+
+    @Test
+    public void testPageFiltersIncludeBothDays()
+    {
+        var first = booking("interest", "2026-03-01");
+        var last = booking("deposit", "2026-03-31T23:59");
+        var excluded = booking("removal", "2026-04-01");
+        assertThat(isError(batch(true, first, last, excluded)), is(false));
+        assertThat(isError(batch(false, first, last, excluded)), is(false));
+
+        var filter = new JsonObject();
+        filter.addProperty("from", "2026-03-01");
+        filter.addProperty("to", "2026-03-31");
+        filter.addProperty("limit", 1);
+        filter.add("account", first.get("account"));
+        var result = text(invoke("pp_list_transactions", filter));
+        assertThat(result, containsString("\"total\":2"));
+        assertThat(result, containsString("\"nextOffset\":1"));
+        assertThat(result, containsString(last.get("uuid").getAsString()));
+        filter.addProperty("offset", 1);
+        result = text(invoke("pp_list_transactions", filter));
+        assertThat(result, not(containsString("nextOffset")));
+        assertThat(result, containsString(first.get("uuid").getAsString()));
+        filter.addProperty("limit", 0);
+        assertThat(isError(invoke("pp_list_transactions", filter)), is(true));
+    }
+
+    @Test
+    public void testCrossDayShortfallAndPairedTransactions()
+    {
+        var buy = booking("buy", "2026-02-04");
+        var cash = client.getAccounts().getFirst();
+        var portfolio = new PortfolioBuilder(cash).addTo(client);
+        security.setCurrencyCode("EUR");
+        buy.addProperty("security", security.getUUID());
+        buy.addProperty("portfolio", portfolio.getUUID());
+        buy.addProperty("shares", 1);
+        var sale = buy.deepCopy();
+        sale.addProperty("uuid", UUID.randomUUID().toString());
+        sale.addProperty("type", "sell");
+        sale.addProperty("date", "2026-02-03");
+        assertThat(isError(batch(false, buy, sale)), is(true));
+        assertThat(client.getAllTransactions().isEmpty(), is(true));
+        sale.addProperty("date", "2026-02-05");
+        assertThat(isError(batch(true, sale, buy)), is(false));
+        assertThat(isError(batch(false, sale, buy)), is(false));
+        assertThat(portfolio.getTransactions().size(), is(2));
+        assertThat(cash.getTransactions().size(), is(2));
+        assertThat(isError(call("pp_delete_transaction", "{\"file\":\"sample\",\"uuid\":" + buy.get("uuid") + "}")), is(true));
+        assertThat(cash.getTransactions().size(), is(2));
+    }
+
+    @Test
+    public void testInstrumentCreationDoesNotDuplicateIdentifiers()
+    {
+        var input = new JsonObject();
+        input.addProperty("name", "Synthetic");
+        input.addProperty("currencyCode", "EUR");
+        input.addProperty("isin", "NotAnIsin");
+        assertThat(isError(invoke("pp_create_instrument", input)), is(true));
+        input.remove("isin");
+        input.addProperty("tickerSymbol", "EXAMPLE");
+        assertThat(isError(invoke("pp_create_instrument", input)), is(false));
+        input.addProperty("name", "Same ticker");
+        assertThat(isError(invoke("pp_create_instrument", input)), is(true));
+        assertThat(client.getSecurities().size(), is(2));
+    }
 
     private JsonObject call(String tool, String arguments)
     {

@@ -25,6 +25,8 @@ import name.abuchen.portfolio.rest.internal.Response;
 import name.abuchen.portfolio.rest.internal.Router;
 import name.abuchen.portfolio.rest.internal.SecuritiesHandler;
 import name.abuchen.portfolio.rest.internal.TradesHandler;
+import name.abuchen.portfolio.rest.internal.TransactionService;
+import name.abuchen.portfolio.rest.internal.TransactionsHandler;
 import name.abuchen.portfolio.rest.internal.VersionHandler;
 import name.abuchen.portfolio.rest.internal.mcp.McpEndpoint;
 import name.abuchen.portfolio.rest.spi.HostApplication;
@@ -58,7 +60,7 @@ public final class ApiRoutes
         var files = new FilesHandler(registry, host);
 
         // the MCP front door: registered on this same table and dispatching
-        // back into it, so the sixteen tools cannot drift from the routes they
+        // back into it, so the tools cannot drift from the routes they
         // are - and GET and DELETE get the router's own 405
         McpEndpoint.register(router);
 
@@ -153,7 +155,31 @@ public final class ApiRoutes
                                         req.queryParam("taxesAndFees"), req.queryParam("reportingCurrency")))), //$NON-NLS-1$ //$NON-NLS-2$
                         TRADE_PARAMS);
 
+        registerTransactions(router, resolver, host);
         return router;
+    }
+
+    @SuppressWarnings("nls")
+    private static void registerTransactions(Router router, FileResolver resolver, HostApplication host)
+    {
+        router.add("POST", "/v1/files/{file}/instruments", write(resolver, host,
+                        (file, req) -> Response.json(201, SecuritiesHandler.create(file.getClient(), parseObject(req)))));
+        router.add("GET", "/v1/files/{file}/transactions", read(resolver, host,
+                        (client, req) -> Response.json(200, TransactionService.list(client, req))),
+                        "account", "from", "to", "offset", "limit");
+        router.add("GET", "/v1/files/{file}/transactions/{uuid}", read(resolver, host,
+                        (client, req) -> Response.json(200, TransactionService.get(client, req.pathParam("uuid")))));
+        router.add("POST", "/v1/files/{file}/transactions", write(resolver, host,
+                        (file, req) -> Response.json(201, TransactionService.create(file.getClient(), parseObject(req)))));
+        router.add("POST", "/v1/files/{file}/transaction-batches", write(resolver, host,
+                        (file, req) -> Response.json(200, TransactionService.batch(file.getClient(), parseObject(req)))));
+        router.add("PUT", "/v1/files/{file}/transactions/{uuid}", write(resolver, host,
+                        (file, req) -> Response.json(200, TransactionsHandler.replace(file.getClient(),
+                                        req.pathParam("uuid"), parseObject(req)))));
+        router.add("DELETE", "/v1/files/{file}/transactions/{uuid}", write(resolver, host, (file, req) -> {
+            TransactionsHandler.delete(file.getClient(), req.pathParam("uuid"));
+            return Response.noContent();
+        }));
     }
 
     /**

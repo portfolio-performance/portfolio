@@ -53,7 +53,7 @@ import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 
 /**
  * Configures both local front doors - the MCP server and the REST API - which
- * are one server on one port behind one switch, because the sixteen MCP tools
+ * are one server on one port behind one switch, because the MCP tools
  * are the REST operations: global enable switch, port, the MCP URL, the
  * per-file opt-in with optional alias, and the authorized clients. Clients are
  * usually added through interactive pairing; "Add client" mints a token
