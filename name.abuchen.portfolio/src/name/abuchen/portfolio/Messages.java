@@ -169,6 +169,7 @@ public class Messages extends NLS
     public static String LabelNameReferenceAccountRecovered;
     public static String LabelNoCurrency;
     public static String LabelNoCurrencyDescription;
+    public static String LabelOptionPremiums;
     public static String LabelOtherCategory;
     public static String LabelPotentialDuplicate;
     public static String LabelPotentialDuplicateOneSide;

@@ -31,7 +31,8 @@ public class Client
         String WATCHLISTS = "watchlists"; //$NON-NLS-1$
     }
 
-    public static final int CURRENT_VERSION = 70;
+    public static final int CURRENT_VERSION = 71;
+    private static final int VERSION_BEFORE_OPTION_PREMIUMS = 70;
     public static final int VERSION_WITH_CURRENCY_SUPPORT = 29;
     public static final int VERSION_WITH_UNIQUE_FILTER_KEY = 57;
 
@@ -125,6 +126,16 @@ public class Client
     /* package */int getVersion()
     {
         return version;
+    }
+
+    /* package */ int getVersionForWriting()
+    {
+        int modelVersion = getVersion();
+        // Keep ordinary files readable in the upstream application.
+        if (modelVersion == CURRENT_VERSION && accounts.stream().flatMap(a -> a.getTransactions().stream())
+                        .noneMatch(t -> t.getType().isOptionPremium()))
+            return VERSION_BEFORE_OPTION_PREMIUMS;
+        return modelVersion;
     }
 
     /* package */void setVersion(int version)

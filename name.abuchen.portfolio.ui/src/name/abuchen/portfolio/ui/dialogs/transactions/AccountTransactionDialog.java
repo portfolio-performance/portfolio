@@ -541,28 +541,9 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
             contextMenu.dispose();
     }
 
-    private String getTotalLabel() // NOSONAR
+    private String getTotalLabel()
     {
-        switch (model().getType())
-        {
-            case TAXES:
-            case FEES:
-            case INTEREST_CHARGE:
-            case REMOVAL:
-                return Messages.ColumnDebitNote;
-            case INTEREST:
-            case TAX_REFUND:
-            case DIVIDENDS:
-            case DEPOSIT:
-            case FEES_REFUND:
-                return Messages.ColumnCreditNote;
-            case BUY:
-            case SELL:
-            case TRANSFER_IN:
-            case TRANSFER_OUT:
-            default:
-                throw new UnsupportedOperationException();
-        }
+        return model().getType().isDebit() ? Messages.ColumnDebitNote : Messages.ColumnCreditNote;
     }
 
     @Override

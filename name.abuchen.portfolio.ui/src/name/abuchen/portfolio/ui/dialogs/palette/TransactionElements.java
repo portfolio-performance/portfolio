@@ -116,6 +116,8 @@ import name.abuchen.portfolio.ui.selection.SelectionService;
                         AccountTransaction.Type.FEES_REFUND, //
                         AccountTransaction.Type.INTEREST, //
                         AccountTransaction.Type.INTEREST_CHARGE, //
+                        AccountTransaction.Type.OPTION_PREMIUM, //
+                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE, //
                         AccountTransaction.Type.DIVIDENDS))
         {
             elements.add(new AccountTransactionElement(AccountTransactionDialog.class, type, selection));

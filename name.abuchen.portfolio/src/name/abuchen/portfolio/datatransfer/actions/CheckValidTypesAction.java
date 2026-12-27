@@ -30,6 +30,8 @@ public class CheckValidTypesAction implements ImportAction
             case DIVIDENDS:
             case INTEREST:
             case INTEREST_CHARGE:
+            case OPTION_PREMIUM:
+            case OPTION_PREMIUM_CHARGE:
             case TAX_REFUND:
             case TAXES:
             case REMOVAL:
@@ -43,12 +45,10 @@ public class CheckValidTypesAction implements ImportAction
 
     private Status checkUnits(AccountTransaction transaction)
     {
-        // same rules as the transaction dialog: only dividends and interest
-        // can carry taxes, only dividends can carry fees
-
         var type = transaction.getType();
 
-        if (type != AccountTransaction.Type.DIVIDENDS && type != AccountTransaction.Type.INTEREST)
+        if (type != AccountTransaction.Type.DIVIDENDS && type != AccountTransaction.Type.INTEREST
+                        && type != AccountTransaction.Type.OPTION_PREMIUM)
         {
             var taxes = transaction.getUnits().filter(u -> u.getType() == Unit.Type.TAX).map(Unit::getAmount)
                             .collect(MoneyCollectors.sum(transaction.getCurrencyCode()));

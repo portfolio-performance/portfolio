@@ -53,6 +53,8 @@ public class PerformanceIndex
     protected long[] fees;
     protected long[] interest;
     protected long[] interestCharge;
+    protected long[] optionPremium;
+    protected long[] optionPremiumCharge;
     protected long[] buys;
     protected long[] sells;
     protected double[] accumulated;
@@ -337,6 +339,24 @@ public class PerformanceIndex
     public long[] getInterestCharge()
     {
         return interestCharge;
+    }
+
+    public long[] getOptionPremium()
+    {
+        return optionPremium;
+    }
+
+    public long[] getOptionPremiumCharge()
+    {
+        return optionPremiumCharge;
+    }
+
+    public long[] calculateEarnings()
+    {
+        long[] earnings = new long[dividends.length];
+        for (int ii = 0; ii < earnings.length; ii++)
+            earnings[ii] = dividends[ii] + interest[ii] + optionPremium[ii];
+        return earnings;
     }
 
     public long[] getBuys()

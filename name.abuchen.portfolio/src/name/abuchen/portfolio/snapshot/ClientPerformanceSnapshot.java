@@ -428,6 +428,7 @@ public class ClientPerformanceSnapshot
         String termCurrency = converter.getTermCurrency();
 
         MutableMoney mEarnings = MutableMoney.of(termCurrency);
+        MutableMoney optionPremiums = MutableMoney.of(termCurrency);
         MutableMoney mFees = MutableMoney.of(termCurrency);
         MutableMoney mTaxes = MutableMoney.of(termCurrency);
         MutableMoney mDeposits = MutableMoney.of(termCurrency);
@@ -450,13 +451,12 @@ public class ClientPerformanceSnapshot
                 {
                     case DIVIDENDS:
                     case INTEREST:
-                        addEarningTransaction(account, t, mEarnings, earningsBySecurity, mFees, mTaxes, feesBySecurity,
-                                        taxesBySecurity);
-                        break;
                     case INTEREST_CHARGE:
-                        mEarnings.subtract(value);
-                        earnings.add(new TransactionPair<AccountTransaction>(account, t));
-                        earningsBySecurity.computeIfAbsent(null, s -> MutableMoney.of(termCurrency)).subtract(value);
+                    case OPTION_PREMIUM:
+                    case OPTION_PREMIUM_CHARGE:
+                        var position = t.getType().isOptionPremium() ? optionPremiums
+                                        : earningsBySecurity.computeIfAbsent(t.getSecurity(), s -> MutableMoney.of(termCurrency));
+                        addEarningTransaction(account, t, mEarnings, position, mFees, mTaxes, feesBySecurity, taxesBySecurity);
                         break;
                     case DEPOSIT:
                         mDeposits.add(value);
@@ -558,6 +558,8 @@ public class ClientPerformanceSnapshot
         Category earningsCategory = categories.get(CategoryType.EARNINGS);
         earningsCategory.valuation = mEarnings.toMoney();
         earningsCategory.positions = asPositions.apply(earningsBySecurity, Messages.LabelInterest);
+        if (!optionPremiums.isZero())
+            earningsCategory.positions.add(new Position(Messages.LabelOptionPremiums, optionPremiums.toMoney(), null));
 
         categories.get(CategoryType.FEES).valuation = mFees.toMoney();
         categories.get(CategoryType.FEES).positions = asPositions.apply(feesBySecurity, Messages.LabelOtherCategory);
@@ -573,14 +575,15 @@ public class ClientPerformanceSnapshot
     }
 
     private void addEarningTransaction(Account account, AccountTransaction transaction, MutableMoney mEarnings,
-                    Map<Security, MutableMoney> earningsBySecurity, MutableMoney mFees, MutableMoney mTaxes,
+                    MutableMoney position, MutableMoney mFees, MutableMoney mTaxes,
                     Map<Security, MutableMoney> feesBySecurity, Map<Security, MutableMoney> taxesBySecurity)
     {
         Money earned = transaction.getGrossValue().with(converter.at(transaction.getDateTime()));
+        if (transaction.getType().isDebit())
+            earned = earned.multiply(-1);
         mEarnings.add(earned);
         this.earnings.add(new TransactionPair<AccountTransaction>(account, transaction));
-        earningsBySecurity.computeIfAbsent(transaction.getSecurity(), k -> MutableMoney.of(converter.getTermCurrency()))
-                        .add(earned);
+        position.add(earned);
 
         Money fee = transaction.getUnitSum(Unit.Type.FEE, converter).with(converter.at(transaction.getDateTime()));
         if (!fee.isZero())
@@ -626,6 +629,7 @@ public class ClientPerformanceSnapshot
                 {
                     case DIVIDENDS:
                     case INTEREST:
+                    case OPTION_PREMIUM:
                     case DEPOSIT:
                     case TAX_REFUND:
                     case SELL:
@@ -635,6 +639,7 @@ public class ClientPerformanceSnapshot
                     case REMOVAL:
                     case FEES:
                     case INTEREST_CHARGE:
+                    case OPTION_PREMIUM_CHARGE:
                     case TAXES:
                     case BUY:
                         value.add(t.getMonetaryAmount().with(converter.at(t.getDateTime())));

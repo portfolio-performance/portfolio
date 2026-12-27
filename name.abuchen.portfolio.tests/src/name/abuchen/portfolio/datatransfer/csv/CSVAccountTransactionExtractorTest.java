@@ -604,6 +604,37 @@ public class CSVAccountTransactionExtractorTest
     }
 
     @Test
+    public void testOptionPremiumsAndSeparateFees() throws ParseException
+    {
+        var extractor = new CSVAccountTransactionExtractor(new Client());
+        var errors = new ArrayList<Exception>();
+        var fields = buildField2Column(extractor, new String[] { "date", "value", "currency", "type", "taxes", "note" });
+        var rows = List.of(new String[] { "2023-02-01", "75", "EUR", "OPTION_PREMIUM", "25", "Received" },
+                        new String[] { "2023-02-02", "-35", "EUR", "OPTION_PREMIUM_CHARGE", "", "Paid" },
+                        new String[] { "2023-02-02", "-2", "EUR", "FEES", "", "Commission" });
+
+        var results = extractor.extract(0, rows, fields, errors);
+        assertThat(errors, empty());
+        assertThat(results.size(), is(3));
+        new AssertImportActions().check(results, CurrencyUnit.EUR);
+
+        var received = (AccountTransaction) results.get(0).getSubject();
+        assertThat(received.getType(), is(Type.OPTION_PREMIUM));
+        assertThat(received.getAmount(), is(75_00L));
+        assertThat(received.getGrossValueAmount(), is(100_00L));
+        assertThat(received.getSecurity(), is(nullValue()));
+        var paid = (AccountTransaction) results.get(1).getSubject();
+        assertThat(paid.getType(), is(Type.OPTION_PREMIUM_CHARGE));
+        assertThat(paid.getAmount(), is(35_00L));
+        assertThat(paid.getNote(), is("Paid"));
+        assertThat(((AccountTransaction) results.get(2).getSubject()).getType(), is(Type.FEES));
+
+        var format = new EnumMapFormat<>(Type.class);
+        assertThat(format.parseObject(Type.OPTION_PREMIUM.toString()), is(Type.OPTION_PREMIUM));
+        assertThat(format.parseObject(Type.OPTION_PREMIUM_CHARGE.toString()), is(Type.OPTION_PREMIUM_CHARGE));
+    }
+
+    @Test
     public void testInterestWithTaxesTransaction()
     {
         Client client = new Client();

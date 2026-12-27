@@ -39,7 +39,9 @@ public class AccountContextMenu
                         AccountTransaction.Type.FEES, //
                         AccountTransaction.Type.FEES_REFUND, //
                         AccountTransaction.Type.INTEREST, //
-                        AccountTransaction.Type.INTEREST_CHARGE))
+                        AccountTransaction.Type.INTEREST_CHARGE, //
+                        AccountTransaction.Type.OPTION_PREMIUM, //
+                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE))
         {
             new OpenDialogAction(owner, type.toString() + "...") //$NON-NLS-1$
                             .type(AccountTransactionDialog.class) //

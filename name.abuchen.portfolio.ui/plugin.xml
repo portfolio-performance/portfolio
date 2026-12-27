@@ -310,6 +310,18 @@
                name="interest-charge-accumulated-color">
          </property-name>
          <property-name
+               name="option-premiums-color">
+         </property-name>
+         <property-name
+               name="option-premiums-accumulated-color">
+         </property-name>
+         <property-name
+               name="option-premium-charge-color">
+         </property-name>
+         <property-name
+               name="option-premium-charge-accumulated-color">
+         </property-name>
+         <property-name
                name="earnings-color">
          </property-name>
          <property-name

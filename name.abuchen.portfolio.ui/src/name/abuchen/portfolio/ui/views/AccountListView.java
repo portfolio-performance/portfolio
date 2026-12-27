@@ -376,18 +376,10 @@ public class AccountListView extends AbstractFinanceView implements Modification
         var balance = MutableMoney.of(account.getCurrencyCode());
         for (var transaction : transactions)
         {
-            var type = transaction.getType();
-            switch (type)
-            {
-                case DEPOSIT, INTEREST, DIVIDENDS, TAX_REFUND, SELL, TRANSFER_IN, FEES_REFUND:
-                    balance.add(transaction.getMonetaryAmount());
-                    break;
-                case REMOVAL, FEES, INTEREST_CHARGE, TAXES, BUY, TRANSFER_OUT:
-                    balance.subtract(transaction.getMonetaryAmount());
-                    break;
-                default:
-                    throw new IllegalArgumentException("unsupported type " + type + " for transaction " + transaction); //$NON-NLS-1$ //$NON-NLS-2$
-            }
+            if (transaction.getType().isCredit())
+                balance.add(transaction.getMonetaryAmount());
+            else
+                balance.subtract(transaction.getMonetaryAmount());
 
             transaction2balance.put(transaction, balance.toMoney());
         }

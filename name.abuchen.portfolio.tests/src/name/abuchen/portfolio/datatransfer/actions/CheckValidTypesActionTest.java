@@ -61,6 +61,34 @@ public class CheckValidTypesActionTest
     }
 
     @Test
+    public void testPremiumUnitsAndSecurity()
+    {
+        var account = new Account();
+        var securityCheck = new CheckSecurityRelatedValuesAction();
+        for (var type : new AccountTransaction.Type[] { AccountTransaction.Type.OPTION_PREMIUM,
+                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE })
+        {
+            var t = new AccountTransaction(type);
+            t.setMonetaryAmount(Money.of("EUR", 100_00));
+            assertThat(action.process(t, account).getCode(), is(Status.Code.OK));
+            assertThat(securityCheck.process(t, account).getCode(), is(Status.Code.OK));
+
+            t.addUnit(new Unit(Unit.Type.TAX, Money.of("EUR", 25_00)));
+            assertThat(action.process(t, account).getCode(), is(type.isCredit() ? Status.Code.OK : Status.Code.ERROR));
+            t.clearUnits();
+            t.addUnit(new Unit(Unit.Type.FEE, Money.of("EUR", 1_00)));
+            assertThat(action.process(t, account).getCode(), is(Status.Code.ERROR));
+            t.clearUnits();
+
+            t.setShares(1);
+            assertThat(securityCheck.process(t, account).getCode(), is(Status.Code.ERROR));
+            t.setShares(0);
+            t.setSecurity(new Security("Test", "EUR"));
+            assertThat(securityCheck.process(t, account).getCode(), is(Status.Code.ERROR));
+        }
+    }
+
+    @Test
     public void testPortfolioTransaction()
     {
         Portfolio portfolio = new Portfolio();

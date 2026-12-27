@@ -24,7 +24,9 @@ public class FixDepositsWithSecurityCheck implements Check
                         AccountTransaction.Type.REMOVAL, //
                         AccountTransaction.Type.TRANSFER_IN, //
                         AccountTransaction.Type.TRANSFER_OUT, //
-                        AccountTransaction.Type.INTEREST_CHARGE);
+                        AccountTransaction.Type.INTEREST_CHARGE, //
+                        AccountTransaction.Type.OPTION_PREMIUM, //
+                        AccountTransaction.Type.OPTION_PREMIUM_CHARGE);
 
         client.getAccounts().stream() //
                         .flatMap(a -> a.getTransactions().stream()) //

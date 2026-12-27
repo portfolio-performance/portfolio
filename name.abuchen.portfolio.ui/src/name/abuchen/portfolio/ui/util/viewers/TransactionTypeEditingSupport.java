@@ -23,6 +23,7 @@ import name.abuchen.portfolio.ui.views.actions.RevertBuySellAction;
 import name.abuchen.portfolio.ui.views.actions.RevertDeliveryAction;
 import name.abuchen.portfolio.ui.views.actions.RevertDepositRemovalAction;
 import name.abuchen.portfolio.ui.views.actions.RevertInterestAction;
+import name.abuchen.portfolio.ui.views.actions.RevertOptionPremiumAction;
 import name.abuchen.portfolio.ui.views.actions.RevertTransferAction;
 
 /**
@@ -89,7 +90,13 @@ public class TransactionTypeEditingSupport extends ColumnEditingSupport
                     new Class[] { RevertInterestAction.class },
 
                     AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.INTEREST,
-                    new Class[] { RevertInterestAction.class } };
+                    new Class[] { RevertInterestAction.class },
+
+                    AccountTransaction.Type.OPTION_PREMIUM, AccountTransaction.Type.OPTION_PREMIUM_CHARGE,
+                    new Class[] { RevertOptionPremiumAction.class },
+
+                    AccountTransaction.Type.OPTION_PREMIUM_CHARGE, AccountTransaction.Type.OPTION_PREMIUM,
+                    new Class[] { RevertOptionPremiumAction.class } };
 
     private final Client client;
 
@@ -159,6 +166,9 @@ public class TransactionTypeEditingSupport extends ColumnEditingSupport
     {
         Transaction t = getTransaction(element);
         Enum<?> type = getTypeValue(t);
+
+        if (t instanceof AccountTransaction at && at.getType().isOptionPremium())
+            return RevertOptionPremiumAction.canRevert(at);
 
         for (int ii = 0; ii < TRANSITIONS.length; ii += 3)
         {

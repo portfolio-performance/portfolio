@@ -1,5 +1,7 @@
 package name.abuchen.portfolio.ui.util.searchfilter;
 
+import static name.abuchen.portfolio.Messages.LabelOptionPremiums;
+
 import java.util.function.Predicate;
 
 import name.abuchen.portfolio.model.AccountTransaction;
@@ -75,6 +77,8 @@ public enum TransactionFilterCriteria
         else
             return false;
     }), //
+    OPTION_PREMIUMS(LabelOptionPremiums, 0,
+                    tx -> tx instanceof AccountTransaction atx && atx.getType().isOptionPremium()), //
     WITH_TAX(Messages.TransactionFilterTaxes, 0, tx -> {
         if (tx instanceof AccountTransaction atx && (atx.getType() == AccountTransaction.Type.TAXES
                         || atx.getType() == AccountTransaction.Type.TAX_REFUND))

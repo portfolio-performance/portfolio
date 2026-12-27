@@ -383,7 +383,9 @@ public class ClientClassificationFilter implements ClientFilter
                 case REMOVAL:
                 case INTEREST:
                 case INTEREST_CHARGE:
-                    long taxes = value(t.getUnitSum(Unit.Type.TAX).getAmount(), accountWeight); // for INTEREST
+                case OPTION_PREMIUM:
+                case OPTION_PREMIUM_CHARGE:
+                    long taxes = value(t.getUnitSum(Unit.Type.TAX).getAmount(), accountWeight);
                     state.asReadOnly(account)
                                     .internalAddTransaction(copyWithNote(t, amount + taxes, t.getType()));
                     if (taxes != 0)
@@ -545,6 +547,8 @@ public class ClientClassificationFilter implements ClientFilter
                 case REMOVAL:
                 case INTEREST:
                 case INTEREST_CHARGE:
+                case OPTION_PREMIUM:
+                case OPTION_PREMIUM_CHARGE:
                     // do nothing
                     break;
                 default:

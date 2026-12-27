@@ -104,6 +104,8 @@ public class ClientIRRYield
                                     case DIVIDENDS:
                                     case INTEREST:
                                     case INTEREST_CHARGE:
+                                    case OPTION_PREMIUM:
+                                    case OPTION_PREMIUM_CHARGE:
                                     case TAX_REFUND:
                                         break;
                                     default:
