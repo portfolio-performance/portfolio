@@ -66,7 +66,7 @@ public class OpenApiSpecDriftTest
      * what a client does with a value it does not know.
      */
     private static final Set<String> OPEN_ENUMS = Set.of("Problem.type", "FieldError.code", "TradeWarning.code",
-                    "AttributeDefinition.type", "Holding.type");
+                    "AttributeDefinition.type", "Holding.type", "Transaction.type");
 
     /**
      * Response enums whose values are fixed for v1: binary by nature, a state
@@ -77,7 +77,8 @@ public class OpenApiSpecDriftTest
                     "PairingRequestStatus.status", "TradesResponse.costMethod", "TradesResponse.taxesAndFees",
                     "TradesResponse.grouping", "TradesResponse.status", "Performance.costMethod",
                     "InstrumentPerformanceContext.costMethod", "InstrumentPerformanceContext.taxesAndFees",
-                    "InstrumentPerformanceContext.metrics");
+                    "InstrumentPerformanceContext.metrics", "TransactionInput.type", "Transaction.owner",
+                    "Transaction.counterOwner");
 
     private IEclipsePreferences node;
 
@@ -537,8 +538,8 @@ public class OpenApiSpecDriftTest
 
     /**
      * The properties under {@code components/schemas} that carry the given
-     * enum keyword, as "Schema.property". Request enums live in parameters,
-     * not schemas, so this is exactly the set of enums a response can carry.
+     * enum keyword, as "Schema.property". Request enums also live in TransactionInput,
+     * alongside the response enums.
      */
     private Set<String> documentedSchemaEnums(String keyword) throws IOException
     {

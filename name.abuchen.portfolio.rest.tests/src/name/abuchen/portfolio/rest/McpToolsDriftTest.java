@@ -4,7 +4,6 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
 import java.nio.file.Path;
@@ -71,10 +70,10 @@ public class McpToolsDriftTest
 
     /** also asserts the document is reachable as a bundle entry, not just in the IDE */
     @Test
-    public void testTheSixteenToolsAreServed()
+    public void testAllToolsAreServed()
     {
-        assertThat(McpTools.all(), hasSize(16));
-        assertThat(McpTools.listPayload().size(), is(16));
+        assertThat(McpTools.all(), hasSize(23));
+        assertThat(McpTools.listPayload().size(), is(23));
     }
 
     @Test
@@ -148,13 +147,8 @@ public class McpToolsDriftTest
         }
     }
 
-    /**
-     * The routing table only ever insists on a path segment or a query
-     * parameter, so a required body property would be a promise no handler
-     * enforces.
-     */
     @Test
-    public void testEveryRequiredArgumentIsBoundToTheAddress()
+    public void testRequiredArgumentsHaveBindings()
     {
         for (McpTool tool : McpTools.all())
         {
@@ -162,14 +156,15 @@ public class McpToolsDriftTest
             {
                 var binding = tool.binding(required);
                 assertThat(tool.name() + " binds required argument " + required, binding, is(notNullValue()));
-                assertThat(tool.name() + "." + required, binding.where(), is(not(McpTool.Where.BODY)));
+                if (binding.where() == McpTool.Where.BODY)
+                    assertThat(Set.of("POST", "PUT").contains(tool.method()), is(true));
             }
         }
     }
 
     /** no default file and no active file, on all but the first call */
     @Test
-    public void testFileIsRequiredOnFifteenOfSixteen()
+    public void testFileIsRequiredForEveryFileScopedTool()
     {
         var without = new TreeSet<String>();
         for (McpTool tool : McpTools.all())
@@ -256,15 +251,15 @@ public class McpToolsDriftTest
             // not additive either
             assertThat(tool.name() + " destructiveHint", annotations.get("destructiveHint").getAsBoolean(),
                             is(!readOnly));
-            assertThat(tool.name() + " idempotentHint", annotations.get("idempotentHint").getAsBoolean(), is(true));
+            assertThat(tool.name() + " idempotentHint", annotations.get("idempotentHint").getAsBoolean(),
+                            is(!"POST".equals(tool.method())));
             // a closed local system, not the open internet
             assertThat(tool.name() + " openWorldHint", annotations.get("openWorldHint").getAsBoolean(), is(false));
         }
     }
 
-    /** exactly two writes, and they are the two the surface names */
     @Test
-    public void testTheWriteToolsAreTheTwoExpectedOnes()
+    public void testTheExpectedWriteTools()
     {
         var writes = new TreeSet<String>();
         for (McpTool tool : McpTools.all())
@@ -273,7 +268,9 @@ public class McpToolsDriftTest
                 writes.add(tool.name());
         }
 
-        assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument"))));
+        assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument",
+                        "pp_create_instrument", "pp_create_transaction", "pp_replace_transaction",
+                        "pp_delete_transaction", "pp_apply_transactions"))));
     }
 
     @Test

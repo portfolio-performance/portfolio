@@ -68,7 +68,7 @@ carries an `Origin` header is rejected — a web page cannot reach this API, by 
 
 ## The MCP endpoint
 
-`POST /mcp` speaks the Model Context Protocol over Streamable HTTP, offering sixteen of the
+`POST /mcp` speaks the Model Context Protocol over Streamable HTTP, offering 23 of the
 operations above as named tools. Point a client at `http://127.0.0.1:5712/mcp` and give it an
 `Authorization: Bearer …` header — **Add client** assembles both, at the one moment the token
 exists. Same switch, same port, same tokens; there is nothing extra to install.
@@ -87,6 +87,62 @@ exists. Same switch, same port, same tokens; there is nothing extra to install.
 
 The tools themselves — names, descriptions, `inputSchema`, annotations — are `mcp-tools.json` in
 this bundle. See [For contributors](#for-contributors) before editing a word of it.
+
+## Stored transactions
+
+This experimental extension supports the same file sharing, pairing and editing locks as instrument
+updates. Tokens for shared files can also change bookings. Use a separate workspace and a test copy.
+Writes change the open file. Review and save in the desktop app. A successful response alone does
+not prove the change was persisted.
+
+| MCP tool | REST route under `/v1/files/{file}` | Purpose |
+| --- | --- | --- |
+| `pp_list_transactions` | `GET /transactions` | Get stored records with inclusive `from` and `to` dates, `account`, `offset` and `limit` |
+| `pp_get_transaction` | `GET /transactions/{uuid}` | Inspect either side, including the other side's account, amount and UUID |
+| `pp_create_instrument` | `POST /instruments` | Create an instrument after checking identifiers |
+| `pp_create_transaction` | `POST /transactions` | Insert a single booking with a caller-provided UUID |
+| `pp_apply_transactions` | `POST /transaction-batches` | Preview or insert 1–200 new transactions |
+| `pp_replace_transaction` | `PUT /transactions/{uuid}` | Replace all fields of a transaction of the same type, preserving both identities |
+| `pp_delete_transaction` | `DELETE /transactions/{uuid}` | Remove the transaction and its linked side |
+
+For an account-specific ledger, page through `nextOffset` until absent. Check the transaction UUIDs
+when the file may have changed between pages. Without an account filter a trade or transfer appears
+once. The value in a response is signed for its owner. A request takes unsigned net amounts in major
+currency units, amounts to two decimal places and shares to eight. Use a stable lowercase UUID for
+each source event. After a lost response look it up and compare the content before doing anything
+else. Different UUIDs can represent identical amounts and dates. Only the caller can reconcile
+historical imports without a matching source ID.
+
+Example request to the batch route, with synthetic identifiers:
+
+```json
+{
+  "dryRun": true,
+  "transactions": [
+    {
+      "uuid": "f30ee89b-698e-45c5-899f-3e1f72c23ad8",
+      "type": "deposit",
+      "date": "2026-03-01",
+      "amount": {"value": 500, "currency": "EUR"},
+      "account": "75f91177-bbbd-46ff-9e09-4bd06845c092",
+      "source": "synthetic-statement.pdf"
+    }
+  ]
+}
+```
+
+Check the proposed entries. Submit the same array with `dryRun` set to false and the returned
+`previewId`. Only the latest preview for the open file is valid for up to 15 minutes. A change to
+transaction identities or timestamps, account or instrument revisions, or the submitted entries requires
+a new preview. Each submission is validated again. Keep batches small enough to review the complete
+MCP response. Reconcile balances, positions and both sides of any transfer after saving and reopening.
+
+The transaction handler, serialization and schema adapt Manuel de Prada Corral's
+[transaction API prototype](https://github.com/manueldeprada/portfolio/tree/5b9a7480ab3290f9df42c526590264056f21c639)
+under EPL-1.0. See the [ledger proposal](https://github.com/portfolio-performance/portfolio/issues/5873)
+and [CLI proposal](https://github.com/portfolio-performance/portfolio/pull/6262) for the related designs.
+This implementation uses a flat input with automatic linked entries and a required source UUID for
+creation. It does not implement the proposed ledger posting graph or the CLI file writer.
 
 ## Vocabulary
 

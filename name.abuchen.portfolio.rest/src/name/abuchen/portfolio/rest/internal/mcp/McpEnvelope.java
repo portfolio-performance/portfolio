@@ -96,7 +96,9 @@ public final class McpEnvelope
                         ? "Portfolio Performance accepted the call and returned nothing to show for it."
                         : payload.toString());
 
-        var notes = notesFor(tool, found);
+        var preview = "pp_apply_transactions".equals(tool.name()) && payload.isJsonObject()
+                        && payload.getAsJsonObject().has("dryRun") && payload.getAsJsonObject().get("dryRun").getAsBoolean();
+        var notes = preview ? List.of("Preview only. No transactions were inserted.") : notesFor(tool, found);
         if (!notes.isEmpty())
             sections.add(notes.stream().map(note -> "- " + note).reduce((a, b) -> a + "\n" + b).orElseThrow());
 
@@ -130,7 +132,7 @@ public final class McpEnvelope
                             + "them as UTC.");
         }
 
-        if (found.hasCashAccounts())
+        if (found.hasCashAccounts() && "pp_list_holdings".equals(tool.name()))
         {
             // measured: without this the cash accounts get dropped from a
             // ranking, and in a real file they can be the largest positions in
