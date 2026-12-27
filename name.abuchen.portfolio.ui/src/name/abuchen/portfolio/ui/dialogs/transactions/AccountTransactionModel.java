@@ -14,6 +14,7 @@ import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransaction.Type;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
@@ -32,7 +33,7 @@ public class AccountTransactionModel extends AbstractModel
 {
     public enum Properties
     {
-        security, account, date, exDate, time, shares, fxGrossAmount, dividendAmount, exchangeRate, inverseExchangeRate, grossAmount, // NOSONAR
+        security, account, date, exDate, reversalDate, time, shares, fxGrossAmount, dividendAmount, exchangeRate, inverseExchangeRate, grossAmount, // NOSONAR
         fxTaxes, taxes, fxFees, fees, total, note, exchangeRateCurrencies, inverseExchangeRateCurrencies, // NOSONAR
         accountCurrencyCode, securityCurrencyCode, fxCurrencyCode, calculationStatus; // NOSONAR
     }
@@ -53,6 +54,9 @@ public class AccountTransactionModel extends AbstractModel
     private LocalDate date = LocalDate.now();
     private LocalTime time = PresetValues.getTime();
     private LocalDateTime exDate;
+
+    /** null if the dividend is not reversed */
+    private LocalDate reversalDate;
     private long shares;
 
     private long fxGrossAmount;
@@ -90,7 +94,7 @@ public class AccountTransactionModel extends AbstractModel
         {
             case DEPOSIT, REMOVAL, FEES, FEES_REFUND, TAXES, TAX_REFUND, INTEREST, INTEREST_CHARGE, DIVIDENDS:
                 return;
-            case BUY, SELL, TRANSFER_IN, TRANSFER_OUT:
+            case BUY, SELL, TRANSFER_IN, TRANSFER_OUT, DIVIDEND_REVERSAL:
             default:
                 throw new UnsupportedOperationException();
         }
@@ -169,6 +173,28 @@ public class AccountTransactionModel extends AbstractModel
                                 Money.of(getSecurityCurrencyCode(), fxTaxes), //
                                 exchangeRate));
         }
+
+        applyReversal(t);
+    }
+
+    private void applyReversal(AccountTransaction t)
+    {
+        if (t.getCrossEntry() instanceof DividendReversalEntry entry)
+        {
+            if (reversalDate == null)
+            {
+                account.deleteTransaction(entry.getReversal(), client);
+            }
+            else
+            {
+                entry.setReversalDate(reversalDate);
+                entry.updateFrom(t);
+            }
+        }
+        else if (reversalDate != null)
+        {
+            new DividendReversalEntry(account, t, reversalDate).insert();
+        }
     }
 
     @Override
@@ -187,6 +213,7 @@ public class AccountTransactionModel extends AbstractModel
         setNote(null);
         setTime(PresetValues.getTime());
         setExDate(null);
+        setReversalDate(null);
     }
 
     public boolean supportsShares()
@@ -196,7 +223,7 @@ public class AccountTransactionModel extends AbstractModel
 
     public boolean supportsSecurity()
     {
-        return type == Type.DIVIDENDS //
+        return type == AccountTransaction.Type.DIVIDENDS //
                         || type == Type.TAXES //
                         || type == Type.TAX_REFUND //
                         || type == Type.FEES //
@@ -221,12 +248,20 @@ public class AccountTransactionModel extends AbstractModel
         return type == AccountTransaction.Type.DIVIDENDS;
     }
 
+    public boolean supportsReversal()
+    {
+        return type == AccountTransaction.Type.DIVIDENDS;
+    }
+
     public void setSource(Account account, AccountTransaction transaction)
     {
         this.sourceAccount = account;
         this.sourceTransaction = transaction;
 
         presetFromSource(account, transaction);
+
+        if (transaction.getCrossEntry() instanceof DividendReversalEntry entry)
+            this.reversalDate = entry.getReversalDate();
     }
 
     public void presetFromSource(Account account, AccountTransaction transaction)
@@ -300,6 +335,9 @@ public class AccountTransactionModel extends AbstractModel
     {
         if (exDate != null && exDate.toLocalDate().isAfter(date))
             return ValidationStatus.error(Messages.MsgDateExIsAfterTheDate);
+
+        if (reversalDate != null && reversalDate.isBefore(date))
+            return ValidationStatus.error(Messages.MsgDateReversalIsBeforeTheDate);
 
         // check whether converted amount is in range
         long upper = Math.round(fxGrossAmount * exchangeRate.add(BigDecimal.valueOf(0.0001)).doubleValue());
@@ -446,6 +484,9 @@ public class AccountTransactionModel extends AbstractModel
         firePropertyChange(Properties.date.name(), this.date, this.date = date); // NOSONAR
         updateShares();
         updateExchangeRate();
+
+        firePropertyChange(Properties.calculationStatus.name(), this.calculationStatus,
+                        this.calculationStatus = calculateStatus()); // NOSONAR
     }
 
     public LocalTime getTime()
@@ -469,6 +510,29 @@ public class AccountTransactionModel extends AbstractModel
 
         firePropertyChange(Properties.calculationStatus.name(), this.calculationStatus,
                         this.calculationStatus = calculateStatus()); // NOSONAR
+    }
+
+    public LocalDate getReversalDate()
+    {
+        return reversalDate;
+    }
+
+    public void setReversalDate(LocalDate reversalDate)
+    {
+        firePropertyChange(Properties.reversalDate.name(), this.reversalDate, this.reversalDate = reversalDate); // NOSONAR
+
+        firePropertyChange(Properties.calculationStatus.name(), this.calculationStatus,
+                        this.calculationStatus = calculateStatus()); // NOSONAR
+    }
+
+    /**
+     * Marks the dividend as reversed today or, if it is paid in the future, on
+     * the day of the payment.
+     */
+    public void setReversed(boolean isReversed)
+    {
+        var today = LocalDate.now();
+        setReversalDate(isReversed ? (date.isAfter(today) ? date : today) : null);
     }
 
     public long getShares()

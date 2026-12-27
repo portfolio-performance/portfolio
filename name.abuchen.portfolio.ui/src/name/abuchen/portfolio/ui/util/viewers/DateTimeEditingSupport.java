@@ -12,6 +12,8 @@ import org.eclipse.jface.viewers.TextCellEditor;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Text;
 
+import name.abuchen.portfolio.model.DividendReversalEntry;
+import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Messages;
 
@@ -97,6 +99,10 @@ public class DateTimeEditingSupport extends PropertyEditingSupport
             throw new IllegalArgumentException(MessageFormat.format(Messages.MsgErrorNotAValidDate, value));
 
         Object subject = adapt(element);
+
+        if (subject instanceof Transaction tx && tx.getCrossEntry() instanceof DividendReversalEntry entry
+                        && !entry.isValidDate(tx, newValue.toLocalDate()))
+            throw new IllegalArgumentException(Messages.MsgDateReversalIsBeforeTheDate);
 
         LocalDateTime oldValue = (LocalDateTime) descriptor().getReadMethod().invoke(subject);
 

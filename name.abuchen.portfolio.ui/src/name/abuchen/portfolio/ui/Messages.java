@@ -901,6 +901,7 @@ public class Messages extends NLS
     public static String LabelReportingPeriod;
     public static String LabelReportingPeriodEditTooltip;
     public static String LabelReportInterval;
+    public static String LabelReversedOn;
     public static String LabelRiskIndicators;
     public static String LabelRiskMetric;
     public static String LabelSaleTransactionsOnly;
@@ -1134,10 +1135,13 @@ public class Messages extends NLS
     public static String MsgAccountToMissing;
     public static String MsgAuthenticationExpired;
     public static String MsgCheckMissingTickerSymbol;
+    public static String MsgConfirmDeleteReversedDividend;
+    public static String MsgConfirmDeleteReversedDividends;
     public static String MsgConfirmInstall;
     public static String MsgCreateTransactionsAutomaticallyUponOpening;
     public static String MsgDateIsInTheFuture;
     public static String MsgDateExIsAfterTheDate;
+    public static String MsgDateReversalIsBeforeTheDate;
     public static String MsgDeletionNotPossible;
     public static String MsgDeletionNotPossibleDetail;
     public static String MsgDialogInputRequired;

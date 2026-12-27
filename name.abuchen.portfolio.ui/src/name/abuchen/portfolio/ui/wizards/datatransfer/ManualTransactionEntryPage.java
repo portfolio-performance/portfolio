@@ -389,6 +389,10 @@ public class ManualTransactionEntryPage extends AbstractWizardPage
     {
         var importDialog = getImportWizardDialog();
 
+        // the import takes over each transaction on its own
+        if (dialog instanceof AccountTransactionDialog accountDialog)
+            accountDialog.withoutReversal();
+
         dialog.setModeless(true);
         dialog.open();
 

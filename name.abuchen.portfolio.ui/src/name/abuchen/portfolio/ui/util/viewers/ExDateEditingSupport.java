@@ -14,6 +14,7 @@ import org.eclipse.swt.widgets.Text;
 
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Adaptor;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Messages;
 
@@ -31,7 +32,7 @@ public class ExDateEditingSupport extends ColumnEditingSupport
     public boolean canEdit(Object element)
     {
         var tx = Adaptor.adapt(AccountTransaction.class, element);
-        return tx != null && tx.getSecurity() != null;
+        return tx != null && tx.getSecurity() != null && !DividendReversalEntry.isReversal(tx);
     }
 
     @Override

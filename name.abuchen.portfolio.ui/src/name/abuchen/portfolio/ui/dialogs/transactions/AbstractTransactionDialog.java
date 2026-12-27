@@ -326,15 +326,15 @@ public abstract class AbstractTransactionDialog extends TitleAreaDialog
         }
     }
 
-    public class ExDateInput
+    public class OptionalDateInput
     {
         public final Button checkBox;
         public final DatePicker date;
 
-        public ExDateInput(Composite editArea)
+        public OptionalDateInput(Composite editArea, String text)
         {
             checkBox = new Button(editArea, SWT.CHECK);
-            checkBox.setText(Messages.ColumnExDate);
+            checkBox.setText(text);
             date = new DatePicker(editArea);
         }
 
@@ -351,6 +351,12 @@ public abstract class AbstractTransactionDialog extends TitleAreaDialog
             IObservableValue<LocalDateTime> modelObservable = BeanProperties.value(property, LocalDateTime.class)
                             .observe(model);
             context.bindValue(targetObservable, modelObservable, targetToModel, modelToTarget);
+        }
+
+        public void bindLocalDate(String property)
+        {
+            context.bindValue(new NullableDateTimeDateSelectionProperty().observe(date.getControl()),
+                            BeanProperties.value(property, LocalDate.class).observe(model));
         }
 
         public void setVisible(boolean visible)
