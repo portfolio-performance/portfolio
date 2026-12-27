@@ -1117,6 +1117,15 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                                     .assign((t, v) -> {
                                         Map<String, String> context = type.getCurrentContext();
 
+                                        Security securityData = getSecurity(context, v.getStartLineNumber());
+                                        if (securityData != null)
+                                        {
+                                            v.put("name", securityData.getName());
+                                            v.put("isin", securityData.getIsin());
+                                            v.put("currency", asCurrencyCode(securityData.getCurrency()));
+                                            t.setSecurity(getOrCreateSecurity(v));
+                                        }
+
                                         t.setDateTime(asDate(stripBlanks(v.get("date"))));
                                         t.setAmount(asAmount(v.get("amount")));
                                         t.setCurrencyCode(asCurrencyCode(context.get("baseCurrency")));
@@ -1129,6 +1138,15 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                                     .match("^(?<note>Servicegebühr) \\-(?<amount>[\\.,\\d]+)$")
                                     .assign((t, v) -> {
                                         Map<String, String> context = type.getCurrentContext();
+
+                                        Security securityData = getSecurity(context, v.getStartLineNumber());
+                                        if (securityData != null)
+                                        {
+                                            v.put("name", securityData.getName());
+                                            v.put("isin", securityData.getIsin());
+                                            v.put("currency", asCurrencyCode(securityData.getCurrency()));
+                                            t.setSecurity(getOrCreateSecurity(v));
+                                        }
 
                                         t.setDateTime(asDate(stripBlanks(v.get("date"))));
                                         t.setAmount(asAmount(v.get("amount")));
@@ -1164,6 +1182,15 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                 .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) (?<note>Erstattung von Zahlungen Dritter) (?<amount>[\\.,\\d]+)$")
                 .assign((t, v) -> {
                     Map<String, String> context = type.getCurrentContext();
+
+                    Security securityData = getSecurity(context, v.getStartLineNumber());
+                    if (securityData != null)
+                    {
+                        v.put("name", securityData.getName());
+                        v.put("isin", securityData.getIsin());
+                        v.put("currency", asCurrencyCode(securityData.getCurrency()));
+                        t.setSecurity(getOrCreateSecurity(v));
+                    }
 
                     t.setDateTime(asDate(stripBlanks(v.get("date"))));
                     t.setAmount(asAmount(v.get("amount")));

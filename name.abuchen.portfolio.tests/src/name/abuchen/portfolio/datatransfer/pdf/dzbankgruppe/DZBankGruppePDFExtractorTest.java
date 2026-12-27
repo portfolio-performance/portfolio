@@ -2516,6 +2516,7 @@ public class DZBankGruppePDFExtractorTest
                         hasDate("2024-11-08"), //
                         hasSource("Umsatzuebersicht19.txt"), //
                         hasNote("Fremde Gebühren"), //
+                        hasSecurity(hasIsin("DE0008477076")), //
                         hasAmount("EUR", 5.50), hasGrossValue("EUR", 5.50), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
@@ -2558,6 +2559,7 @@ public class DZBankGruppePDFExtractorTest
                         hasDate("2024-12-20"), //
                         hasSource("Umsatzuebersicht20.txt"), //
                         hasNote("Servicegebühr"), //
+                        hasSecurity(hasIsin("DE0008477076")), //
                         hasAmount("EUR", 71.70), hasGrossValue("EUR", 71.70), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
@@ -2574,6 +2576,7 @@ public class DZBankGruppePDFExtractorTest
                         hasDate("2024-12-20"), //
                         hasSource("Umsatzuebersicht20.txt"), //
                         hasNote("Servicegebühr"), //
+                        hasSecurity(hasIsin("DE0008477076")), //
                         hasAmount("EUR", 16.32), hasGrossValue("EUR", 16.32), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
@@ -2590,6 +2593,7 @@ public class DZBankGruppePDFExtractorTest
                         hasDate("2024-12-20"), //
                         hasSource("Umsatzuebersicht20.txt"), //
                         hasNote("Servicegebühr"), //
+                        hasSecurity(hasIsin("DE0008477076")), //
                         hasAmount("EUR", 4.13), hasGrossValue("EUR", 4.13), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
@@ -2734,6 +2738,7 @@ public class DZBankGruppePDFExtractorTest
                         hasDate("2025-02-24"), //
                         hasSource("Umsatzuebersicht21.txt"), //
                         hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasSecurity(hasIsin("DE0008477076")), //
                         hasAmount("EUR", 17.54), hasGrossValue("EUR", 17.54), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
@@ -2750,6 +2755,7 @@ public class DZBankGruppePDFExtractorTest
                         hasDate("2025-02-24"), //
                         hasSource("Umsatzuebersicht21.txt"), //
                         hasNote("Erstattung von Zahlungen Dritter"), //
+                        hasSecurity(hasIsin("DE0008477076")), //
                         hasAmount("EUR", 3.66), hasGrossValue("EUR", 3.66), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
