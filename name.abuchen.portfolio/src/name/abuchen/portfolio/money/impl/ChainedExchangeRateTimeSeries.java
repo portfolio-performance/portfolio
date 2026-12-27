@@ -63,6 +63,14 @@ public class ChainedExchangeRateTimeSeries implements ExchangeRateTimeSeries
         return Optional.of(new ExchangeRate(requestedTime, value));
     }
 
+    /** The chained rate carries the requested date, hence check each part. */
+    @Override
+    public Optional<ExchangeRate> lookupRateAsOf(LocalDate date)
+    {
+        return Arrays.stream(series).allMatch(s -> s.lookupRateAsOf(date).isPresent()) ? lookupRate(date)
+                        : Optional.empty();
+    }
+
     @Override
     public int getWeight()
     {
