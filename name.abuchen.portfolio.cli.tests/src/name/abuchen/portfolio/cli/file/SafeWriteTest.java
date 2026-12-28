@@ -339,63 +339,82 @@ public class SafeWriteTest
                         is(List.of("", "backups", "backups/client.20261016-120000.pp-cli.xml", "client.xml")));
     }
 
-    /** A marker of a Portfolio Performance on another machine, which always counts as holding the file. */
-    private Path markHeldElsewhere() throws IOException
+    private static WriteEnvironment fileIsOpen(List<Path> probed)
     {
-        var marker = file.toPath().resolveSibling("." + file.getName() + ".pp-open");
-        Files.writeString(marker, "mode=locked\nhost=other-machine\npid=4711\nsince=2026-10-16T08:00:00Z\n");
-        return marker;
+        return new WriteEnvironment()
+        {
+            @Override
+            public boolean isOpenInApp(Path target)
+            {
+                probed.add(target);
+                return true;
+            }
+        };
     }
 
     @Test
-    public void aFileHeldByTheAppIsRefusedWithoutForce() throws IOException
+    public void aFileThatIsOpenOnMacOsIsRefusedWithoutForce() throws IOException
     {
         var original = Files.readAllBytes(file.toPath());
-        var marker = markHeldElsewhere();
+        var probed = new ArrayList<Path>();
 
-        var run = applyWith(WriteEnvironment.SYSTEM, "Windows 11");
+        var run = applyWith(fileIsOpen(probed), "Mac OS X");
 
         assertThat(run.exitCode, is(1));
         assertThat(run.code(), is("file-open-in-app"));
-        var problem = run.problem();
-        assertThat(problem.get("file").getAsString(), is(file.toPath().toAbsolutePath().toString()));
-        assertThat(problem.get("marker").getAsString(), is(marker.toAbsolutePath().toString()));
-        assertThat(problem.get("host").getAsString(), is("other-machine"));
-        assertThat(problem.get("since").getAsString(), is("2026-10-16T08:00:00Z"));
+        assertThat(run.problem().get("file").getAsString(), is(file.toPath().toAbsolutePath().toString()));
+        assertThat(probed, is(List.of(file.toPath().toAbsolutePath())));
         assertThat(Files.readAllBytes(file.toPath()), is(original));
-        assertThat(names(clientFolder), is(List.of(".client.xml.pp-open", "client.xml")));
+        assertThat(ClientFiles.listing(clientFolder), is(List.of("", "client.xml")));
     }
 
     @Test
-    public void forceWritesAFileHeldByTheAppAndWarns() throws IOException
+    public void forceWritesAnOpenFileAndWarns() throws IOException
     {
-        markHeldElsewhere();
-
-        var run = applyWith(WriteEnvironment.SYSTEM, "Linux", "--force");
+        var run = applyWith(fileIsOpen(new ArrayList<>()), "Mac OS X", "--force");
 
         assertThat(run.stdout, run.exitCode, is(0));
-        var warnings = run.warnings("file-open-in-app");
+        var warnings = run.warnings();
         assertThat(warnings.size(), is(1));
-        assertThat(warnings.get(0).get("host").getAsString(), is("other-machine"));
+        assertThat(warnings.get(0).getAsJsonObject().get("code").getAsString(), is("file-open-in-app"));
     }
 
     @Test
-    public void aFileWithoutMarkerIsWrittenWithoutAWarning() throws IOException
+    public void aFileThatIsNotOpenOnMacOsIsWrittenWithoutAWarning() throws IOException
     {
-        var run = applyWith(WriteEnvironment.SYSTEM, "Mac OS X");
+        var run = applyWith(new WriteEnvironment()
+        {
+            @Override
+            public boolean isOpenInApp(Path target)
+            {
+                return false;
+            }
+        }, "Mac OS X");
 
         assertThat(run.stdout, run.exitCode, is(0));
         assertThat(run.warnings().size(), is(0));
     }
 
     @Test
-    public void aDryRunOfAFileHeldByTheAppIsNotRefused() throws IOException
+    public void theOpenFileProbeIsMacOsOnly() throws IOException
     {
-        markHeldElsewhere();
+        var probed = new ArrayList<Path>();
 
-        var run = applyWith(WriteEnvironment.SYSTEM, "Linux", "--dry-run");
+        var run = applyWith(fileIsOpen(probed), "Windows 11");
 
         assertThat(run.stdout, run.exitCode, is(0));
+        assertThat(probed, is(List.of()));
+    }
+
+    @Test
+    public void aDryRunDoesNotProbe() throws IOException
+    {
+        var probed = new ArrayList<Path>();
+
+        var run = applyWith(fileIsOpen(probed), "Mac OS X", "--dry-run");
+
+        assertThat(run.stdout, run.exitCode, is(0));
+        assertThat(probed, is(List.of()));
     }
 
     /** A deposit without a currency, which core's checker reports for the cash account. */
@@ -424,7 +443,7 @@ public class SafeWriteTest
 
     private SafeWrite.Settings settings(boolean dryRun)
     {
-        return new SafeWrite.Settings(CliRun.CLOCK, dryRun, null, 20, false, WriteEnvironment.SYSTEM);
+        return new SafeWrite.Settings(CliRun.CLOCK, dryRun, null, 20, false, "Linux", WriteEnvironment.SYSTEM);
     }
 
     private CliException refusedWrite(boolean dryRun, SafeWrite.Mutation<Object> change)

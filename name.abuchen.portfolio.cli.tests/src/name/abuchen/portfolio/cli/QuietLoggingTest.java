@@ -55,7 +55,7 @@ public class QuietLoggingTest
 
     /**
      * Outside OSGi, core falls back to <code>System.err.println(status)</code>
-     * for every log entry. The hook the apply command calls before the recheck lets a
+     * for every log entry. The probe the apply command calls on macOS lets a
      * test do the same from inside a run.
      */
     private CliRun applyLoggingFromCore(String... more) throws IOException
@@ -64,12 +64,13 @@ public class QuietLoggingTest
         var logging = new WriteEnvironment()
         {
             @Override
-            public void beforeRecheck(Path target)
+            public boolean isOpenInApp(Path target)
             {
                 System.err.println("Status INFO: name.abuchen.portfolio.model.ClientFactory code=0 Loaded x"); // NOSONAR
                 System.err.println("Status OK: name.abuchen.portfolio code=0 fine"); // NOSONAR
                 System.err.println("Status WARNING: name.abuchen.portfolio code=0 careful"); // NOSONAR
                 System.err.println("Status ERROR: name.abuchen.portfolio code=0 broken"); // NOSONAR
+                return false;
             }
         };
 
@@ -134,21 +135,20 @@ public class QuietLoggingTest
     public void internalErrorStillWritesItsStackTraceToStderr() throws IOException
     {
         var input = cli.batch(CliFixture.ADD_ACME);
-        var failingHook = new WriteEnvironment()
+        var failingProbe = new WriteEnvironment()
         {
             @Override
-            public void beforeRecheck(Path target)
+            public boolean isOpenInApp(Path target)
             {
-                // inside the write a RuntimeException is a write failure; a LinkageError is not
-                throw new NoClassDefFoundError("boom");
+                throw new IllegalStateException("boom");
             }
         };
 
-        var run = CliRun.runWith(failingHook, "Mac OS X", "apply", "--file", file.toString(), "--input",
+        var run = CliRun.runWith(failingProbe, "Mac OS X", "apply", "--file", file.toString(), "--input",
                         input.toString());
 
         assertThat(run.exitCode, is(1));
-        assertThat(run.stderr, containsString("java.lang.NoClassDefFoundError: boom"));
+        assertThat(run.stderr, containsString("java.lang.IllegalStateException: boom"));
         assertThat(run.code(), is("internal-error"));
         assertSingleJsonDocument(run);
     }
