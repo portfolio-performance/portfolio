@@ -47,7 +47,7 @@ public class TradeRepublicPDFExtractor extends AbstractPDFExtractor
         addDepositStatementTransaction();
         addInterestStatementTransaction_Format01();
         addInterestStatementTransaction_Format02();
-        addInterestStatementTransaction_Format03();
+        addBondInterestTransaction();
         addInterestStatementWithTaxCorrectionTransaction();
         addFeeStatementTransaction();
         addNonImportableTransaction();
@@ -4094,7 +4094,7 @@ public class TradeRepublicPDFExtractor extends AbstractPDFExtractor
         addTaxesSectionsTransaction(pdfTransaction, type);
     }
 
-    private void addInterestStatementTransaction_Format03()
+    private void addBondInterestTransaction()
     {
         final var type = new DocumentType("ZINSZAHLUNG");
         this.addDocumentTyp(type);
@@ -4107,7 +4107,33 @@ public class TradeRepublicPDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> new AccountTransaction(AccountTransaction.Type.INTEREST))
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS))
+
+                        // @formatter:off
+                        // POSITION NOMINALE COUPON BETRAG
+                        // Anleihe März 2029 135.14 EUR
+                        // 2922.01 EUR 4.625 %
+                        // XS2778370051
+                        // @formatter:on
+                        .section("name", "currency", "nominal", "isin") //
+                        .find("POSITION NOMINALE COUPON BETRAG") //
+                        .match("^(?<name>.*) [\\.,\\d]+ (?<currency>[A-Z]{3})$") //
+                        .match("^(?<nominal>[\\.,\\d]+) [A-Z]{3} [\\.,\\d]+ %$") //
+                        .match("^(?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
+                        .assign((t, v) -> {
+                            t.setSecurity(getOrCreateSecurity(v));
+
+                            // Percentage quotation, workaround for bonds
+                            var locale = ExtractorUtils.guessNumberLocale(v.get("nominal"), Locale.GERMANY);
+                            t.setShares(asBondNominal(v.get("nominal"), locale));
+                        })
+
+                        // @formatter:off
+                        // Zinszahlung mit Ex-Datum07.03.2025.
+                        // @formatter:on
+                        .section("exDate").optional() //
+                        .match("^Zinszahlung mit Ex\\-Datum[\\s]*(?<exDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})\\.$") //
+                        .assign((t, v) -> t.setExDate(asDate(v.get("exDate"))))
 
                         // @formatter:off
                         // VERRECHNUNGSKONTO DATUM DER ZAHLUNG BETRAG

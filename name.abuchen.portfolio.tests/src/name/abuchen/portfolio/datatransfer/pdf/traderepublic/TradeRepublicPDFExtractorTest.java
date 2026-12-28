@@ -12733,18 +12733,24 @@ public class TradeRepublicPDFExtractorTest
         var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Zinsabrechnung09.txt"), errors);
 
         assertThat(errors, empty());
-        assertThat(countSecurities(results), is(0L));
+        assertThat(countSecurities(results), is(1L));
         assertThat(countBuySell(results), is(0L));
         assertThat(countAccountTransactions(results), is(1L));
         assertThat(countAccountTransfers(results), is(0L));
         assertThat(countItemsWithFailureMessage(results), is(0L));
         assertThat(countSkippedItems(results), is(0L));
-        assertThat(results.size(), is(1));
+        assertThat(results.size(), is(2));
         new AssertImportActions().check(results, "EUR");
 
-        // check interest transaction
-        assertThat(results, hasItem(interest( //
-                        hasDate("2025-03-07T00:00"), //
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("XS2778370051"), hasWkn(null), hasTicker(null), //
+                        hasName("Anleihe März 2029"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check dividend transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2025-03-07"), hasExDate("2025-03-07"), hasShares(29.2201), //
                         hasSource("Zinsabrechnung09.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 97.32), hasGrossValue("EUR", 135.14), //
