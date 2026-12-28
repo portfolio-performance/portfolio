@@ -7,6 +7,7 @@ import static name.abuchen.portfolio.util.TextUtil.trim;
 
 import java.math.BigDecimal;
 
+import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.Block;
 import name.abuchen.portfolio.datatransfer.pdf.PDFParser.DocumentType;
@@ -158,6 +159,15 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                                                         .assign((t, v) -> t.setShares(asShares(v.get("shares")))))
 
                         .oneOf( //
+                                        // @formatter:off
+                                        // E-Vermögensverwaltung Datum: 14.01.2025
+                                        // 14415821 TWEM 11:09:36 14.000 CHF 10.0834
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("date", "time") //
+                                                        .match("^E\\-Vermögensverwaltung Datum: (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                                                        .match("^[\\d]+ [A-Z]{4} (?<time>[\\d]{2}:[\\d]{2}:[\\d]{2}) [\\.'\\d\\s]+ [A-Z]{3} [\\.'\\d\\s]+.*$") //
+                                                        .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time")))),
                                         // @formatter:off
                                         // Gemäss Ihrem Kaufauftrag vom 25.09.2018 haben wir folgende Transaktionen vorgenommen:
                                         // Gemäss Ihrem Verkaufsauftrag vom 20.09.2018 haben wirfolgende Transaktionen vorgenommen:
@@ -359,7 +369,7 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
 
         var pdfTransaction = new Transaction<AccountTransaction>();
 
-        var firstRelevantLine = new Block("^.* (Unsere Referenz:|Referenznummer) .*$");
+        var firstRelevantLine = new Block("^(.* )?(Unsere Referenz:|Referenznummer) .*$");
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 
@@ -379,6 +389,40 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                                                         .match("^(?<name>.*) NKN: [\\d]+ [\\.'\\d\\s]+.*$") //
                                                         .match("^(Dividende|Kapitalgewinn) [\\.'\\d\\s]+ (?<currency>[A-Z]{3}).*$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
+                                        // @formatter:off
+                                        // ISIN: IE00B3RBWM25
+                                        // Vanguard FTSE All-World UCITS ETF U
+                                        // 383
+                                        // NKN: 18575459
+                                        // SD Distributing
+                                        // Dividende 0.543371 USD
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("isin", "name", "nameContinued", "currency") //
+                                                        .match("^ISIN: (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
+                                                        .match("^(?<name>.*)$") //
+                                                        .match("^[\\.'\\d]+$") //
+                                                        .match("^NKN: [\\d]+$") //
+                                                        .match("^(?<nameContinued>.*)$") //
+                                                        .match("^Dividende [\\.'\\d]+ (?<currency>[A-Z]{3}).*$") //
+                                                        .assign((t, v) -> {
+                                                            var name = v.get("name");
+                                                            var nameContinued = v.get("nameContinued");
+
+                                                            // a short name is followed by the regular text
+                                                            if (nameContinued.matches("^(Verwahrungsstelle:|haben wir) .*$"))
+                                                            {
+                                                                v.remove("nameContinued");
+                                                            }
+                                                            // names are cut after 35 characters
+                                                            else if (name.length() == 35)
+                                                            {
+                                                                v.put("name", name + nameContinued);
+                                                                v.remove("nameContinued");
+                                                            }
+
+                                                            t.setSecurity(getOrCreateSecurity(v));
+                                                        }),
                                         // @formatter:off
                                         // UBS ETF CH - SLI CHF A ISIN: CH0032912732NKN: 3291273 34
                                         // Dividende 1.66 CHF
@@ -434,8 +478,16 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date") //
-                                                        .match(".* Valuta[\\s]{1,}(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*") //
+                                                        .match("^.* Valuta[\\s]{1,}(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
                                                         .assign((t, v) -> t.setDateTime(asDate(v.get("date")))))
+
+                        // @formatter:off
+                        // Ausführungsdatum 02.05.2019
+                        // Ausführung 12.10.2023
+                        // @formatter:on
+                        .section("exDate").optional() //
+                        .match("^Ausführung(sdatum)? (?<exDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                        .assign((t, v) -> t.setExDate(asDate(v.get("exDate"))))
 
                         // @formatter:off
                         // Total EUR 20.93
@@ -447,15 +499,35 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                             t.setAmount(asAmount(v.get("amount")));
                         })
 
+                        // @formatter:off
+                        // Betrag EUR 24.62
+                        // Wechselkurs EUR / CHF : 1.11652
+                        //
+                        // Betrag USD 208.11
+                        // Wechselkurs USD / CHF 0.833400000
+                        // @formatter:on
+                        .section("gross", "baseCurrency", "termCurrency", "exchangeRate").optional() //
+                        .match("^Betrag [A-Z]{3} (?<gross>[\\.'\\d]+).*$") //
+                        .match("^Wechselkurs (?<baseCurrency>[A-Z]{3}) \\/ (?<termCurrency>[A-Z]{3}) (: )?(?<exchangeRate>[\\.'\\d]+).*$") //
+                        .assign((t, v) -> {
+                            var rate = asExchangeRate(v);
+                            type.getCurrentContext().putType(rate);
+
+                            var gross = Money.of(rate.getBaseCurrency(), asAmount(v.get("gross")));
+                            var fxGross = rate.convert(rate.getTermCurrency(), gross);
+
+                            checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
+                        })
 
                         .optionalOneOf( //
                                         // @formatter:off
                                         // Dividende Unsere Referenz: 169933304
                                         // Kapitalgewinn Unsere Referenz: 149619136
+                                        // Unsere Referenz: 1185129768
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("note") //
-                                                        .match("^.* Unsere Referenz: (?<note>.*)$") //
+                                                        .match("^(.* )?Unsere Referenz: (?<note>.*)$") //
                                                         .assign((t, v) -> t.setNote("Ref.-Nr.: " + trim(v.get("note")))),
                                         // @formatter:off
                                         // Depot 84-662894-6 Referenznummer 7790541
@@ -719,6 +791,9 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
 
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.FEES))
 
+                        // The statement only adds up the account fees of the
+                        // year. The fees themselves are booked with the account
+                        // statements ("Kontoauszug").
                         // @formatter:off
                         // Gebührenausweis 01.01.2015 - 31.12.2015
                         // Zusammenstellung der belasteten Kontoführungsgebühr:
@@ -735,6 +810,8 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                             t.setAmount(asAmount(v.get("amount")));
                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
                             t.setNote("Gebührenausweis " + v.get("note"));
+
+                            v.markAsFailure(Messages.MsgErrorTransactionAlternativeDocumentRequired);
                         })
 
                         .wrap(TransactionItem::new);
