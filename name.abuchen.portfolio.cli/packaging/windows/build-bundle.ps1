@@ -41,7 +41,7 @@ function Invoke-Native([string]$Exe, [string[]]$Arguments) {
 if (-not $SkipMaven) {
     $reactor = ':portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.cli'
     if (-not $env:MAVEN_OPTS) { $env:MAVEN_OPTS = '-Xmx4g' }
-    Invoke-Native 'mvn' @('-f', (Join-Path $repoRoot 'portfolio-app\pom.xml'), 'package', '-Plocal-dev,cli-bundle', '-DskipTests', '-pl', $reactor)
+    Invoke-Native (Join-Path $repoRoot 'mvnw.cmd') @('-f', (Join-Path $repoRoot 'portfolio-app\pom.xml'), 'package', '-Plocal-dev,cli-bundle', '-DskipTests', '-pl', $reactor)
 }
 
 $listFile = Join-Path $cliDir 'target\dependencies-list.txt'

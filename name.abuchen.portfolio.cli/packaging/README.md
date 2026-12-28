@@ -60,7 +60,7 @@ app before an agent writes to it, and reopen it afterwards.
 
 - A Java 25 JDK and `JAVA_HOME` pointing to it. This is needed to build only; the installed
   CLI uses its own runtime.
-- Maven on `PATH` and network access for the first build, as for any build of this repository.
+- Network access for the first build. The script runs the Maven Wrapper, so Maven need not be installed.
 - Windows PowerShell 5.1 or PowerShell 7. Git for Windows is needed only for the Git Bash check.
 
 ### Build
@@ -162,7 +162,7 @@ on them. Close any running `pp-cli` first, and open a new terminal to see the `P
 - A Java 25 JDK and `JAVA_HOME` pointing to it, for example
   `export JAVA_HOME=$(/usr/libexec/java_home -v 25)`. This is needed to build only; the installed CLI uses
   its own runtime.
-- Maven on `PATH` and network access for the first build, as for any build of this repository.
+- Network access for the first build. The script runs the Maven Wrapper, so Maven need not be installed.
 
 ### Build
 

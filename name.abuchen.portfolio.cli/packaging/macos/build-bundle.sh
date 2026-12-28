@@ -37,7 +37,7 @@ grep -Eq '^OS_ARCH="(aarch64|arm64)"' "$JAVA_HOME/release" || die "JAVA_HOME ($J
 
 if [ "$skip_maven" = false ]; then
     reactor=:portfolio-target-definition,:name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,:name.abuchen.portfolio.cli
-    MAVEN_OPTS=${MAVEN_OPTS:--Xmx4g} mvn -f "$repo_root/portfolio-app/pom.xml" package -Plocal-dev,cli-bundle -DskipTests -pl "$reactor"
+    MAVEN_OPTS=${MAVEN_OPTS:--Xmx4g} "$repo_root/mvnw" -f "$repo_root/portfolio-app/pom.xml" package -Plocal-dev,cli-bundle -DskipTests -pl "$reactor"
 fi
 
 list_file=$cli_dir/target/dependencies-list.txt
