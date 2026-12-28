@@ -1,5 +1,7 @@
 package name.abuchen.portfolio.ui.views.actions;
 
+import java.text.MessageFormat;
+
 import org.eclipse.jface.action.Action;
 
 import name.abuchen.portfolio.model.AccountTransaction;
@@ -12,6 +14,7 @@ import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.MoneyCollectors;
+import name.abuchen.portfolio.ui.Messages;
 
 public class RevertBuySellAction extends Action
 {
@@ -44,11 +47,11 @@ public class RevertBuySellAction extends Action
         }
     }
 
-    @Override
-    public void run()
+    /**
+     * Returns the amount of the purchase or sale after it has been reverted.
+     */
+    public static Money getRevertedAmount(BuySellEntry buysell)
     {
-        BuySellEntry buysell = (BuySellEntry) transaction.getTransaction().getCrossEntry();
-
         PortfolioTransaction tx = buysell.getPortfolioTransaction();
 
         // when converting between buy and sell transactions, we keep the price
@@ -60,20 +63,37 @@ public class RevertBuySellAction extends Action
         Money feesAndTaxes = tx.getUnits().filter(u -> u.getType() == Unit.Type.FEE || u.getType() == Unit.Type.TAX) //
                         .map(Unit::getAmount).collect(MoneyCollectors.sum(tx.getCurrencyCode()));
 
+        return tx.getType() == PortfolioTransaction.Type.BUY ? grossAmount.subtract(feesAndTaxes)
+                        : grossAmount.add(feesAndTaxes);
+    }
+
+    @Override
+    public void run()
+    {
+        BuySellEntry buysell = (BuySellEntry) transaction.getTransaction().getCrossEntry();
+        PortfolioTransaction tx = buysell.getPortfolioTransaction();
+        Money amount = getRevertedAmount(buysell);
+
         Type type = tx.getType();
+
+        // a sale of zero can still be converted to an outbound delivery
+        if (amount.isNegative() || (amount.isZero() && type == PortfolioTransaction.Type.SELL))
+            throw new IllegalArgumentException(
+                            MessageFormat.format(Messages.MsgDialogInputRequired, Messages.ColumnTotal));
+
         if (type == PortfolioTransaction.Type.BUY)
         {
             buysell.getAccountTransaction().setType(AccountTransaction.Type.SELL);
             tx.setType(PortfolioTransaction.Type.SELL);
 
-            buysell.setMonetaryAmount(grossAmount.subtract(feesAndTaxes));
+            buysell.setMonetaryAmount(amount);
         }
         else if (type == PortfolioTransaction.Type.SELL)
         {
             buysell.getAccountTransaction().setType(AccountTransaction.Type.BUY);
             tx.setType(PortfolioTransaction.Type.BUY);
 
-            buysell.setMonetaryAmount(grossAmount.add(feesAndTaxes));
+            buysell.setMonetaryAmount(amount);
         }
         else
         {

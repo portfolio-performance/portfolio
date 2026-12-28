@@ -1,5 +1,7 @@
 package name.abuchen.portfolio.ui.views.actions;
 
+import java.text.MessageFormat;
+
 import org.eclipse.jface.action.Action;
 
 import name.abuchen.portfolio.model.Client;
@@ -9,6 +11,7 @@ import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.MoneyCollectors;
+import name.abuchen.portfolio.ui.Messages;
 
 public class RevertDeliveryAction extends Action
 {
@@ -29,11 +32,11 @@ public class RevertDeliveryAction extends Action
 
     }
 
-    @Override
-    public void run()
+    /**
+     * Returns the amount of the delivery after it has been reverted.
+     */
+    public static Money getRevertedAmount(PortfolioTransaction tx)
     {
-        PortfolioTransaction tx = transaction.getTransaction();
-
         // when converting between inbound and outbound deliveries, we keep the
         // price of the security the same, but add or subtract fees and taxes
         // depending on the new type of transaction
@@ -43,16 +46,32 @@ public class RevertDeliveryAction extends Action
         Money feesAndTaxes = tx.getUnits().filter(u -> u.getType() == Unit.Type.FEE || u.getType() == Unit.Type.TAX) //
                         .map(Unit::getAmount).collect(MoneyCollectors.sum(tx.getCurrencyCode()));
 
+        return tx.getType() == PortfolioTransaction.Type.DELIVERY_INBOUND ? grossAmount.subtract(feesAndTaxes)
+                        : grossAmount.add(feesAndTaxes);
+    }
+
+    @Override
+    public void run()
+    {
+        PortfolioTransaction tx = transaction.getTransaction();
+        Money amount = getRevertedAmount(tx);
+
         Type type = tx.getType();
+
+        // only outbound deliveries can have a value of zero
+        if (amount.isNegative() || (amount.isZero() && type == PortfolioTransaction.Type.DELIVERY_OUTBOUND))
+            throw new IllegalArgumentException(
+                            MessageFormat.format(Messages.MsgDialogInputRequired, Messages.ColumnTotal));
+
         if (PortfolioTransaction.Type.DELIVERY_INBOUND.equals(type))
         {
             tx.setType(PortfolioTransaction.Type.DELIVERY_OUTBOUND);
-            tx.setMonetaryAmount(grossAmount.subtract(feesAndTaxes));
+            tx.setMonetaryAmount(amount);
         }
         else if (PortfolioTransaction.Type.DELIVERY_OUTBOUND.equals(type))
         {
             tx.setType(PortfolioTransaction.Type.DELIVERY_INBOUND);
-            tx.setMonetaryAmount(grossAmount.add(feesAndTaxes));
+            tx.setMonetaryAmount(amount);
         }
         else
         {

@@ -61,6 +61,16 @@ public class ValueEditingSupport extends PropertyEditingSupport
         return longToString.convert(value.longValue());
     }
 
+    /**
+     * Throws an exception if the value is not valid for the edited object.
+     */
+    protected void validate(Object subject, Number newValue)
+    {
+        if (validator != null && !validator.test(newValue))
+            throw new IllegalArgumentException(
+                            MessageFormat.format(Messages.MsgDialogInputRequired, descriptor().getDisplayName()));
+    }
+
     @Override
     public void setValue(Object element, Object value) throws Exception
     {
@@ -71,9 +81,7 @@ public class ValueEditingSupport extends PropertyEditingSupport
                         || Integer.class.isAssignableFrom(descriptor().getPropertyType()))
             newValue = Integer.valueOf(newValue.intValue());
 
-        if (validator != null && !validator.test(newValue))
-            throw new IllegalArgumentException(
-                            MessageFormat.format(Messages.MsgDialogInputRequired, descriptor().getDisplayName()));
+        validate(subject, newValue);
 
         Number oldValue = (Number) descriptor().getReadMethod().invoke(subject);
 

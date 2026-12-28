@@ -12,11 +12,13 @@ import org.eclipse.swt.widgets.Composite;
 
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.views.actions.ConvertBuySellToDeliveryAction;
 import name.abuchen.portfolio.ui.views.actions.ConvertDeliveryToBuySellAction;
 import name.abuchen.portfolio.ui.views.actions.RevertBuySellAction;
@@ -219,15 +221,32 @@ public class TransactionTypeEditingSupport extends ColumnEditingSupport
         if (newValue.equals(oldValue))
             return;
 
-        TransactionPair<?> pair = getTransactionPair(element);
+        changeType(getTransactionPair(element), oldValue, newValue);
 
+        notify(element, newValue, oldValue);
+    }
+
+    /* package */ void changeType(TransactionPair<?> pair, Enum<?> oldValue, Enum<?> newValue)
+                    throws ReflectiveOperationException
+    {
         Class<?>[] transition = getTransition(oldValue, newValue);
+
+        // check the second action first because reverting changes the delivery
+        if (transition.length > 1 && transition[0] == RevertDeliveryAction.class)
+            ConvertDeliveryToBuySellAction.check((Portfolio) pair.getOwner(),
+                            newValue == PortfolioTransaction.Type.SELL ? PortfolioTransaction.Type.DELIVERY_OUTBOUND
+                                            : PortfolioTransaction.Type.DELIVERY_INBOUND,
+                            RevertDeliveryAction.getRevertedAmount((PortfolioTransaction) pair.getTransaction()));
+
+        if ((newValue == PortfolioTransaction.Type.SELL || newValue == AccountTransaction.Type.SELL)
+                        && transition[0] == RevertBuySellAction.class && RevertBuySellAction
+                                        .getRevertedAmount((BuySellEntry) pair.getTransaction().getCrossEntry())
+                                        .isZero())
+            throw new IllegalArgumentException(Messages.MsgHintUseOutboundDeliveryForZeroTotal);
 
         for (Class<?> action : transition)
             ((Action) action.getDeclaredConstructor(Client.class, TransactionPair.class) //
                             .newInstance(client, pair)).run();
-
-        notify(element, newValue, oldValue);
     }
 
     private Class<?>[] getTransition(Enum<?> fromValue, Enum<?> toValue)

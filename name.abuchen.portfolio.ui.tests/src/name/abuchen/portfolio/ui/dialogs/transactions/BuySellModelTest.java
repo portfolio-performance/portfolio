@@ -6,14 +6,21 @@ import static org.hamcrest.Matchers.is;
 import java.math.BigDecimal;
 import java.text.MessageFormat;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import org.eclipse.core.databinding.validation.ValidationStatus;
 import org.junit.Test;
 
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.model.Transaction.Unit;
+import name.abuchen.portfolio.money.CurrencyUnit;
+import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Messages;
 
@@ -137,5 +144,34 @@ public class BuySellModelTest
         assertThat(model.getQuote(), is(BigDecimal.valueOf(5.0)));
         assertThat(model.getSecurityCurrencyCode(), is("USD"));
         assertThat(model.getExchangeRate(), is(BigDecimal.ONE));
+    }
+
+    @Test
+    public void testEditForexTransactionWithoutShares()
+    {
+        var security = new Security("", CurrencyUnit.USD);
+        var entry = new BuySellEntry(new Portfolio(), new Account());
+        entry.setType(PortfolioTransaction.Type.BUY);
+        entry.setDate(LocalDateTime.parse("2024-01-02T00:00"));
+        entry.setSecurity(security);
+        entry.setCurrencyCode(CurrencyUnit.EUR);
+        entry.setAmount(Values.Amount.factorize(200));
+        entry.getPortfolioTransaction()
+                        .addUnit(new Unit(Unit.Type.GROSS_VALUE, //
+                                        Money.of(CurrencyUnit.EUR, Values.Amount.factorize(200)),
+                                        Money.of(CurrencyUnit.USD, Values.Amount.factorize(250)),
+                                        BigDecimal.valueOf(0.8)));
+
+        var model = new BuySellModel(new Client(), PortfolioTransaction.Type.BUY);
+        model.setSource(entry);
+
+        assertThat(model.getCalculationStatus().isOK(), is(false));
+
+        // entering the missing shares keeps the amount and calculates the quote
+        model.setShares(Values.Share.factorize(10));
+
+        assertThat(model.getCalculationStatus(), is(ValidationStatus.ok()));
+        assertThat(model.getQuote(), is(BigDecimal.valueOf(25.0)));
+        assertThat(model.getTotal(), is(Values.Amount.factorize(200)));
     }
 }
