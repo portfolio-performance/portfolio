@@ -1572,13 +1572,6 @@ public class DABPDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> processFeeEntries(t, v, type))
 
                         // @formatter:off
-                        // Börse außerbörslich Bezugspreis EUR 27,00-
-                        // @formatter:on
-                        .section("currency", "fee").optional() //
-                        .match("^B.rse außerb.rslich Bezugspreis (?<currency>[A-Z]{3}) (?<fee>[\\.,\\d]+)\\-$") //
-                        .assign((t, v) -> processFeeEntries(t, v, type))
-
-                        // @formatter:off
                         // Börse Stuttgart/EDS Fremde Spesen Xontro        EUR 2,90-
                         // @formatter:on
                         .section("currency", "fee").optional() //
