@@ -37,6 +37,7 @@ import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
@@ -448,6 +449,29 @@ public final class TransactionsViewer implements ModificationListener
             Transaction t = ((TransactionPair<?>) e).getTransaction();
             return t.getCrossEntry() != null ? t.getCrossEntry().getCrossOwner(t).toString() : null;
         }).attachTo(column);
+        support.addColumn(column);
+
+        column = new Column("offsetAmount", Messages.ColumnOffsetAmount, SWT.RIGHT, 80); //$NON-NLS-1$
+        Function<Transaction, Money> offsetProvider = tx -> tx.getCrossEntry() instanceof AccountTransferEntry entry
+                        ? entry.getCrossTransaction(tx).getMonetaryAmount()
+                        : null;
+        column.setLabelProvider(new TransactionLabelProvider(tx -> {
+            var amount = offsetProvider.apply(tx);
+            return amount != null ? Values.Money.format(amount, owner.getClient().getBaseCurrency()) : null;
+        })
+        {
+            @Override
+            protected Color colorFor(Transaction tx)
+            {
+                // the offset account of a transfer sees the opposite direction
+                return super.colorFor(
+                                tx.getCrossEntry() instanceof AccountTransferEntry entry ? entry.getCrossTransaction(tx)
+                                                : tx);
+            }
+        });
+        ColumnViewerSorter.create(e -> offsetProvider.apply(((TransactionPair<?>) e).getTransaction()))
+                        .attachTo(column);
+        column.setVisible(false);
         support.addColumn(column);
 
         column = new Column("10", Messages.ColumnNote, SWT.None, 200); //$NON-NLS-1$
