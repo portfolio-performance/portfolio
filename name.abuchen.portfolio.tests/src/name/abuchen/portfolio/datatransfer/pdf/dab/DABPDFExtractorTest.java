@@ -2460,11 +2460,11 @@ public class DABPDFExtractorTest
 
         // check delivery inbound (Einlieferung) transaction
         assertThat(results, hasItem(inboundDelivery( //
-                        hasDate("2021-03-11T00:00"), hasShares(20.00), //
+                        hasDate("2021-03-11"), hasShares(20.00), //
                         hasSource("Einbuchung01.txt"), //
                         hasNote("Abrechnungs-Nr. 84747170"), //
-                        hasAmount("EUR", 27.50), hasGrossValue("EUR", 0.00), //
-                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.50 + 27.00))));
+                        hasAmount("EUR", 27.50), hasGrossValue("EUR", 27.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.50))));
     }
 
     @Test
