@@ -70,6 +70,24 @@ public class HTMLTableQuoteFeedTest
     }
 
     @Test
+    public void testSingleDigitHourInDateCell()
+    {
+        var data = new HTMLTableQuoteFeed().getHistoricalQuotes("""
+                        <table>
+                        <thead><tr><th>Date</th><th>Price</th></tr></thead>
+                        <tbody>
+                        <tr><td>23.12.26 9:30</td><td>10</td></tr>
+                        <tr><td>23.12.26 / 9:30:05</td><td>12</td></tr>
+                        <tr><td>23.12.26 09:30:01</td><td>11</td></tr>
+                        </tbody></table>
+                        """);
+
+        assertThat(data.getErrors().size(), is(0));
+        assertThat(data.getLatestPrices().size(), is(1));
+        assertThat(data.getLatestPrices().get(0).getValue(), is(Values.Quote.factorize(12)));
+    }
+
+    @Test
     public void testMixedTimedAndUntimedRows()
     {
         var data = new HTMLTableQuoteFeed().getHistoricalQuotes("""
@@ -116,11 +134,13 @@ public class HTMLTableQuoteFeedTest
                         <thead><tr><th>Date</th><th>Price</th></tr></thead>
                         <tbody>
                         <tr><td>2026-12-23 25:91</td><td>12.00</td></tr>
+                        <tr><td>2026-12-23 9:60</td><td>12.00</td></tr>
+                        <tr><td>2026-12-23 24:00</td><td>12.00</td></tr>
                         <tr><td>2026-12-24</td><td>15.00</td></tr>
                         </tbody></table>
                         """);
 
-        assertThat(data.getErrors().size(), is(1));
+        assertThat(data.getErrors().size(), is(3));
         assertThat(data.getLatestPrices().size(), is(1));
         assertThat(data.getLatestPrices().get(0).getDate(), is(LocalDate.of(2026, 12, 24)));
     }

@@ -171,7 +171,7 @@ public class HTMLTableQuoteFeed implements QuoteFeed
     protected static class DateColumn extends Column
     {
         // Only split before a clock time. Dates can contain spaces and slashes themselves.
-        private static final Pattern TIME_SEPARATOR = Pattern.compile("(?:\\h*/\\h*|\\h+|T)(?=\\d{2}:)"); //$NON-NLS-1$
+        private static final Pattern TIME_SEPARATOR = Pattern.compile("(?:\\h*/\\h*|\\h+|T)(?=\\d{1,2}:)"); //$NON-NLS-1$
 
         private DateTimeFormatter[] formatters;
 
@@ -221,7 +221,8 @@ public class HTMLTableQuoteFeed implements QuoteFeed
                     LocalDate date = LocalDate.parse(parts[0], formatters[ii]);
                     if (parts.length == 2)
                     {
-                        var time = LocalTime.parse(parts[1]);
+                        var clock = parts[1];
+                        var time = LocalTime.parse(clock.indexOf(':') == 1 ? '0' + clock : clock);
                         if (price.getTime() == null)
                             price.setTime(time);
                     }
