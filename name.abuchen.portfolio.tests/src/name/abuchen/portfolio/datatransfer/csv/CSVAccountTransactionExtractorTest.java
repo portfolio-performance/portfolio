@@ -1086,4 +1086,60 @@ public class CSVAccountTransactionExtractorTest
         assertThat(dividendTransaction.getMonetaryAmount(), is(Money.of("USD", Values.Amount.factorize(100))));
         assertThat(dividendTransaction.getUnit(Unit.Type.GROSS_VALUE).isPresent(), is(false));
     }
+
+    @Test
+    public void testBuyAndSellWithZeroSharesAreNotSupported()
+    {
+        for (var type : List.of("BUY", "SELL"))
+        {
+            var results = extractRow("100", type, "0", "");
+
+            assertThat(type, results.size(), is(1));
+            assertThat(type, results.get(0).getFailureMessage(),
+                            is(Messages.MsgErrorTransactionTypeNotSupportedOrRequired));
+        }
+    }
+
+    @Test
+    public void testAccountTransactionsWithZeroAmountAreNotSupported()
+    {
+        for (var type : List.of("DEPOSIT", "REMOVAL", "INTEREST", "INTEREST_CHARGE", "DIVIDENDS", "FEES",
+                        "FEES_REFUND", "TAXES", "TAX_REFUND", "TRANSFER_IN", "TRANSFER_OUT"))
+        {
+            var results = extractRow("0", type, "10", "");
+
+            assertThat(type, results.size(), is(1));
+            assertThat(type, results.get(0).getFailureMessage(),
+                            is(Messages.MsgErrorTransactionTypeNotSupportedOrRequired));
+        }
+    }
+
+    @Test
+    public void testDividendWithZeroNetAmountIsAllowed()
+    {
+        var results = extractRow("0", "DIVIDENDS", "10", "5");
+
+        assertThat(results.size(), is(1));
+        assertThat(results.get(0).isFailure(), is(false));
+        assertThat(results, hasItem(dividend(hasDate("2013-01-01"), hasAmount("EUR", 0.00), //
+                        hasGrossValue("EUR", 5.00), hasTaxes("EUR", 5.00))));
+    }
+
+    private List<Item> extractRow(String amount, String type, String shares, String taxes)
+    {
+        var client = new Client();
+        var security = new Security();
+        security.setIsin("DE0007164600");
+        client.addSecurity(security);
+
+        var extractor = new CSVAccountTransactionExtractor(client);
+
+        var errors = new ArrayList<Exception>();
+        var results = extractor.extract(0, Arrays.<String[]>asList(new String[] { "2013-01-01", "", "DE0007164600",
+                        "", "", amount, "EUR", type, "", shares, "Notiz", taxes }), buildField2Column(extractor),
+                        errors);
+
+        assertThat(errors, empty());
+        return results;
+    }
 }
