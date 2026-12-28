@@ -436,6 +436,31 @@ public class CSVPortfolioTransactionExtractorTest
     }
 
     @Test
+    public void testTransactionsWithZeroSharesAreNotSupported()
+    {
+        for (var type : PortfolioTransaction.Type.values())
+        {
+            var client = new Client();
+            var security = new Security();
+            security.setTickerSymbol("SAP.DE");
+            client.addSecurity(security);
+
+            var extractor = new CSVPortfolioTransactionExtractor(client);
+
+            var errors = new ArrayList<Exception>();
+            var results = extractor.extract(0,
+                            Arrays.<String[]>asList(new String[] { "2013-01-02", "", "DE0007164600", "SAP", "",
+                                            "SAP SE", "100", "EUR", "", "", "", "", "", "0", type.name(), "Notiz" }),
+                            buildField2Column(extractor), errors);
+
+            assertThat(type.name(), errors, empty());
+            assertThat(type.name(), results.size(), is(1));
+            assertThat(type.name(), results.get(0).getFailureMessage(),
+                            is(Messages.MsgErrorTransactionTypeNotSupportedOrRequired));
+        }
+    }
+
+    @Test
     public void testThatSharesAreRequired()
     {
         var client = new Client();

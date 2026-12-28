@@ -101,6 +101,10 @@ import name.abuchen.portfolio.money.CurrencyUnit;
 
         var item = new BuySellEntryItem(entry);
 
+        // the security and its price are still imported
+        if (shares == 0 || valuation.isZero())
+            item.setFailureMessage(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+
         item.setAccountPrimary(account);
         item.setPortfolioPrimary(portfolio);
 

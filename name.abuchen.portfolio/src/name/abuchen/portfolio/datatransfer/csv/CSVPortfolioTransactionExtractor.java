@@ -132,9 +132,8 @@ import name.abuchen.portfolio.money.Money;
                 throw new IllegalArgumentException(type.toString());
         };
 
-        // PP does not allow purchases, inbound deliveries or transfers with a
-        // zero amount: the performance would be infinite
-        if (amount.isZero() && type != Type.DELIVERY_OUTBOUND)
+        // the performance would be infinite; worthless securities are written off
+        if (shares == 0 || (amount.isZero() && type != Type.DELIVERY_OUTBOUND))
             item.setFailureMessage(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
 
         item.setAccountPrimary(account);

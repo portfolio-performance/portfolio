@@ -111,6 +111,9 @@ import name.abuchen.portfolio.money.Money;
                 entry.setDate(date);
                 entry.setNote(note);
                 item = new AccountTransferItem(entry, type == Type.TRANSFER_OUT);
+
+                if (entry.getSourceTransaction().getAmount() == 0L)
+                    item.setFailureMessage(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
                 break;
             case BUY, SELL:
                 if (security == null)
@@ -163,6 +166,9 @@ import name.abuchen.portfolio.money.Money;
                     if (buySellEntry.getPortfolioTransaction().getAmount() == 0L)
                         item.setFailureMessage(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
                 }
+
+                if (shares == 0)
+                    item.setFailureMessage(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
 
                 break;
             case DIVIDENDS: // NOSONAR
@@ -217,6 +223,10 @@ import name.abuchen.portfolio.money.Money;
                 }
 
                 item = new TransactionItem(t);
+
+                // the net amount of a dividend can be zero after taxes and fees
+                if (t.getGrossValueAmount() == 0L)
+                    item.setFailureMessage(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
                 break;
             default:
                 throw new IllegalArgumentException(type.toString());
