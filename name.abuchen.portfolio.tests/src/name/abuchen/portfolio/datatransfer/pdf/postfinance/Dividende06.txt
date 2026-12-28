@@ -1,0 +1,35 @@
+PDFBox Version: 3.0.8
+Portfolio Performance Version: 0.91.0
+System: win32 | x86_64 | 21.0.5+11-LTS | Azul Systems, Inc.
+-----------------------------------------
+TRANSAKTIONSBELEG
+Kunde: 2028288 - TRADING
+AsGa kVxhRipJH kVOoF htp zWW xhcnM
+IHTNULaI 43
+CH-1761 gCKLy
+Bern, 30.09.2026
+Dividende
+Unsere Referenz: 1185129768 
+Im Hinblick auf folgenden Titel:
+Titel
+Bezeichnung Anzahl
+ISIN: IE00B3RBWM25
+Vanguard FTSE All-World UCITS ETF U
+383
+NKN: 18575459
+SD Distributing
+Verwahrungsstelle: Swissquote Bank AG
+haben wir Ihrem Konto den folgenden Betrag gutgeschrieben:
+Kontonummer 994535764
+Ausführungsdatum 17.09.2026
+Valutadatum 30.09.2026
+Anzahl 383
+Dividende 0.543371 USD
+Betrag USD 208.11
+Wechselkurs USD / CHF 0.833400000
+Total USD 208.11
+Bitte prüfen Sie dieses Dokument und benachrichtigen Sie uns bei Unstimmigkeiten innert Monatsfrist.
+PostFinance AG, Mingerstrasse 20, 3030 Bern
+Kontaktcenter E-Trading: +41 58 448 78 00 (Mo-Fr: 08.00-18.00 Uhr)
+Formular ohne Unterschrift S.E. & O.
+MwSt n° CHE-116.302.542

@@ -779,6 +779,76 @@ public class PostfinancePDFExtractorTest
     }
 
     @Test
+    public void testDividende06()
+    {
+        var extractor = new PostfinancePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende06.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "USD");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("IE00B3RBWM25"), hasWkn(null), hasTicker(null), //
+                        hasName("Vanguard FTSE All-World UCITS ETF USD Distributing"), //
+                        hasCurrencyCode("USD"))));
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-09-30"), hasExDate("2026-09-17"), //
+                        hasShares(383.00), //
+                        hasSource("Dividende06.txt"), //
+                        hasNote("Ref.-Nr.: 1185129768"), //
+                        hasAmount("USD", 208.11), hasGrossValue("USD", 208.11), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 0.00))));
+    }
+
+    @Test
+    public void testDividende07()
+    {
+        var extractor = new PostfinancePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende07.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "USD");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("IE00B3RBWM25"), hasWkn(null), hasTicker(null), //
+                        hasName("VANGUARD FTSE ALL-WORLD UCITS ETF"), //
+                        hasCurrencyCode("USD"))));
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-09-30"), hasExDate("2026-09-17"), //
+                        hasShares(2.00), //
+                        hasSource("Dividende07.txt"), //
+                        hasNote("Ref.-Nr.: 1185612449"), //
+                        hasAmount("USD", 1.09), hasGrossValue("USD", 1.09), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 0.00))));
+    }
+
+    @Test
     public void testZahlungsverkehr01()
     {
         var extractor = new PostfinancePDFExtractor(new Client());
