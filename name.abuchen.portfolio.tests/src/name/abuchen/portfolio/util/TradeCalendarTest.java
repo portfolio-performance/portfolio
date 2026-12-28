@@ -5,6 +5,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -690,14 +691,14 @@ public class TradeCalendarTest
         assertThat(calendar.isHoliday(LocalDate.parse("2023-05-21")), is(true));
 
         // Test Indigenous People Day
-        assertThat(calendar.isHoliday(LocalDate.parse("2021-06-20")), is(true));
-        assertThat(calendar.isHoliday(LocalDate.parse("2022-06-20")), is(true));
-        assertThat(calendar.isHoliday(LocalDate.parse("2023-06-20")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2021-06-21")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2022-06-21")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2023-06-21")), is(true));
 
         // Test Saint Peter and Paul Day
-        assertThat(calendar.isHoliday(LocalDate.parse("2021-06-29")), is(true));
-        assertThat(calendar.isHoliday(LocalDate.parse("2022-06-29")), is(true));
-        assertThat(calendar.isHoliday(LocalDate.parse("2023-06-29")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2021-06-28")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2022-06-27")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2023-06-26")), is(true));
 
         // Test Virgin of Carmen Day
         assertThat(calendar.isHoliday(LocalDate.parse("2021-07-16")), is(true));
@@ -720,19 +721,19 @@ public class TradeCalendarTest
         assertThat(calendar.isHoliday(LocalDate.parse("2023-09-19")), is(true));
 
         // Test Chile Extra Day
-        assertThat(calendar.isHoliday(LocalDate.parse("2021-09-20")), is(true));
-        assertThat(calendar.isHoliday(LocalDate.parse("2022-09-20")), is(true));
-        assertThat(calendar.isHoliday(LocalDate.parse("2023-09-20")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2021-09-17")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2022-09-16")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2024-09-20")), is(true));
 
         // Test Columbus Day
-        assertThat(calendar.isHoliday(LocalDate.parse("2021-10-12")), is(true));
-        assertThat(calendar.isHoliday(LocalDate.parse("2022-10-12")), is(true));
-        assertThat(calendar.isHoliday(LocalDate.parse("2023-10-12")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2021-10-11")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2022-10-10")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2023-10-09")), is(true));
 
         // Test Reformation Day
         assertThat(calendar.isHoliday(LocalDate.parse("2021-10-31")), is(true));
         assertThat(calendar.isHoliday(LocalDate.parse("2022-10-31")), is(true));
-        assertThat(calendar.isHoliday(LocalDate.parse("2023-10-31")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2023-10-27")), is(true));
 
         // Test All Saints' Day
         assertThat(calendar.isHoliday(LocalDate.parse("2021-11-01")), is(true));
@@ -748,6 +749,71 @@ public class TradeCalendarTest
         assertThat(calendar.isHoliday(LocalDate.parse("2021-12-25")), is(true));
         assertThat(calendar.isHoliday(LocalDate.parse("2022-12-25")), is(true));
         assertThat(calendar.isHoliday(LocalDate.parse("2023-12-25")), is(true));
+    }
+
+    @Test
+    public void testTradeCalendarSSEHolidaysOnWeekdays()
+    {
+        // days without trading, Monday to Friday
+        assertThat(getHolidaysOnWeekdays("sse", 2010),
+                        is(List.of("2010-01-01", "2010-04-02", "2010-05-21", "2010-06-28", "2010-07-16", "2010-09-17",
+                                        "2010-09-20", "2010-10-11", "2010-11-01", "2010-12-08", "2010-12-31")));
+
+        assertThat(getHolidaysOnWeekdays("sse", 2017),
+                        is(List.of("2017-01-02", "2017-04-14", "2017-04-19", "2017-05-01", "2017-06-26", "2017-08-15",
+                                        "2017-09-18", "2017-09-19", "2017-10-09", "2017-10-27", "2017-11-01",
+                                        "2017-12-08", "2017-12-25")));
+
+        assertThat(getHolidaysOnWeekdays("sse", 2018),
+                        is(List.of("2018-01-01", "2018-01-16", "2018-03-30", "2018-05-01", "2018-05-21", "2018-07-02",
+                                        "2018-07-16", "2018-08-15", "2018-09-17", "2018-09-18", "2018-09-19",
+                                        "2018-10-15", "2018-11-01", "2018-11-02", "2018-12-25", "2018-12-31")));
+
+        assertThat(getHolidaysOnWeekdays("sse", 2023),
+                        is(List.of("2023-01-02", "2023-04-07", "2023-05-01", "2023-06-21", "2023-06-26", "2023-08-15",
+                                        "2023-09-18", "2023-09-19", "2023-10-09", "2023-10-27", "2023-11-01",
+                                        "2023-12-08", "2023-12-25")));
+
+        assertThat(getHolidaysOnWeekdays("sse", 2024),
+                        is(List.of("2024-01-01", "2024-03-29", "2024-05-01", "2024-05-21", "2024-06-20", "2024-07-16",
+                                        "2024-08-15", "2024-09-18", "2024-09-19", "2024-09-20", "2024-10-31",
+                                        "2024-11-01", "2024-12-25", "2024-12-31")));
+
+        assertThat(getHolidaysOnWeekdays("sse", 2025),
+                        is(List.of("2025-01-01", "2025-04-18", "2025-05-01", "2025-05-21", "2025-06-20", "2025-07-16",
+                                        "2025-08-15", "2025-09-18", "2025-09-19", "2025-10-31", "2025-12-08",
+                                        "2025-12-25", "2025-12-31")));
+
+        assertThat(getHolidaysOnWeekdays("sse", 2027),
+                        is(List.of("2027-01-01", "2027-03-26", "2027-05-21", "2027-06-21", "2027-06-28", "2027-07-16",
+                                        "2027-09-17", "2027-10-11", "2027-11-01", "2027-12-08", "2027-12-31")));
+    }
+
+    @Test
+    public void testTradeCalendarSSEBeforeChangesOfLaw()
+    {
+        var calendar = TradeCalendarManager.getInstance("sse");
+
+        // moved to Monday since 2000
+        assertThat(calendar.isHoliday(LocalDate.parse("1999-06-28")), is(false));
+        assertThat(calendar.isHoliday(LocalDate.parse("1999-06-29")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("1999-10-11")), is(false));
+        assertThat(calendar.isHoliday(LocalDate.parse("1999-10-12")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2000-06-26")), is(true));
+        assertThat(calendar.isHoliday(LocalDate.parse("2000-06-29")), is(false));
+
+        // Virgin of Carmen since 2007
+        assertThat(calendar.isHoliday(LocalDate.parse("2004-07-16")), is(false));
+
+        // Monday, January 2 since 2017
+        assertThat(calendar.isHoliday(LocalDate.parse("2012-01-02")), is(false));
+    }
+
+    private static List<String> getHolidaysOnWeekdays(String calendarCode, int year)
+    {
+        var calendar = TradeCalendarManager.getInstance(calendarCode);
+        return LocalDate.of(year, 1, 1).datesUntil(LocalDate.of(year + 1, 1, 1))
+                        .filter(d -> !calendar.isWeekend(d) && calendar.isHoliday(d)).map(LocalDate::toString).toList();
     }
 
     @Test
