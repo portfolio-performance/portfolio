@@ -51,6 +51,8 @@ import name.abuchen.portfolio.datatransfer.actions.CheckCurrenciesAction;
 import name.abuchen.portfolio.datatransfer.pdf.PDFInputFile;
 import name.abuchen.portfolio.datatransfer.pdf.PostfinancePDFExtractor;
 import name.abuchen.portfolio.datatransfer.pdf.TestCoinSearchProvider;
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
@@ -641,6 +643,49 @@ public class PostfinancePDFExtractorTest
     }
 
     @Test
+    public void testDividende01WithSecurityInCHF()
+    {
+        var security = new Security("UNILEVER DUTCH CERT", "CHF");
+        security.setIsin("NL0000009355");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new PostfinancePDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende01.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "EUR");
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2019-06-05"), hasExDate("2019-05-02"), //
+                        hasShares(60.00), //
+                        hasSource("Dividende01.txt"), //
+                        hasNote("Ref.-Nr.: 169933304"), //
+                        hasAmount("EUR", 20.93), hasGrossValue("EUR", 24.62), //
+                        hasForexGrossValue("CHF", 27.49), //
+                        hasTaxes("EUR", 3.69), hasFees("EUR", 0.00), //
+                        check(tx -> {
+                            var c = new CheckCurrenciesAction();
+                            var account = new Account();
+                            account.setCurrencyCode("EUR");
+                            var s = c.process((AccountTransaction) tx, account);
+                            assertThat(s, is(Status.OK_STATUS));
+                        }))));
+    }
+
+    @Test
     public void testDividende02()
     {
         var extractor = new PostfinancePDFExtractor(new Client());
@@ -814,6 +859,49 @@ public class PostfinancePDFExtractorTest
     }
 
     @Test
+    public void testDividende06WithSecurityInCHF()
+    {
+        var security = new Security("Vanguard FTSE All-World UCITS ETF USD Distributing", "CHF");
+        security.setIsin("IE00B3RBWM25");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new PostfinancePDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende06.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "USD");
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-09-30"), hasExDate("2026-09-17"), //
+                        hasShares(383.00), //
+                        hasSource("Dividende06.txt"), //
+                        hasNote("Ref.-Nr.: 1185129768"), //
+                        hasAmount("USD", 208.11), hasGrossValue("USD", 208.11), //
+                        hasForexGrossValue("CHF", 173.44), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 0.00), //
+                        check(tx -> {
+                            var c = new CheckCurrenciesAction();
+                            var account = new Account();
+                            account.setCurrencyCode("USD");
+                            var s = c.process((AccountTransaction) tx, account);
+                            assertThat(s, is(Status.OK_STATUS));
+                        }))));
+    }
+
+    @Test
     public void testDividende07()
     {
         var extractor = new PostfinancePDFExtractor(new Client());
@@ -846,6 +934,49 @@ public class PostfinancePDFExtractorTest
                         hasNote("Ref.-Nr.: 1185612449"), //
                         hasAmount("USD", 1.09), hasGrossValue("USD", 1.09), //
                         hasTaxes("USD", 0.00), hasFees("USD", 0.00))));
+    }
+
+    @Test
+    public void testDividende07WithSecurityInCHF()
+    {
+        var security = new Security("VANGUARD FTSE ALL-WORLD UCITS ETF", "CHF");
+        security.setIsin("IE00B3RBWM25");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new PostfinancePDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende07.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "USD");
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-09-30"), hasExDate("2026-09-17"), //
+                        hasShares(2.00), //
+                        hasSource("Dividende07.txt"), //
+                        hasNote("Ref.-Nr.: 1185612449"), //
+                        hasAmount("USD", 1.09), hasGrossValue("USD", 1.09), //
+                        hasForexGrossValue("CHF", 0.91), //
+                        hasTaxes("USD", 0.00), hasFees("USD", 0.00), //
+                        check(tx -> {
+                            var c = new CheckCurrenciesAction();
+                            var account = new Account();
+                            account.setCurrencyCode("USD");
+                            var s = c.process((AccountTransaction) tx, account);
+                            assertThat(s, is(Status.OK_STATUS));
+                        }))));
     }
 
     @Test

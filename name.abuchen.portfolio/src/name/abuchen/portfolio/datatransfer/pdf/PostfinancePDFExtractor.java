@@ -499,6 +499,25 @@ public class PostfinancePDFExtractor extends AbstractPDFExtractor
                             t.setAmount(asAmount(v.get("amount")));
                         })
 
+                        // @formatter:off
+                        // Betrag EUR 24.62
+                        // Wechselkurs EUR / CHF : 1.11652
+                        //
+                        // Betrag USD 208.11
+                        // Wechselkurs USD / CHF 0.833400000
+                        // @formatter:on
+                        .section("gross", "baseCurrency", "termCurrency", "exchangeRate").optional() //
+                        .match("^Betrag [A-Z]{3} (?<gross>[\\.'\\d]+).*$") //
+                        .match("^Wechselkurs (?<baseCurrency>[A-Z]{3}) \\/ (?<termCurrency>[A-Z]{3}) (: )?(?<exchangeRate>[\\.'\\d]+).*$") //
+                        .assign((t, v) -> {
+                            var rate = asExchangeRate(v);
+                            type.getCurrentContext().putType(rate);
+
+                            var gross = Money.of(rate.getBaseCurrency(), asAmount(v.get("gross")));
+                            var fxGross = rate.convert(rate.getTermCurrency(), gross);
+
+                            checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
+                        })
 
                         .optionalOneOf( //
                                         // @formatter:off
