@@ -191,23 +191,49 @@ public class TradeCalendarManager
         CACHE.put(tc.getCode(), tc);
 
         // see https://www.bolsadesantiago.com/mercado_horarios_feriados
+        // moving rules: https://www.feriadoschilenos.cl
+        // list of holidays with laws: https://www.feriados.cl
         tc = new TradeCalendar("sse", Messages.LabelTradeCalendarSSE, STANDARD_WEEKEND); //$NON-NLS-1$
         tc.add(fixed(NEW_YEAR, Month.JANUARY, 1));
+        // Ley 20.983
+        tc.add(fixed(NEW_YEAR_HOLIDAY, Month.JANUARY, 2).onlyIf(DayOfWeek.MONDAY).validFrom(2017));
         tc.add(easter(GOOD_FRIDAY, -2));
         tc.add(fixed(LABOUR_DAY, Month.MAY, 1));
         tc.add(fixed(CHILE_NAVY_DAY, Month.MAY, 21));
-        tc.add(fixed(INDIGENOUS_PEOPLE, Month.JUNE, 20));
-        tc.add(fixed(SAINT_PETER_PAUL, Month.JUNE, 29));
-        tc.add(fixed(VIRGIN_OF_CARMEN, Month.JULY, 16));
+        // Ley 21.357: day of the winter solstice in Chile, but June 21 in 2021
+        // (the pattern holds until 2049)
+        tc.add(fixed(INDIGENOUS_PEOPLE, Month.JUNE, 21).onlyIn(2021));
+        for (var year = 2022; year < 2050; year++)
+            tc.add(fixed(INDIGENOUS_PEOPLE, Month.JUNE, year % 4 < 2 ? 20 : 21).onlyIn(year));
+        // Ley 19.668: moved to Monday since 2000 (also Columbus Day)
+        tc.add(fixed(SAINT_PETER_PAUL, Month.JUNE, 29).validTo(1999));
+        tc.add(fixed(SAINT_PETER_PAUL, Month.JUNE, 29).validFrom(2000).moveIf(DayOfWeek.TUESDAY, -1)
+                        .moveIf(DayOfWeek.WEDNESDAY, -2).moveIf(DayOfWeek.THURSDAY, -3).moveIf(DayOfWeek.FRIDAY, 3));
+        // Ley 20.148
+        tc.add(fixed(VIRGIN_OF_CARMEN, Month.JULY, 16).validFrom(2007));
         tc.add(fixed(ASSUMPTION_DAY, Month.AUGUST, 15));
+        // Ley 20.215 (Monday 17 or Friday 20) and Ley 20.983 (Friday 17)
+        tc.add(fixed(CHILE_EXTRA, Month.SEPTEMBER, 17).onlyIf(DayOfWeek.MONDAY).validFrom(2007));
+        tc.add(fixed(CHILE_EXTRA, Month.SEPTEMBER, 17).onlyIf(DayOfWeek.FRIDAY).validFrom(2017));
         tc.add(fixed(CHILE, Month.SEPTEMBER, 18));
         tc.add(fixed(CHILE_ARMY, Month.SEPTEMBER, 19));
-        tc.add(fixed(CHILE_EXTRA, Month.SEPTEMBER, 20));
-        tc.add(fixed(COLUMBUS_DAY, Month.OCTOBER, 12));
-        tc.add(fixed(REFORMATION_DAY, Month.OCTOBER, 31));
+        tc.add(fixed(CHILE_EXTRA, Month.SEPTEMBER, 20).onlyIf(DayOfWeek.FRIDAY).validFrom(2007));
+        tc.add(fixed(COLUMBUS_DAY, Month.OCTOBER, 12).validTo(1999));
+        tc.add(fixed(COLUMBUS_DAY, Month.OCTOBER, 12).validFrom(2000).moveIf(DayOfWeek.TUESDAY, -1)
+                        .moveIf(DayOfWeek.WEDNESDAY, -2).moveIf(DayOfWeek.THURSDAY, -3).moveIf(DayOfWeek.FRIDAY, 3));
+        // Ley 20.299: moved to Friday
+        tc.add(fixed(REFORMATION_DAY, Month.OCTOBER, 31).moveIf(DayOfWeek.TUESDAY, -4).moveIf(DayOfWeek.WEDNESDAY, 2)
+                        .validFrom(2008));
         tc.add(fixed(ALL_SAINTS_DAY, Month.NOVEMBER, 1));
         tc.add(fixed(INMACULATE_CONCEPTION, Month.DECEMBER, 8));
         tc.add(fixed(FIRST_CHRISTMAS_DAY, Month.DECEMBER, 25));
+        tc.add(fixed(NEW_YEARS_EVE, Month.DECEMBER, 31)); // bank holiday
+        // one-time holidays: 2010 bicentennial, 2017 census, 2018 papal visit
+        tc.add(fixed(CHILE_EXTRA, Month.SEPTEMBER, 17).onlyIn(2010));
+        tc.add(fixed(CHILE_EXTRA, Month.SEPTEMBER, 20).onlyIn(2010));
+        tc.add(fixed(EXTRA_HOLIDAY, Month.APRIL, 19).onlyIn(2017));
+        tc.add(fixed(EXTRA_HOLIDAY, Month.JANUARY, 16).onlyIn(2018));
+        tc.add(fixed(CHILE_EXTRA, Month.SEPTEMBER, 16).onlyIn(2022));
         CACHE.put(tc.getCode(), tc);
 
         // see https://www.gov.uk/bank-holidays

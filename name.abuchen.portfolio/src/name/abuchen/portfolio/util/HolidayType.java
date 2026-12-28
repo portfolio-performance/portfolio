@@ -12,6 +12,7 @@ import java.time.temporal.ChronoField;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -456,6 +457,7 @@ import name.abuchen.portfolio.util.HebrewCalendar.HebrewDate;
     private final Set<Integer> exceptIn = new HashSet<>();
     private final List<MoveIf> moveIf = new ArrayList<>();
     private DayOfWeek moveTo = null;
+    private final Set<DayOfWeek> onlyIf = EnumSet.noneOf(DayOfWeek.class);
 
     protected HolidayType(HolidayName name)
     {
@@ -546,18 +548,25 @@ import name.abuchen.portfolio.util.HebrewCalendar.HebrewDate;
         return this;
     }
 
+    /** The holiday is only observed if it falls on this day of the week. */
+    public HolidayType onlyIf(DayOfWeek dayOfWeek)
+    {
+        onlyIf.add(dayOfWeek);
+        return this;
+    }
+
     public Collection<Holiday> getHolidays(int year)
     {
         if (!isValidYear(year))
             return Collections.emptyList();
 
         var holidays = doGetHolidays(year);
-        if (moveIf.isEmpty() && moveTo == null)
+        if (moveIf.isEmpty() && moveTo == null && onlyIf.isEmpty())
             return holidays;
 
         var answer = new ArrayList<Holiday>();
         for (var holiday : holidays)
-            if (holiday != null)
+            if (holiday != null && (onlyIf.isEmpty() || onlyIf.contains(holiday.getDate().getDayOfWeek())))
                 answer.add(applyMoves(holiday));
 
         return answer;
