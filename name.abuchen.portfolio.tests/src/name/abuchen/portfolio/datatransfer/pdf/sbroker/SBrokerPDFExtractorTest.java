@@ -771,6 +771,40 @@ public class SBrokerPDFExtractorTest
     }
 
     @Test
+    public void testWertpapierKauf20()
+    {
+        var extractor = new SBrokerPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kauf20.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("NL0011683594"), hasWkn("A2JAHJ"), hasTicker(null), //
+                        hasName("VANECK MSTR.DM DIVIDEND.UC.ETF AANDELEN OOP TOONDER O.N."), //
+                        hasCurrencyCode("EUR"))));
+
+        // check buy sell transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-11-12T12:37:39"), hasShares(150.00), //
+                        hasSource("Kauf20.txt"), //
+                        hasNote("Auftragsnummer 257592/39.00 | Limit billigst"), //
+                        hasAmount("EUR", 8588.45), hasGrossValue("EUR", 8587.50), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.95))));
+    }
+
+    @Test
     public void testWertpapierVerkauf01()
     {
         var extractor = new SBrokerPDFExtractor(new Client());
@@ -2158,6 +2192,41 @@ public class SBrokerPDFExtractorTest
                             var s = c.process((AccountTransaction) tx, account);
                             assertThat(s, is(Status.OK_STATUS));
                         }))));
+    }
+
+    @Test
+    public void testDividende19()
+    {
+        var extractor = new SBrokerPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende19.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("NL0011683594"), hasWkn("A2JAHJ"), hasTicker(null), //
+                        hasName("VANECK MSTR.DM DIVIDEND.UC.ETF AANDELEN OOP TOONDER O.N."), //
+                        hasCurrencyCode("EUR"))));
+
+        // check dividende transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-12-09"), hasExDate("2026-12-02"), //
+                        hasShares(200.00), //
+                        hasSource("Dividende19.txt"), //
+                        hasNote("Abrechnungsnr. 56342869211"), //
+                        hasAmount("EUR", 62.90), hasGrossValue("EUR", 74.00), //
+                        hasTaxes("EUR", 11.10), hasFees("EUR", 0.00))));
     }
 
     @Test

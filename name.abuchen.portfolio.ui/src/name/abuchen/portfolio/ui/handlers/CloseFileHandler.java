@@ -14,16 +14,22 @@ public class CloseFileHandler
     @CanExecute
     boolean isVisible(@Named(IServiceConstants.ACTIVE_PART) MPart activePart)
     {
-        return MenuHelper.isClientPartActive(activePart);
+        // on Unity, the enablement of menu items is only checked once at start
+        return UnityDesktopHelper.isUnity() || isCloseable(activePart);
     }
 
     @Execute
     public void execute(@Optional @Named(IServiceConstants.ACTIVE_PART) MPart activePart, EPartService partService)
     {
-        if (!MenuHelper.getActiveClientInput(activePart).isPresent())
+        if (!isCloseable(activePart))
             return;
 
         if (partService.savePart(activePart, true))
             partService.hidePart(activePart);
+    }
+
+    private boolean isCloseable(MPart part)
+    {
+        return part != null && part.isCloseable();
     }
 }

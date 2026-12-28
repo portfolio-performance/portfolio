@@ -33,6 +33,7 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
         addBankIdentifier("Sparkasse");
         addBankIdentifier("Stadtsparkasse");
         addBankIdentifier("Kreissparkasse");
+        addBankIdentifier("BIC BELADEBEXXX");
 
         addBuySellTransaction();
         addDividendTransaction();

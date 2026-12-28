@@ -198,8 +198,8 @@ public class SimpelPDFExtractor extends AbstractPDFExtractor
                         // @formatter:off
                         // abgeführte Kapitalertragssteuer: 31.61 €
                         // @formatter:on
-                        .section("tax", "curreny").optional() //
-                        .match("^abgef.hrte Kapitalertragssteuer: (?<tax>[\\.'\\d]+) (?<curreny>\\p{Sc})$") //
+                        .section("tax", "currency").optional() //
+                        .match("^abgef.hrte Kapitalertragssteuer: (?<tax>[\\.'\\d]+) (?<currency>\\p{Sc})$") //
                         .assign((t, v) -> processTaxEntries(t, v, type))
 
                         // @formatter:off

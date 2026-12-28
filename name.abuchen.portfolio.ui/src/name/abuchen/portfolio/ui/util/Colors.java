@@ -304,6 +304,15 @@ public final class Colors
         return luminance > 0.55 ? BLACK : WHITE;
     }
 
+    /**
+     * Returns the color adjusted to stand out against the background of the
+     * current theme, see {@link ColorConversion#ensureVisible(RGB, RGB)}.
+     */
+    public static RGB ensureVisible(RGB color)
+    {
+        return ColorConversion.ensureVisible(color, theme().defaultBackground().getRGB());
+    }
+
     public static Color brighter(Color base)
     {
         return getColor(ColorConversion.brighter(base.getRGB()));

@@ -140,6 +140,7 @@ public class PDFImportAssistant
         extractors.add(new SBrokerPDFExtractor(client));
         extractors.add(new ScalableCapitalPDFExtractor(client));
         extractors.add(new SchelhammerCapitalBankAG(client));
+        extractors.add(new SchoellerbankPDFExtractor(client));
         extractors.add(new SchwabPDFExtractor(client));
         extractors.add(new ScorePriorityIncPDFExtractor(client));
         extractors.add(new ScotiaCapitalIncPDFExtractor(client));
@@ -175,6 +176,7 @@ public class PDFImportAssistant
         extractors.add(new WirBankPDFExtractor(client));
         extractors.add(new WitheBoxGmbHPDFExtractor(client));
         extractors.add(new WeberbankPDFExtractor(client));
+        extractors.add(new WuestenrotBankAGPDFExtractor(client));
         extractors.add(new ZuercherKantonalbankPDFExtractor(client));
     }
 

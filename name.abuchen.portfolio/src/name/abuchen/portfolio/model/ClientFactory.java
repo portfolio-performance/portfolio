@@ -422,9 +422,6 @@ public class ClientFactory
                 if (secret == null)
                     throw new IOException(Messages.MsgPasswordMissing);
 
-                // save secret key for next save
-                client.setSecret(secret);
-
                 // write signature
                 output.write(SIGNATURE);
 
@@ -459,6 +456,14 @@ public class ClientFactory
                         body.save(client, zipout);
                         zipout.closeEntry();
                     }
+                }
+
+                // a plain save must not undo an overlapping "save as"
+                if (password != null)
+                {
+                    // only now: if writing fails, the next save must use the
+                    // previous password
+                    client.setSecret(secret);
                 }
             }
             catch (GeneralSecurityException e)
@@ -691,7 +696,8 @@ public class ClientFactory
         if (flags.contains(SaveFlag.ENCRYPTED) && client.getSecret() == null)
             throw new IOException(Messages.MsgPasswordMissing);
 
-        writeFile(client, file, null, flags, true);
+        // keep the flags: autosave can overlap with "save as"
+        writeFile(client, file, null, flags, false);
     }
 
     public static void saveAs(final Client client, final File file, char[] password, Set<SaveFlag> flags)
