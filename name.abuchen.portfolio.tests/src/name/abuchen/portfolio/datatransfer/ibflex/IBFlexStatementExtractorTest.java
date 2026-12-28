@@ -345,6 +345,13 @@ public class IBFlexStatementExtractorTest
         assertThat(transaction1.getUnitSum(Unit.Type.TAX), is(Money.of("CAD", Values.Amount.factorize(0.00))));
         assertThat(transaction1.getUnitSum(Unit.Type.FEE), is(Money.of("CAD", Values.Amount.factorize(0.00))));
 
+        // deliveries of exchanges and splits are not supported
+        var failures = results.stream().filter(TransactionItem.class::isInstance).skip(7)
+                        .map(Item::getFailureMessage).toList();
+        assertThat(failures, is(List.of(Messages.MsgErrorTransactionTypeNotSupportedOrRequired,
+                        Messages.MsgErrorTransactionTypeNotSupportedOrRequired,
+                        Messages.MsgErrorTransactionSplitUnsupported, Messages.MsgErrorTransactionSplitUnsupported)));
+
         // check 1st buy sell transaction
         BuySellEntry entry = (BuySellEntry) results.stream().filter(BuySellEntryItem.class::isInstance).findFirst()
                         .orElseThrow(IllegalArgumentException::new).getSubject();

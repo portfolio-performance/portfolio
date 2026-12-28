@@ -862,9 +862,40 @@ public class IBFlexStatementExtractor implements Extractor
 
                 portfolioTransaction.setMonetaryAmount(proceeds);
 
-                addItem(portfolioTransaction);
+                String failureMessage = null;
+                if (element.getAttribute("description").contains(" SPLIT "))
+                    failureMessage = Messages.MsgErrorTransactionSplitUnsupported;
+                else if (portfolioTransaction.getType() == PortfolioTransaction.Type.DELIVERY_INBOUND
+                                || isExchangedForOtherSecurity(element))
+                    failureMessage = Messages.MsgErrorTransactionTypeNotSupportedOrRequired;
+
+                addItem(portfolioTransaction).setFailureMessage(failureMessage);
             }
         };
+
+        // without an inbound counterpart, the security is written off as worthless
+        private boolean isExchangedForOtherSecurity(Element element)
+        {
+            var action = getCorporateActionKey(element);
+
+            for (var node = element.getParentNode().getFirstChild(); node != null; node = node.getNextSibling())
+            {
+                if (node instanceof Element other && "CorporateAction".equals(other.getTagName())
+                                && action.equals(getCorporateActionKey(other))
+                                && Double.parseDouble(other.getAttribute("quantity")) > 0)
+                    return true;
+            }
+
+            return false;
+        }
+
+        // both sides only differ in the security in parentheses at the end
+        private String getCorporateActionKey(Element element)
+        {
+            var description = element.getAttribute("description");
+            return element.getAttribute("dateTime")
+                            + description.replaceFirst(" \\((?:[^()]++|\\([^()]*\\))*\\)$", "");
+        }
 
         /**
          * Constructs a Sales Tax Transaction Item based on the information provided in the XML element.
