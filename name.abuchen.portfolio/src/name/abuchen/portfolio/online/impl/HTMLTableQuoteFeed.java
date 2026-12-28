@@ -18,6 +18,7 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoField;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -169,6 +170,9 @@ public class HTMLTableQuoteFeed implements QuoteFeed
 
     protected static class DateColumn extends Column
     {
+        // Only split before a clock time. Dates can contain spaces and slashes themselves.
+        private static final Pattern TIME_SEPARATOR = Pattern.compile("(?:\\h*/\\h*|\\h+|T)(?=\\d{1,2}:)"); //$NON-NLS-1$
+
         private DateTimeFormatter[] formatters;
 
         @SuppressWarnings("nls")
@@ -209,11 +213,19 @@ public class HTMLTableQuoteFeed implements QuoteFeed
         void setValue(Element value, ExtractedPrice price, String languageHint) throws ParseException
         {
             String text = TextUtil.trim(value.text());
+            var parts = TIME_SEPARATOR.split(text, 2);
             for (int ii = 0; ii < formatters.length; ii++)
             {
                 try
                 {
-                    LocalDate date = LocalDate.parse(text, formatters[ii]);
+                    LocalDate date = LocalDate.parse(parts[0], formatters[ii]);
+                    if (parts.length == 2)
+                    {
+                        var clock = parts[1];
+                        var time = LocalTime.parse(clock.indexOf(':') == 1 ? '0' + clock : clock);
+                        if (price.getTime() == null)
+                            price.setTime(time);
+                    }
                     price.setDate(date);
                     return;
                 }
@@ -577,21 +589,9 @@ public class HTMLTableQuoteFeed implements QuoteFeed
             return Collections.emptyList();
         }
 
-        // sort by date and, if available, by time
-
-        Collections.sort(prices, (r, l) -> {
-            int compare = l.getDate().compareTo(r.getDate());
-            if (compare != 0)
-                return compare;
-
-            if (r.getTime() == null || l.getTime() == null)
-                return 0;
-
-            return l.getTime().compareTo(r.getTime());
-        });
-
-        // remove the duplicates with the same date (keep the one with the
-        // oldest time)
+        // Keep the latest timed quote for each date, or the first row if none has a time.
+        prices.sort(Comparator.comparing(ExtractedPrice::getDate, Comparator.reverseOrder())
+                        .thenComparing(ExtractedPrice::getTime, Comparator.nullsLast(Comparator.reverseOrder())));
 
         List<LatestSecurityPrice> answer = new ArrayList<>(prices.size());
 

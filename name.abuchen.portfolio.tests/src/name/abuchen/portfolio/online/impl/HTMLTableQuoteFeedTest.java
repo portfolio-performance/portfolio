@@ -44,6 +44,108 @@ public class HTMLTableQuoteFeedTest
     }
 
     @Test
+    public void testCombinedDateAndTime()
+    {
+        var data = new HTMLTableQuoteFeed().getHistoricalQuotes("""
+                        <html lang="de"><table>
+                        <thead><tr><th>Datum/Zeit</th><th>Kurs</th></tr></thead>
+                        <tbody>
+                        <tr><td>26.11.26&nbsp;09:20:10</td><td>12,00</td></tr>
+                        <tr><td>26.11.26&nbsp;09:20:45</td><td>13,35</td></tr>
+                        <tr><td>23.12.26 21:30</td><td>14,00</td></tr>
+                        <tr><td>24.12.26 / 21:30</td><td>15,00</td></tr>
+                        <tr><td>2026-12-25T16:00:00</td><td>16,00</td></tr>
+                        </tbody></table></html>
+                        """);
+
+        assertThat(data.getErrors().size(), is(0));
+        var prices = data.getLatestPrices();
+        assertThat(prices.size(), is(4));
+        prices.sort(new SecurityPrice.ByDate());
+        assertThat(prices.get(0).getDate(), is(LocalDate.of(2026, 11, 26)));
+        assertThat(prices.get(0).getValue(), is(Values.Quote.factorize(13.35)));
+        assertThat(prices.get(1).getDate(), is(LocalDate.of(2026, 12, 23)));
+        assertThat(prices.get(2).getDate(), is(LocalDate.of(2026, 12, 24)));
+        assertThat(prices.get(3).getDate(), is(LocalDate.of(2026, 12, 25)));
+    }
+
+    @Test
+    public void testSingleDigitHourInDateCell()
+    {
+        var data = new HTMLTableQuoteFeed().getHistoricalQuotes("""
+                        <table>
+                        <thead><tr><th>Date</th><th>Price</th></tr></thead>
+                        <tbody>
+                        <tr><td>23.12.26 9:30</td><td>10</td></tr>
+                        <tr><td>23.12.26 / 9:30:05</td><td>12</td></tr>
+                        <tr><td>23.12.26 09:30:01</td><td>11</td></tr>
+                        </tbody></table>
+                        """);
+
+        assertThat(data.getErrors().size(), is(0));
+        assertThat(data.getLatestPrices().size(), is(1));
+        assertThat(data.getLatestPrices().get(0).getValue(), is(Values.Quote.factorize(12)));
+    }
+
+    @Test
+    public void testMixedTimedAndUntimedRows()
+    {
+        var data = new HTMLTableQuoteFeed().getHistoricalQuotes("""
+                        <table>
+                        <thead><tr><th>Date</th><th>Price</th></tr></thead>
+                        <tbody>
+                        <tr><td>23.12.26 09:00</td><td>10</td></tr>
+                        <tr><td>23.12.26</td><td>11</td></tr>
+                        <tr><td>23.12.26 11:00</td><td>12</td></tr>
+                        <tr><td>24.12.26</td><td>13</td></tr>
+                        <tr><td>24.12.26</td><td>14</td></tr>
+                        </tbody></table>
+                        """);
+
+        assertThat(data.getErrors().size(), is(0));
+        var prices = data.getLatestPrices();
+        assertThat(prices.size(), is(2));
+        assertThat(prices.get(0).getValue(), is(Values.Quote.factorize(13)));
+        assertThat(prices.get(1).getValue(), is(Values.Quote.factorize(12)));
+    }
+
+    @Test
+    public void testSeparateTimeColumnTakesPrecedence()
+    {
+        var data = new HTMLTableQuoteFeed().getHistoricalQuotes("""
+                        <table>
+                        <thead><tr><th>Zeit</th><th>Datum Zeit</th><th>Kurs</th></tr></thead>
+                        <tbody>
+                        <tr><td>10:00</td><td>23.12.26 21:30</td><td>12,00</td></tr>
+                        <tr><td>11:00</td><td>23.12.26 09:00</td><td>15,00</td></tr>
+                        </tbody></table>
+                        """);
+
+        assertThat(data.getErrors().size(), is(0));
+        assertThat(data.getLatestPrices().size(), is(1));
+        assertThat(data.getLatestPrices().get(0).getValue(), is(Values.Quote.factorize(15)));
+    }
+
+    @Test
+    public void testInvalidTimeDoesNotTurnIntoADateOnlyQuote()
+    {
+        var data = new HTMLTableQuoteFeed().getHistoricalQuotes("""
+                        <table>
+                        <thead><tr><th>Date</th><th>Price</th></tr></thead>
+                        <tbody>
+                        <tr><td>2026-12-23 25:91</td><td>12.00</td></tr>
+                        <tr><td>2026-12-23 9:60</td><td>12.00</td></tr>
+                        <tr><td>2026-12-23 24:00</td><td>12.00</td></tr>
+                        <tr><td>2026-12-24</td><td>15.00</td></tr>
+                        </tbody></table>
+                        """);
+
+        assertThat(data.getErrors().size(), is(3));
+        assertThat(data.getLatestPrices().size(), is(1));
+        assertThat(data.getLatestPrices().get(0).getDate(), is(LocalDate.of(2026, 12, 24)));
+    }
+
+    @Test
     public void testGetLatestQuote()
     {
         HTMLTableQuoteFeed feed = new HTMLTableQuoteFeed()
