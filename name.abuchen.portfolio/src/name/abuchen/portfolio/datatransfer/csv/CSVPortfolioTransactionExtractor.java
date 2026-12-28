@@ -104,6 +104,10 @@ import name.abuchen.portfolio.money.Money;
             throw new ParseException(MessageFormat.format(Messages.CSVImportMissingField, Messages.CSVColumn_Date), 0);
 
         var shares = getShares(FieldCode.SHARES, rawValues, field2column);
+        if (shares == null)
+            throw new ParseException(MessageFormat.format(Messages.CSVImportMissingField, Messages.CSVColumn_Shares),
+                            0);
+
         var fees = getAmount(FieldCode.FEES, rawValues, field2column);
         var taxes = getAmount(FieldCode.TAXES, rawValues, field2column);
         var note = getText(FieldCode.NOTE, rawValues, field2column);

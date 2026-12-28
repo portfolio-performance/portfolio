@@ -11,6 +11,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.securityTransfer;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.withFailureMessage;
 import static name.abuchen.portfolio.datatransfer.csv.CSVExtractorTestUtil.buildField2Column;
+import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.hasItem;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
@@ -18,6 +19,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.collection.IsEmptyCollection.empty;
 
 import java.math.BigDecimal;
+import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -431,6 +433,28 @@ public class CSVPortfolioTransactionExtractorTest
         assertThat(entry.getPortfolioTransaction().getMonetaryAmount(),
                         is(Money.of("EUR", Values.Amount.factorize(99.97))));
         assertThat(entry.getPortfolioTransaction().getShares(), is(Values.Share.factorize(1.978)));
+    }
+
+    @Test
+    public void testThatSharesAreRequired()
+    {
+        var client = new Client();
+        var security = new Security();
+        security.setTickerSymbol("SAP.DE");
+        client.addSecurity(security);
+
+        var extractor = new CSVPortfolioTransactionExtractor(client);
+
+        var errors = new ArrayList<Exception>();
+        var results = extractor.extract(0,
+                        Arrays.<String[]>asList(new String[] { "2013-01-02", "", "DE0007164600", "SAP", "", "SAP SE",
+                                        "100", "EUR", "", "", "", "", "", "", "BUY", "Notiz" }),
+                        buildField2Column(extractor), errors);
+
+        assertThat(results, empty());
+        assertThat(errors.size(), is(1));
+        assertThat(errors.get(0).getMessage(), containsString(
+                        MessageFormat.format(Messages.CSVImportMissingField, Messages.CSVColumn_Shares)));
     }
 
     @Test
