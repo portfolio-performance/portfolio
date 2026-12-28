@@ -1801,8 +1801,8 @@ public class FinTechGroupBankPDFExtractorTest
 
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(2L));
-        assertThat(countBuySell(results), is(2L));
-        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(2L));
         assertThat(countAccountTransfers(results), is(0L));
         assertThat(countItemsWithFailureMessage(results), is(0L));
         assertThat(countSkippedItems(results), is(0L));
@@ -1820,16 +1820,16 @@ public class FinTechGroupBankPDFExtractorTest
                         hasName("C-IBO.E.L.S.D.O.T.U.ETF I"), //
                         hasCurrencyCode("EUR"))));
 
-        // check buy sell transaction
-        assertThat(results, hasItem(sale( //
-                        hasDate("2020-09-18T00:00"), hasShares(310.00), //
+        // check delivery outbound (Auslieferung) transaction
+        assertThat(results, hasItem(outboundDelivery( //
+                        hasDate("2020-09-18"), hasShares(310.00), //
                         hasSource("FinTechWertpapierAusgang06.txt"), //
                         hasNote("Transaktion-Nr.: 9876543211"), //
                         hasAmount("EUR", 0.00), hasGrossValue("EUR", 0.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
-        assertThat(results, hasItem(sale( //
-                        hasDate("2020-09-18T00:00"), hasShares(118.00), //
+        assertThat(results, hasItem(outboundDelivery( //
+                        hasDate("2020-09-18"), hasShares(118.00), //
                         hasSource("FinTechWertpapierAusgang06.txt"), //
                         hasNote("Transaktion-Nr.: 9876543210"), //
                         hasAmount("EUR", 0.00), hasGrossValue("EUR", 0.00), //

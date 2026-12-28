@@ -2431,7 +2431,24 @@ public class FinTechGroupBankPDFExtractor extends AbstractPDFExtractor
                                                         .match("^[\\s]*(?<note2>[\\d]+).*$") //
                                                         .assign((t, v) -> t.setNote(trim(v.get("note1")) + " " + v.get("note2"))))
 
-                        .wrap(BuySellEntryItem::new);
+                        .wrap(t -> {
+                            var tx = t.getPortfolioTransaction();
+
+                            // Securities withdrawn without a value are transferred, not sold
+                            if (tx.getCurrencyCode() != null && tx.getAmount() == 0)
+                            {
+                                var delivery = new PortfolioTransaction(PortfolioTransaction.Type.DELIVERY_OUTBOUND);
+                                delivery.setDateTime(tx.getDateTime());
+                                delivery.setSecurity(tx.getSecurity());
+                                delivery.setShares(tx.getShares());
+                                delivery.setMonetaryAmount(tx.getMonetaryAmount());
+                                delivery.setNote(tx.getNote());
+
+                                return new TransactionItem(delivery);
+                            }
+
+                            return new BuySellEntryItem(t);
+                        });
 
         addTaxesSectionsTransaction(pdfTransaction, type);
         addFeesSectionsTransaction(pdfTransaction, type);
