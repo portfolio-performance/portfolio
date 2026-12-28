@@ -1,0 +1,100 @@
+PDFBox Version: 3.0.8
+Portfolio Performance Version: 0.91.0
+System: win32 | x86_64 | 21.0.5+11-LTS | Azul Systems, Inc.
+-----------------------------------------
+Sparkasse Oberösterreich Bank AG Promenade 11-13 T 0043(0)5 0100 20320 Firmensitz: Linz
+4020 Linz F 0043(0)5 0100 940000 Landesgericht Linz
+www.sparkasse-ooe.at  UID: ATU23279707, FN 78633 m
+Seite 1/2   BIC: ASPKAT2LXXX
+ERTRAGS- UND TILGUNGSBELEG WERTPAPIERDEPOT
+56696-865572
+ 
+lautend auf JduuvC iuaSh
+duefrECMS 00, 4040 Linz
+Herr 000/0000/0000/A
+EJRzNX hlIlN
+zfbotOddx 00
+4040 Linz
+Steuerbelastung
+ 
+ISIN: IE00B4L5Y983 ISHSIII-CORE MSCI WORLD U.ETF
+REGISTERED SHS USD (ACC) O.N.
+Verwahrungsart: Wertpapierrechnung
+Loco: FRANKFURT
+Menge/Währung: 10 STK
+Extag: 09.01.2025
+ Beträge in Fremdwährung Beträge in EUR
+KESt I pro Stück 0,27 USD -2,70 -2,62 
+ 
+Netto USD -2,70 -2,62
+KESt II pro Stück 0,0293 USD -0,29 -0,28 
+ 
+Lastschrift -2,90
+Devisenkurs Kunde USD / EUR vom 10.01.2025 1,0351
+Mitte   1,0297
+Durchschnittlicher Anschaffungskurs 79,286 EUR
+Durchschnittlicher Anschaffungskurs neu 80,788 EUR
+KESt (EU-QuSt) auf ausschüttungsgleiche Erträge laut Meldung der Fondsgesellschaft an die OeKB.
+Wir haben Ihr Konto 72570-643233 mit oben genanntem Betrag mit Valuta 10.01.2025 belastet.
+Vorbehaltlich Eingang bzw. nachträgliche Storni/Umbuchungen seitens Lagerstelle/Partner.
+Die ausgewiesene Kapitalertragsteuer wird an das Finanzamt Linz, (FA 46), Bahnhofplatz 7, 4020 Linz
+abgeführt.
+Kosten im Detail
+Die angegebenen Kosten und Gebühren wurden anhand des Abrechnungskurses berechnet.
+Die %-Werte beziehen sich auf den errechneten Kurswert von 0,00 Euro.
+ 
+Aufgrund der Rundungsregeln sind geringfügige Abweichungen zwischen absoluten Beträgen und
+Prozentwerten möglich.
+ 
+Sparkasse Oberösterreich Bank AG Promenade 11-13 T 0043(0)5 0100 20320 Firmensitz: Linz
+4020 Linz F 0043(0)5 0100 940000 Landesgericht Linz
+www.sparkasse-ooe.at  UID: ATU23279707, FN 78633 m
+Seite 2/2   BIC: ASPKAT2LXXX
+ERTRAGS- UND TILGUNGSBELEG WERTPAPIERDEPOT
+61543-884710
+ 
+lautend auf PxLSxt mVUUo
+joefIkkPg 00, 4040 Linz
+(1) Dienstleistungskosten dieser Transaktion
+ 
+Summe der Dienstleistungskosten
+ 
+Für diese Transaktion fielen keine Dienstleistungskosten an.
+ 
+Zuwendungen
+ 
+Unser Institut erhielt für diese Transaktion keine einmaligen Zuwendungen für dieses Wertpapier.
+ 
+(2) Produktkosten dieser Transaktion
+ 
+Für diese Transaktion fielen keine produktbezogenen Kosten der EmittentIn an.
+ 
+(3) Summe der Kosten dieser Transaktion
+ 
+Für diese Transaktion sind keine Kosten angefallen.
+ 
+Begriffserklärung
+ 
+(1) Dienstleistungskosten können beispielsweise bei Kauf, Verkauf oder Lagerung eines Wertpapiers anfallen.
+Der Begriff eigene Kosten umfasst alle Kosten, die bei Ihrer Bank anfallen, z. B. für die Ausführung der Order
+oder die Umrechnung von einer Fremdwährung in Euro.
+Mit fremden Kosten sind alle Kosten gemeint, die außerhalb Ihrer Bank anfallen, also z. B. Handelsgebühren an
+der Börse.
+Zuwendungen sind Zahlungen Dritter an Ihre Bank (wie z. B. Bestandsprovisionen). Die Sparkassen Gruppe
+verwendet diese für qualitätsverbessernde Maßnahmen im Wertpapierbereich.
+ 
+(2) Produktkosten sind die Kosten einer EmittentIn, die z. B. für die Entwicklung oder Vermarktung eines
+Wertpapieres bereits in den Kaufpreis eingerechnet wurden. Diese Kosten fallen beim Kauf oder Verkauf eines
+Wertpapieres nicht extra an, sind aber zur Transparenz am Kostenausweis angeführt.
+ 
+ 
+Für Rückfragen steht Ihnen Herr sASFr Följwle, Sparkasse Oberösterreich Fil. Promenade/P, unter der
+Telefonnummer +43 5 0100-45642 gerne zur Verfügung.
+ 
+Freundliche Grüße
+ 
+Sparkasse Oberösterreich Bank AG
+ 
+Linz, am 10.01.2025
+ 
+Dieses Dokument wurde automatisch erstellt und von der Bank nicht unterzeichnet.
