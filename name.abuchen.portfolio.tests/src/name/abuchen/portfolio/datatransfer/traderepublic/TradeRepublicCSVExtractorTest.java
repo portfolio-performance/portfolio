@@ -154,7 +154,7 @@ public class TradeRepublicCSVExtractorTest
                         hasAmount("EUR", 100.00), hasGrossValue("EUR", 100.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
-        // Apr. 2024 bond BUY 2023-12-15: 20 shares @ 0.9895, amount=-19.79, fee=-1.00
+        // Apr. 2024 bond BUY 2023-12-15: 20.00 nominal @ 0.9895, amount=-19.79, fee=-1.00
         // PP amount = abs(-19.79 + -1.00) = 20.79
         // grossValue = 20.79 - 1.00 = 19.79
         assertThat(results, hasItem(security( //
@@ -163,7 +163,7 @@ public class TradeRepublicCSVExtractorTest
                         hasCurrencyCode("EUR"))));
 
         assertThat(results, hasItem(purchase( //
-                        hasDate("2023-12-15"), hasShares(20.00), //
+                        hasDate("2023-12-15"), hasShares(0.20), //
                         hasSource(filename), //
                         hasNote("BUY DE0001141794"), //
                         hasAmount("EUR", 20.79), hasGrossValue("EUR", 19.79), //
@@ -247,10 +247,10 @@ public class TradeRepublicCSVExtractorTest
                         hasAmount("EUR", 3.43), hasGrossValue("EUR", 4.77), //
                         hasTaxes("EUR", 1.34), hasFees("EUR", 0.00))));
 
-        // Mai 2024 bond INTEREST_PAYMENT 2024-05-15: 20.04 shares, amount=0.28, tax=-0.07
+        // Mai 2024 bond INTEREST_PAYMENT 2024-05-15: 20.04 nominal, amount=0.28, tax=-0.07
         // Bond interest with security -> DIVIDENDS (INTEREST cannot have security)
         assertThat(results, hasItem(dividend( //
-                        hasDate("2024-05-15"), hasShares(20.04), //
+                        hasDate("2024-05-15"), hasShares(0.2004), //
                         hasSource(filename), //
                         hasAmount("EUR", 0.21), hasGrossValue("EUR", 0.28), //
                         hasTaxes("EUR", 0.07), hasFees("EUR", 0.00))));
@@ -299,10 +299,10 @@ public class TradeRepublicCSVExtractorTest
                         hasAmount("EUR", 200.00), hasGrossValue("EUR", 200.00), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
 
-        // CASH/FINAL_MATURITY for Apr. 2024 bond 2024-04-05: 20.21 shares, amount=20.21
+        // CASH/FINAL_MATURITY for Apr. 2024 bond 2024-04-05: 20.21 nominal, amount=20.21
         // PP amount = abs(20.21) = 20.21 (SELL)
         assertThat(results, hasItem(sale( //
-                        hasDate("2024-04-05"), hasShares(20.21), //
+                        hasDate("2024-04-05"), hasShares(0.2021), //
                         hasSource(filename), //
                         hasAmount("EUR", 20.21), hasGrossValue("EUR", 20.21), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));

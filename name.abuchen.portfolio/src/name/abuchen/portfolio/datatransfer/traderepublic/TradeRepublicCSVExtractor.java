@@ -1000,6 +1000,13 @@ public class TradeRepublicCSVExtractor implements Extractor
         var sharesStr = getField(csvRecord, "shares");
         if (sharesStr.isEmpty())
             return 0;
+
+        // bonds are quoted in percent, the export contains their nominal
+        if ("BOND".equals(getField(csvRecord, "asset_class")))
+            return new BigDecimal(sharesStr).abs().movePointLeft(2) //
+                            .multiply(BigDecimal.valueOf(Values.Share.factor())) //
+                            .setScale(0, RoundingMode.HALF_UP).longValue();
+
         return Math.abs(Math.round(Double.parseDouble(sharesStr) * Values.Share.factor()));
     }
 
