@@ -38,12 +38,14 @@ public class ErsteBankPDFExtractor extends AbstractPDFExtractor
         addBankIdentifier("www.sparkasse.at");
         addBankIdentifier("www.erstebank.at");
         addBankIdentifier("www.kspk.at");
+        addBankIdentifier("www.sparkasse-ooe.at");
 
         addBuySellTransaction_DocFormat01();
         addBuySellTransaction_DocFormat02();
         addSummaryStatementBuySellTransaction();
         addDividendeTransaction_DocFormat01();
         addDividendeTransaction_DocFormat02();
+        addTaxesTransaction();
         addCertificateOfLostAdjustmentTransaction();
     }
 
@@ -936,6 +938,106 @@ public class ErsteBankPDFExtractor extends AbstractPDFExtractor
 
         addTaxesSectionsTransaction(pdfTransaction, type);
         addFeesSectionsTransaction(pdfTransaction, type);
+    }
+
+    private void addTaxesTransaction()
+    {
+        final var type = new DocumentType("Steuerbelastung");
+        this.addDocumentTyp(type);
+
+        var pdfTransaction = new Transaction<AccountTransaction>();
+
+        var firstRelevantLine = new Block("^[\\s]*Steuerbelastung[\\s]*$");
+        type.addBlock(firstRelevantLine);
+        firstRelevantLine.set(pdfTransaction);
+
+        pdfTransaction //
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAXES))
+
+                        .oneOf( //
+                                        // @formatter:off
+                                        // ISIN: IE00B4L5Y983 ISHSIII-CORE MSCI WORLD U.ETF
+                                        // REGISTERED SHS USD (ACC) O.N.
+                                        // KESt I pro Stück 0,27 USD -2,70 -2,62
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("isin", "name", "nameContinued", "currency") //
+                                                        .match("^ISIN: (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) (?<name>.*)$") //
+                                                        .match("^(?<nameContinued>.*)$") //
+                                                        .match("^KESt [I]{1,3} pro Stück [\\.,\\d]+[\\s]{1,}(?<currency>[A-Z]{3}).*$") //
+                                                        .assign((t, v) -> {
+                                                            v.put("nameContinued", trim(v.get("nameContinued")));
+
+                                                            t.setSecurity(getOrCreateSecurity(v));
+                                                        }),
+                                        // @formatter:off
+                                        // I S I N :    D E 0 0  0 A 2 N 8 1 2 7              BI T  G L O B A L I N T E R N E T  LE A D E R S  3 0
+                                        //                               INHABER-ANTEILE R - I
+                                        // KESt II pro Stück 17,7061  EUR                                                     -70,82
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("isin", "name", "nameContinued", "currency") //
+                                                        .match("^I S I N :[\\s]{1,}(?<isin>(?:[A-Z][\\s]*){2}(?:[A-Z0-9][\\s]*){9}[0-9])[\\s]{2,}(?<name>.*)$") //
+                                                        .match("^(?<nameContinued>.*)$") //
+                                                        .match("^KESt [I]{1,3} pro Stück [\\.,\\d]+[\\s]{1,}(?<currency>[A-Z]{3}).*$") //
+                                                        .assign((t, v) -> {
+                                                            v.put("isin", stripBlanks(v.get("isin")));
+                                                            v.put("name", stripBlanks(v.get("name")));
+                                                            v.put("nameContinued", trim(v.get("nameContinued")));
+
+                                                            t.setSecurity(getOrCreateSecurity(v));
+                                                        }))
+
+                        // @formatter:off
+                        // Wir haben Ihr Konto 72570-643233 mit oben genanntem Betrag mit Valuta 10.01.2025 belastet.
+                        // Wir haben Ihr Konto 91720-850023 mit oben genanntem Betrag mit Valuta 19.07.2021
+                        // @formatter:on
+                        .section("date") //
+                        .match("^Wir haben Ihr Konto .* mit Valuta (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                        .assign((t, v) -> t.setDateTime(asDate(v.get("date"))))
+
+                        // @formatter:off
+                        //  Beträge in Fremdwährung Beträge in EUR
+                        // Lastschrift -2,90
+                        //
+                        //                                                                            Beträge in EUR
+                        // Lastschrift                                                                        -70,82
+                        // @formatter:on
+                        .section("currency", "amount") //
+                        .match("^.* Beträge in (?<currency>[A-Z]{3})[\\s]*$") //
+                        .match("^Lastschrift[\\s]{1,}\\-(?<amount>[\\.,\\d]+)[\\s]*$") //
+                        .assign((t, v) -> {
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
+                            t.setAmount(asAmount(v.get("amount")));
+                        })
+
+                        // The amounts in EUR are calculated with the middle rate
+                        // @formatter:off
+                        // Devisenkurs Kunde USD / EUR vom 10.01.2025 1,0351
+                        // Mitte   1,0297
+                        // @formatter:on
+                        .section("termCurrency", "baseCurrency", "exchangeRate").optional() //
+                        .match("^Devisenkurs Kunde (?<termCurrency>[A-Z]{3}) \\/ (?<baseCurrency>[A-Z]{3}) vom .*$") //
+                        .match("^Mitte[\\s]{1,}(?<exchangeRate>[\\.,\\d]+)[\\s]*$") //
+                        .assign((t, v) -> {
+                            var rate = asExchangeRate(v);
+                            type.getCurrentContext().putType(rate);
+
+                            var gross = t.getMonetaryAmount();
+                            var fxGross = rate.convert(rate.getTermCurrency(), gross);
+
+                            checkAndSetGrossUnit(gross, fxGross, t, type.getCurrentContext());
+                        })
+
+                        // @formatter:off
+                        // KESt (EU-QuSt) auf ausschüttungsgleiche Erträge laut Meldung der Fondsgesellschaft an die OeKB.
+                        // @formatter:on
+                        .section().optional() //
+                        .find("KESt .* auf ausschüttungsgleiche Erträge .*") //
+                        .assign((t, v) -> t.setNote("Ausschüttungsgleiche Erträge"))
+
+                        .wrap(TransactionItem::new);
     }
 
     private void addCertificateOfLostAdjustmentTransaction()
