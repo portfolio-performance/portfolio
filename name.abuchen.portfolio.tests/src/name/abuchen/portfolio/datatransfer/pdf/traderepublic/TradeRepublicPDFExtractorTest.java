@@ -10124,6 +10124,77 @@ public class TradeRepublicPDFExtractorTest
     }
 
     @Test
+    public void testDividende34()
+    {
+        var extractor = new TradeRepublicPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende34.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("IE0005AJA0P1"), hasWkn(null), hasTicker(null), //
+                        hasName("Global Quality Dividends USD (Dist)"), //
+                        hasCurrencyCode("USD"))));
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-12-18"), hasExDate("2026-12-10"), //
+                        hasShares(1603.187415), //
+                        hasSource("Dividende34.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 43.09), hasGrossValue("EUR", 52.83), //
+                        hasForexGrossValue("USD", 56.59), //
+                        hasTaxes("EUR", (9.24 + 0.50)), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testDividende34WithSecurityInEUR()
+    {
+        var security = new Security("Global Quality Dividends USD (Dist)", "EUR");
+        security.setIsin("IE0005AJA0P1");
+
+        var client = new Client();
+        client.addSecurity(security);
+
+        var extractor = new TradeRepublicPDFExtractor(client);
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende34.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "EUR");
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-12-18"), hasExDate("2026-12-10"), //
+                        hasShares(1603.187415), //
+                        hasSource("Dividende34.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 43.09), hasGrossValue("EUR", 52.83), //
+                        hasTaxes("EUR", (9.24 + 0.50)), hasFees("EUR", 0.00))));
+    }
+
+    @Test
     public void testBarausschuettung01()
     {
         var extractor = new TradeRepublicPDFExtractor(new Client());
