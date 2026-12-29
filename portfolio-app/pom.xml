@@ -30,6 +30,7 @@
 		<applesigner.skip>true</applesigner.skip>
 		<installer.skip>true</installer.skip>
 		<exesigner.skip>true</exesigner.skip>
+		<checkstyle.skip>false</checkstyle.skip>
 		<tsaurl>http://time.certum.pl/</tsaurl>
 		<sonar.skippedModules>name.abuchen.portfolio.feature</sonar.skippedModules>
 		<sonar.exclusions>**/Messages.java,**/name/abuchen/portfolio/model/proto/**</sonar.exclusions>
@@ -37,6 +38,8 @@
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
 		<sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
 		<argLine>-ea</argLine>
+		<!-- disable warnings about Mockito; must be this property, as JaCoCo prepends its agent to it -->
+		<tycho.testArgLine>-XX:+EnableDynamicAgentLoading -Djdk.xml.elementAttributeLimit=0</tycho.testArgLine>
 		<maven.compiler.source>21</maven.compiler.source>
 		<maven.compiler.target>21</maven.compiler.target>
 		<portfolio.build.command>check</portfolio.build.command>
@@ -75,7 +78,7 @@
 		<repository>
 			<id>swt-portfolio-fork</id>
 			<layout>p2</layout>
-			<url>https://portfolio-performance.github.io/eclipse.platform.swt-fork-update-site/R4_40/</url>
+			<url>https://portfolio-performance.github.io/eclipse.platform.swt-fork-update-site/R4_42/</url>
 		</repository>
 	</repositories>
 
@@ -88,7 +91,6 @@
 			<properties>
 				<target-file-name>portfolio-target-definition</target-file-name>
 				<jacoco.skip>false</jacoco.skip>
-				<checkstyle.skip>false</checkstyle.skip>
 				<protobuf.execution.phase>generate-sources</protobuf.execution.phase>
 			</properties>
 			<modules>
@@ -101,14 +103,13 @@
 				
 			    The profile can be used for local development, to speed up the build:
 			    * use a target platform without the babel translation bundles
-			    * skip code coverage and checkstyle checks
+			    * skip code coverage
 			    * skip protobuf generation
 			-->
 			<id>local-dev</id>
 			<properties>
 				<target-file-name>portfolio-target-definition-local-dev</target-file-name>
 				<jacoco.skip>true</jacoco.skip>
-				<checkstyle.skip>true</checkstyle.skip>
 				<protobuf.execution.phase>none</protobuf.execution.phase>
 			</properties>
 		</profile>
@@ -491,8 +492,6 @@
 					<version>${tycho-version}</version>
 					<configuration>
 						<trimStackTrace>false</trimStackTrace>
-						<!-- disable warnings about Mockito -->
-						<argLine>-XX:+EnableDynamicAgentLoading -Djdk.xml.elementAttributeLimit=0</argLine>
 					</configuration>
 				</plugin>
 				<plugin>

@@ -1,0 +1,13 @@
+<FlexQueryResponse queryName="DividendsInTwoCurrencies" type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="U1234567" fromDate="20260616" toDate="20260616" period="" whenGenerated="20260617;120000">
+      <AccountInformation accountId="U1234567" currency="EUR" />
+      <CashTransactions>
+        <CashTransaction accountId="U1234567" currency="CAD" fxRateToBase="0.6" assetCategory="STK" symbol="TEST" description="TEST(CA0000000001) CASH DIVIDEND CAD 0.10 PER SHARE - CA TAX" conid="1" securityID="CA0000000001" securityIDType="ISIN" isin="CA0000000001" listingExchange="TSE" multiplier="1" dateTime="20260616;202000" settleDate="20260616" amount="-1.50" type="Withholding Tax" transactionID="1000000001" reportDate="20260616" levelOfDetail="DETAIL" />
+        <CashTransaction accountId="U1234567" currency="USD" fxRateToBase="0.85" assetCategory="STK" symbol="TEST" description="TEST(CA0000000001) CASH DIVIDEND USD 0.20 PER SHARE - CA TAX" conid="1" securityID="CA0000000001" securityIDType="ISIN" isin="CA0000000001" listingExchange="TSE" multiplier="1" dateTime="20260616;202000" settleDate="20260616" amount="-3.00" type="Withholding Tax" transactionID="1000000002" reportDate="20260616" levelOfDetail="DETAIL" />
+        <CashTransaction accountId="U1234567" currency="USD" fxRateToBase="0.85" assetCategory="STK" symbol="TEST" description="TEST(CA0000000001) CASH DIVIDEND USD 0.20 PER SHARE (Ordinary Dividend)" conid="1" securityID="CA0000000001" securityIDType="ISIN" isin="CA0000000001" listingExchange="TSE" multiplier="1" dateTime="20260616;202000" settleDate="20260616" amount="20.00" type="Dividends" transactionID="1000000003" reportDate="20260616" levelOfDetail="DETAIL" />
+        <CashTransaction accountId="U1234567" currency="CAD" fxRateToBase="0.6" assetCategory="STK" symbol="TEST" description="TEST(CA0000000001) CASH DIVIDEND CAD 0.10 PER SHARE (Ordinary Dividend)" conid="1" securityID="CA0000000001" securityIDType="ISIN" isin="CA0000000001" listingExchange="TSE" multiplier="1" dateTime="20260616;202000" settleDate="20260616" amount="10.00" type="Dividends" transactionID="1000000004" reportDate="20260616" levelOfDetail="DETAIL" />
+      </CashTransactions>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>

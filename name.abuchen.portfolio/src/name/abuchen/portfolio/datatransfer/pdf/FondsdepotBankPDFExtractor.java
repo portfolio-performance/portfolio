@@ -5,6 +5,8 @@ import static name.abuchen.portfolio.datatransfer.ExtractorUtils.checkAndSetGros
 import static name.abuchen.portfolio.util.TextUtil.concatenate;
 import static name.abuchen.portfolio.util.TextUtil.trim;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import name.abuchen.portfolio.datatransfer.ExtractorUtils;
@@ -20,6 +22,12 @@ import name.abuchen.portfolio.money.Money;
 @SuppressWarnings("nls")
 public class FondsdepotBankPDFExtractor extends AbstractPDFExtractor
 {
+    private record DividendReinvestmentPair(Item dividend, Item reinvestment)
+    {
+    }
+
+    private static final String ATTRIBUTE_SHARES_BEFORE_REINVESTMENT = "shares_before_reinvestment";
+
     public FondsdepotBankPDFExtractor(Client client)
     {
         super(client);
@@ -179,9 +187,27 @@ public class FondsdepotBankPDFExtractor extends AbstractPDFExtractor
                         .match("^(?<note2>Ertrag) .*$") //
                         .assign((t, v) -> t.setNote(concatenate(v.get("note1"), v.get("note2"), " ")))
 
+                        // @formatter:off
+                        // Wiederanlage 19,81 EUR 11.11.2025 25,5500 EUR +0,775
+                        // Ertrag 0,00 EUR 0,00 EUR 157,501
+                        // @formatter:on
+                        .section("sharesBefore").optional() //
+                        .match("^Wiederanlage [\\.,\\d]+ [A-Z]{3} [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\.,\\d]+ [A-Z]{3} \\+[\\.,\\d]+$") //
+                        .match("^Ertrag .* (?<sharesBefore>[\\.,\\d]+)$") //
+                        .assign((t, v) -> v.getTransactionContext() //
+                                        .putString(ATTRIBUTE_SHARES_BEFORE_REINVESTMENT, v.get("sharesBefore")))
+
                         .conclude(ExtractorUtils.fixGrossValueBuySell())
 
-                        .wrap(BuySellEntryItem::new);
+                        .wrap((t, ctx) -> {
+                            var item = new BuySellEntryItem(t);
+
+                            var sharesBefore = ctx.getString(ATTRIBUTE_SHARES_BEFORE_REINVESTMENT);
+                            if (sharesBefore != null)
+                                item.setData(ATTRIBUTE_SHARES_BEFORE_REINVESTMENT, asShares(sharesBefore));
+
+                            return item;
+                        });
 
         addSellTransaction(type);
         addSellForCustodyFeeTransaction(type);
@@ -638,5 +664,50 @@ public class FondsdepotBankPDFExtractor extends AbstractPDFExtractor
             entry.setAmount(entry.getPortfolioTransaction().getAmount() - refund);
         else if (t instanceof AccountTransaction tx)
             tx.setAmount(tx.getAmount() - refund);
+    }
+
+    // The distribution document lacks the payment date, the date of the reinvestment is the closest one available.
+    // https://forum.portfolio-performance.info/t/pdf-import-der-fondsdepot-bank/9538/14
+    @Override
+    public void postProcessing(List<Item> items)
+    {
+        var dividends = items.stream() //
+                        .filter(i -> i.getSubject() instanceof AccountTransaction tx
+                                        && tx.getType() == AccountTransaction.Type.DIVIDENDS) //
+                        .toList();
+
+        var reinvestments = items.stream() //
+                        .filter(i -> i.getData(ATTRIBUTE_SHARES_BEFORE_REINVESTMENT) != null) //
+                        .toList();
+
+        // Collect all pairs before changing a date, because the date is part of the matching.
+        var pairs = new ArrayList<DividendReinvestmentPair>();
+
+        for (var dividend : dividends)
+        {
+            var candidates = reinvestments.stream().filter(r -> isReinvestmentOf(r, dividend)).toList();
+            if (candidates.size() != 1)
+                continue;
+
+            var reinvestment = candidates.get(0);
+            if (dividends.stream().filter(d -> isReinvestmentOf(reinvestment, d)).count() == 1)
+                pairs.add(new DividendReinvestmentPair(dividend, reinvestment));
+        }
+
+        for (var pair : pairs)
+            ((AccountTransaction) pair.dividend().getSubject()).setDateTime(pair.reinvestment().getDate());
+    }
+
+    private boolean isReinvestmentOf(Item reinvestment, Item dividend)
+    {
+        var dividendTransaction = (AccountTransaction) dividend.getSubject();
+        var reinvestmentDate = reinvestment.getDate();
+
+        return reinvestment.getSecurity() == dividend.getSecurity()
+                        && reinvestment.getAmount().equals(dividendTransaction.getMonetaryAmount())
+                        && reinvestment.getData(ATTRIBUTE_SHARES_BEFORE_REINVESTMENT)
+                                        .equals(dividendTransaction.getShares())
+                        && !reinvestmentDate.isBefore(dividendTransaction.getExDate())
+                        && !reinvestmentDate.isAfter(dividendTransaction.getDateTime());
     }
 }

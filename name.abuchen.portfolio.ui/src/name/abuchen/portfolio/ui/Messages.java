@@ -882,6 +882,7 @@ public class Messages extends NLS
     public static String LabelRemoveDividends;
     public static String LabelRemoveLogo;
     public static String LabelReportingAddPeriod;
+    public static String LabelReportingDialogAlreadyExists;
     public static String LabelReportingDialogDay;
     public static String LabelReportingDialogDays;
     public static String LabelReportingDialogFrom;
@@ -1090,6 +1091,7 @@ public class Messages extends NLS
     public static String MenuRenameLabel;
     public static String MenuReportingPeriodDelete;
     public static String MenuReportingPeriodDeleteConfirm;
+    public static String MenuReportingPeriodEdit;
     public static String MenuReportingPeriodInsert;
     public static String MenuReportingPeriodManage;
     public static String MenuResetChartSeries;

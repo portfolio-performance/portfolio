@@ -109,10 +109,14 @@ public abstract class AbstractFinanceView
     {
         editorActivationState.deferUntilNotEditing(() -> {
             notifyModelUpdated();
-
-            if (pane != null && pane.getControl() != null && !pane.getControl().isDisposed())
-                pane.onRecalculationNeeded();
+            onInformationPaneRecalculationNeeded();
         });
+    }
+
+    protected final void onInformationPaneRecalculationNeeded()
+    {
+        if (pane != null && pane.getControl() != null && !pane.getControl().isDisposed())
+            pane.onRecalculationNeeded();
     }
 
     @Inject

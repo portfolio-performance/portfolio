@@ -287,7 +287,7 @@ public enum WidgetFactory
 
     SHARPE_RATIO(Messages.LabelSharpeRatio, Messages.LabelRiskIndicators, //
                     (widget, data) -> IndicatorWidget.<Double>create(widget, data) //
-                                    .with(Values.PercentPlain) //
+                                    .withFormatter(IndicatorWidget::formatRatio) //
                                     .withColoredValues(false) //
                                     .withConfig(delegate -> new RiskFreeRateOfReturnConfig(delegate)) //
                                     .with((ds, period) -> {

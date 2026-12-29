@@ -14,6 +14,7 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.util.EmbeddedBrowser;
 import name.abuchen.portfolio.ui.util.EmbeddedBrowser.ItemSelectedFunction;
+import name.abuchen.portfolio.ui.util.chart.PieColors;
 import name.abuchen.portfolio.ui.views.IPieChart;
 import name.abuchen.portfolio.util.ColorConversion;
 
@@ -71,7 +72,7 @@ public class HoldingsPieChartBrowser implements IPieChart
             try
             {
                 StringJoiner joiner = new StringJoiner(",", "[", "]"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-                JSColors colors = new JSColors();
+                var colors = new PieColors();
 
                 snapshot.getAssetPositions() //
                                 .filter(p -> p.getValuation().getAmount() > 0) //
@@ -82,7 +83,7 @@ public class HoldingsPieChartBrowser implements IPieChart
                                     String percentage = Values.Percent2.format(p.getShare());
                                     joiner.add(String.format(ENTRY, p.getInvestmentVehicle().getUUID(), name, //
                                                     p.getValuation().getAmount(), //
-                                                    colors.next(), //
+                                                    ColorConversion.toHex(colors.next()), //
                                                     name, percentage, Values.Share.format(p.getPosition().getShares()), //
                                                     Values.Money.format(p.getValuation()
                                                                     .multiply((long) Values.Share.divider())
@@ -97,25 +98,6 @@ public class HoldingsPieChartBrowser implements IPieChart
                 PortfolioPlugin.log(e);
                 return "[]"; //$NON-NLS-1$
             }
-        }
-    }
-
-    
-    private static final class JSColors
-    {
-        private static final int SIZE = 11;
-        private static final float STEP = 360.0f / SIZE;
-
-        private static final float HUE = 262.3f;
-        private static final float SATURATION = 0.464f;
-        private static final float BRIGHTNESS = 0.886f;
-
-        private int nextSlice = 0;
-
-        public String next()
-        {
-            float brightness = Math.min(1.0f, BRIGHTNESS + (0.05f * (nextSlice / (float) SIZE)));
-            return ColorConversion.toHex((HUE + (STEP * nextSlice++)) % 360f, SATURATION, brightness);
         }
     }
 }

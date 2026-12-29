@@ -1,6 +1,7 @@
 package name.abuchen.portfolio.util;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import org.eclipse.swt.graphics.RGB;
@@ -10,6 +11,8 @@ import org.junit.Test;
 @SuppressWarnings("nls")
 public class ColorConversionTest
 {
+    private static final String LIGHT = "#ffffff";
+    private static final String DARK = "#2e2e2e";
 
     @Test
     public void testInvalidRGB()
@@ -94,6 +97,47 @@ public class ColorConversionTest
     }
 
     @Test
+    public void testEnsureVisibleOnLightKeepsSaturatedAndDarkColors()
+    {
+        for (String hex : new String[] { "#123456", "#ff756c", "#ffff00", "#808080", "#000000", "#400000" })
+            assertEquals(hex, visible(hex, LIGHT));
+    }
+
+    @Test
+    public void testEnsureVisibleOnLightKeepsTheOrderOfGrays()
+    {
+        assertEquals("#cccccc", visible("#ffffff", LIGHT));
+        assertEquals("#bbbbbb", visible("#dddddd", LIGHT));
+        assertEquals("#b3b3b3", visible("#cccccc", LIGHT));
+    }
+
+    @Test
+    public void testEnsureVisibleOnLightKeepsHueAndSaturation()
+    {
+        RGB pale = ColorConversion.hex2RGB("#ffe6e6");
+        RGB visible = ColorConversion.ensureVisible(pale, ColorConversion.hex2RGB(LIGHT));
+
+        assertEquals(pale.getHSB()[0], visible.getHSB()[0], 1f);
+        assertEquals(pale.getHSB()[1], visible.getHSB()[1], 0.01f);
+        assertTrue(visible.getHSB()[2] < pale.getHSB()[2]);
+    }
+
+    @Test
+    public void testEnsureVisibleOnDarkKeepsBrightColors()
+    {
+        for (String hex : new String[] { "#ffffff", "#ffe6e6", "#1f77b4", "#808080" })
+            assertEquals(hex, visible(hex, DARK));
+    }
+
+    @Test
+    public void testEnsureVisibleOnDarkKeepsTheOrderOfDarkColors()
+    {
+        assertEquals("#595959", visible("#000000", DARK));
+        assertEquals("#696969", visible("#333333", DARK));
+        assertEquals("#6c0000", visible("#400000", DARK));
+    }
+
+    @Test
     public void testBrighterRGB()
     {
         RGB rgb = new RGB(1, 2, 3);
@@ -101,6 +145,42 @@ public class ColorConversionTest
         float[] brightness1 = rgb.getHSB();
         float[] brightness2 = colour2.getHSB();
         assertTrue(brightness2[2] > brightness1[2]);
+    }
+
+    @Test
+    public void testBrighterNeverDarkens()
+    {
+        assertEquals("#ffa59f", ColorConversion.brighter("#ff756c"));
+        assertEquals("#ffffff", ColorConversion.brighter("#ffffff"));
+    }
+
+    @Test
+    public void testBrighterStopsBelowWhite()
+    {
+        assertEquals("#e6e6e6", ColorConversion.brighter("#cccccc"));
+    }
+
+    @Test
+    public void testBrighterOfVisibleColorDiffersFromIt()
+    {
+        for (String hex : new String[] { "#ffffff", "#dddddd", "#ffe6e6", "#ffcccc", "#d8f8f0" })
+        {
+            String visible = visible(hex, LIGHT);
+            assertNotEquals(hex, visible, ColorConversion.brighter(visible));
+        }
+    }
+
+    @Test
+    public void testDarkerNeverBrightens()
+    {
+        assertEquals("#000000", ColorConversion.darker("#000000"));
+        assertEquals("#333333", ColorConversion.darker("#333333"));
+    }
+
+    @Test
+    public void testDarkerKeepsGrayGray()
+    {
+        assertEquals("#4d4d4d", ColorConversion.darker("#808080"));
     }
 
     @Test
@@ -117,5 +197,11 @@ public class ColorConversionTest
         float[] brightness1 = rgb.getHSB();
         float[] brightness2 = rgb2.getHSB();
         assertTrue(brightness2[2] > brightness1[2]);
+    }
+
+    private static String visible(String hex, String background)
+    {
+        return ColorConversion.toHex(
+                        ColorConversion.ensureVisible(ColorConversion.hex2RGB(hex), ColorConversion.hex2RGB(background)));
     }
 }
