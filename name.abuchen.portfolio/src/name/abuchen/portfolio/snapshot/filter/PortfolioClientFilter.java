@@ -387,18 +387,19 @@ public class PortfolioClientFilter implements ClientFilter
                 case DIVIDENDS:
                     if (!processedDividendTx.contains(t))
                     {
-                        pseudoAccount.internalAddTransaction(scaled(t, portfolioWeight));
+                        pseudoAccount.internalAddCopy(t, scaled(t, portfolioWeight));
                         pseudoAccount.internalAddTransaction(new AccountTransaction(t.getDateTime(),
                                         t.getCurrencyCode(), ClientFilterHelper.value(t.getAmount(), portfolioWeight),
                                         null, AccountTransaction.Type.REMOVAL));
                         processedDividendTx.add(t);
                     }
                     break;
+                case DIVIDEND_REVERSAL:
                 case TAXES:
                 case FEES:
                     if (!processedDividendTx.contains(t))
                     {
-                        pseudoAccount.internalAddTransaction(scaled(t, portfolioWeight));
+                        pseudoAccount.internalAddCopy(t, scaled(t, portfolioWeight));
                         pseudoAccount.internalAddTransaction(new AccountTransaction(t.getDateTime(),
                                         t.getCurrencyCode(), ClientFilterHelper.value(t.getAmount(), portfolioWeight),
                                         null, AccountTransaction.Type.DEPOSIT));
@@ -466,6 +467,7 @@ public class PortfolioClientFilter implements ClientFilter
                     addSecurityRelatedAccountTx(account, pseudoAccount, t, usedSecurities, accountWeight,
                                     AccountTransaction.Type.DEPOSIT, securityWeightIndex);
                     break;
+                case DIVIDEND_REVERSAL:
                 case TAXES:
                 case FEES:
                     addSecurityRelatedAccountTx(account, pseudoAccount, t, usedSecurities, accountWeight,
@@ -516,7 +518,7 @@ public class PortfolioClientFilter implements ClientFilter
 
         // book the security-related part at the portfolio weight (keeps the
         // type, security reference and units including taxes)
-        pseudoAccount.internalAddTransaction(scaled(t, securityWeight));
+        pseudoAccount.internalAddCopy(t, scaled(t, securityWeight));
 
         long securityAmount = ClientFilterHelper.value(t.getAmount(), securityWeight);
         long accountAmount = ClientFilterHelper.value(t.getAmount(), accountWeight);

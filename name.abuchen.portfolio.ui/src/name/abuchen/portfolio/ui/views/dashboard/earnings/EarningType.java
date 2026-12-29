@@ -10,9 +10,11 @@ enum EarningType
 {
     EARNINGS(Messages.LabelDividends + " + " + Messages.LabelInterest, //$NON-NLS-1$
                     t -> t.getType() == AccountTransaction.Type.DIVIDENDS
+                                    || t.getType() == AccountTransaction.Type.DIVIDEND_REVERSAL
                                     || t.getType() == AccountTransaction.Type.INTEREST
                                     || t.getType() == AccountTransaction.Type.INTEREST_CHARGE), //
-    DIVIDENDS(Messages.LabelDividends, t -> t.getType() == AccountTransaction.Type.DIVIDENDS), //
+    DIVIDENDS(Messages.LabelDividends, t -> t.getType() == AccountTransaction.Type.DIVIDENDS
+                    || t.getType() == AccountTransaction.Type.DIVIDEND_REVERSAL), //
     INTEREST(Messages.LabelInterest, t -> t.getType() == AccountTransaction.Type.INTEREST
                     || t.getType() == AccountTransaction.Type.INTEREST_CHARGE);
 

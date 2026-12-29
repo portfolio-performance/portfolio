@@ -39,6 +39,7 @@ import org.eclipse.swt.widgets.Text;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityEvent;
@@ -69,6 +70,9 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
     @Preference(value = UIConstants.Preferences.USE_INDIRECT_QUOTATION)
     @Inject
     private boolean useIndirectQuotation = false;
+
+    private boolean allowReversal = true;
+    private boolean focusOnReversal = false;
 
     private Menu contextMenu;
 
@@ -126,7 +130,7 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
 
         // ex-date
 
-        var exDate = new ExDateInput(editArea);
+        var exDate = new OptionalDateInput(editArea, Messages.ColumnExDate);
         exDate.bindDate(Properties.exDate.name());
         exDate.setVisible(model().supportsSecurity() && model().getSecurity() != null
                         && !AccountTransactionModel.EMPTY_SECURITY.equals(model().getSecurity()));
@@ -219,6 +223,12 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
         total.bindValue(Properties.total.name(), Messages.ColumnTotal, Values.Amount, false);
         total.bindCurrency(Properties.accountCurrencyCode.name());
         total.setVisible(model().supportsTaxUnits() || model().supportsFees());
+
+        // reversal
+
+        OptionalDateInput reversal = null;
+        if (allowReversal && model().supportsReversal())
+            reversal = setupReversal(editArea);
 
         // note
 
@@ -358,6 +368,18 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
                             .width(currencyWidth);
         }
 
+        // reversal
+        if (reversal != null)
+        {
+            var dateControl = reversal.date.getControl();
+            forms = forms.thenBelow(reversal.checkBox).left(accounts.value.getControl())
+                            .height(dateControl.computeSize(SWT.DEFAULT, SWT.DEFAULT).y);
+            startingWith(reversal.checkBox).thenRight(dateControl);
+
+            if (focusOnReversal)
+                dateControl.setFocus();
+        }
+
         // note
         forms.thenBelow(valueNote).height(SWTHelper.lineHeight(valueNote) * 3).left(accounts.value.getControl())
                         .right(grossAmount.value).label(lblNote);
@@ -401,13 +423,40 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
         });
 
         WarningMessages warnings = new WarningMessages(this);
-        warnings.add(() -> model().getDate().isAfter(LocalDate.now()) ? Messages.MsgDateIsInTheFuture : null);
+        warnings.add(() -> isInTheFuture(model().getDate()) || isInTheFuture(model().getReversalDate())
+                        ? Messages.MsgDateIsInTheFuture
+                        : null);
         model.addPropertyChangeListener(Properties.date.name(), e -> warnings.check());
+        model.addPropertyChangeListener(Properties.reversalDate.name(), e -> warnings.check());
 
         model.firePropertyChange(Properties.exchangeRateCurrencies.name(), "", model().getExchangeRateCurrencies()); //$NON-NLS-1$
     }
 
-    private void toggleExDatePicker(ExDateInput exDate, boolean enable)
+    private boolean isInTheFuture(LocalDate date)
+    {
+        return date != null && date.isAfter(LocalDate.now());
+    }
+
+    private OptionalDateInput setupReversal(Composite editArea)
+    {
+        var reversal = new OptionalDateInput(editArea, Messages.LabelReversedOn);
+        reversal.bindLocalDate(Properties.reversalDate.name());
+
+        Runnable update = () -> {
+            var isReversed = model().getReversalDate() != null;
+            reversal.checkBox.setSelection(isReversed);
+            reversal.date.getControl().setVisible(isReversed);
+        };
+        update.run();
+        model.addPropertyChangeListener(Properties.reversalDate.name(), e -> update.run());
+
+        reversal.checkBox.addSelectionListener(SelectionListener
+                        .widgetSelectedAdapter(e -> model().setReversed(reversal.checkBox.getSelection())));
+
+        return reversal;
+    }
+
+    private void toggleExDatePicker(OptionalDateInput exDate, boolean enable)
     {
         exDate.checkBox.setSelection(enable);
         exDate.date.getControl().setVisible(enable);
@@ -433,7 +482,7 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
         }
     }
 
-    private void suggestExDate(ExDateInput exDate)
+    private void suggestExDate(OptionalDateInput exDate)
     {
         var security = model().getSecurity();
         if (security == null || AccountTransactionModel.EMPTY_SECURITY.equals(security))
@@ -560,6 +609,7 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
             case SELL:
             case TRANSFER_IN:
             case TRANSFER_OUT:
+            case DIVIDEND_REVERSAL:
             default:
                 throw new UnsupportedOperationException();
         }
@@ -587,6 +637,24 @@ public class AccountTransactionDialog extends AbstractTransactionDialog // NOSON
     public void setTransaction(Account account, AccountTransaction transaction)
     {
         model().setSource(account, transaction);
+    }
+
+    /**
+     * Edits the dividend that belongs to the reversal.
+     */
+    public void setDividendReversalEntry(DividendReversalEntry entry)
+    {
+        setTransaction(entry.getAccount(), entry.getDividend());
+        focusOnReversal = true;
+    }
+
+    /**
+     * Use if only a single transaction is taken from the dialog. Must be called
+     * before {@link #open()}.
+     */
+    public void withoutReversal()
+    {
+        allowReversal = false;
     }
 
     public void presetTransaction(Account account, AccountTransaction transaction)

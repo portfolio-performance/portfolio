@@ -116,6 +116,8 @@ public class CostHeatmapWidget extends AbstractMonthlyHeatmapWidget
                             else
                             {
                                 value = t.getUnitSum(unitType).with(converter.at(t.getDateTime())).getAmount();
+                                if (t.getType() == AccountTransaction.Type.DIVIDEND_REVERSAL)
+                                    value *= -1;
                             }
 
                             Long oldValue = model.getRow(row).getData(col);

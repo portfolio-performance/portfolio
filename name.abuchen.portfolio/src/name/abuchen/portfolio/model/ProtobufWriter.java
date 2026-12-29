@@ -494,6 +494,9 @@ import name.abuchen.portfolio.money.Money;
 
                     lookup.getAccount(newTransaction.getAccount()).addTransaction(dividend);
 
+                    if (newTransaction.hasReversalDate())
+                        loadDividendReversal(newTransaction, dividend, lookup);
+
                     break;
 
                 case INTEREST:
@@ -548,6 +551,21 @@ import name.abuchen.portfolio.money.Money;
                     throw new UnsupportedOperationException(type.toString());
             }
         }
+    }
+
+    private void loadDividendReversal(PTransaction newTransaction, AccountTransaction dividend, Lookup lookup)
+    {
+        if (!newTransaction.hasOtherUuid())
+            throw new UnsupportedOperationException();
+
+        var reversal = new AccountTransaction(newTransaction.getOtherUuid());
+        reversal.setDateTime(fromLocalDateTime(newTransaction.getReversalDate()));
+
+        new DividendReversalEntry(lookup.getAccount(newTransaction.getAccount()), dividend, reversal).insert();
+
+        // linking the transactions has changed the timestamps
+        dividend.setUpdatedAt(fromUpdatedAtTimestamp(newTransaction.getUpdatedAt()));
+        reversal.setUpdatedAt(fromUpdatedAtTimestamp(newTransaction.getOtherUpdatedAt()));
     }
 
     private void loadCommonTransaction(PTransaction newTransaction, Transaction t, Lookup lookup,
@@ -1062,7 +1080,9 @@ import name.abuchen.portfolio.money.Money;
 
         for (Account account : client.getAccounts())
         {
+            // the reversal is saved as part of the dividend
             account.getTransactions().stream().filter(t -> !exclude.contains(t.getType()))
+                            .filter(t -> !DividendReversalEntry.isReversal(t)) //
                             .forEach(t -> addTransaction(newClient, account, t));
         }
 
@@ -1137,6 +1157,13 @@ import name.abuchen.portfolio.money.Money;
                 newTransaction.setTypeValue(PTransaction.Type.DIVIDEND_VALUE);
                 if (t.getExDate() != null)
                     newTransaction.setExDate(asLocalDateTime(t.getExDate()));
+                if (t.getCrossEntry() instanceof DividendReversalEntry entry)
+                {
+                    var reversal = entry.getReversal();
+                    newTransaction.setReversalDate(asLocalDateTime(reversal.getDateTime()));
+                    newTransaction.setOtherUuid(reversal.getUUID());
+                    newTransaction.setOtherUpdatedAt(asUpdatedAtTimestamp(reversal.getUpdatedAt()));
+                }
                 break;
             case FEES:
                 newTransaction.setTypeValue(PTransaction.Type.FEE_VALUE);

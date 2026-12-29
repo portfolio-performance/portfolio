@@ -190,6 +190,9 @@ message PTransaction {
   
   optional string source = 17;
   optional PLocalDateTime exDate = 18;
+
+  // only for dividends; the reversal is identified by otherUuid
+  optional PLocalDateTime reversalDate = 19;
 }
 
 message PInvestmentPlan {

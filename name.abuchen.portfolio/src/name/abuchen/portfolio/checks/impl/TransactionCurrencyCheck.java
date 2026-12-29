@@ -17,6 +17,7 @@ import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
@@ -204,6 +205,14 @@ public class TransactionCurrencyCheck implements Check
                 TransactionPair<Transaction> pair = new TransactionPair<Transaction>(
                                 (TransactionOwner<Transaction>) entry.getOwner(entry.getSourceTransaction()),
                                 entry.getSourceTransaction());
+                issues.add(new TransactionMissingCurrencyIssue(client, pair));
+            }
+            else if (t instanceof DividendReversalEntry entry)
+            {
+                @SuppressWarnings("unchecked")
+                TransactionPair<Transaction> pair = new TransactionPair<Transaction>(
+                                (TransactionOwner<Transaction>) entry.getOwner(entry.getDividend()),
+                                entry.getDividend());
                 issues.add(new TransactionMissingCurrencyIssue(client, pair));
             }
             else

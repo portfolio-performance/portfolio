@@ -12,6 +12,7 @@ import org.eclipse.swt.widgets.Composite;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CrossEntry;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionOwner;
@@ -85,7 +86,8 @@ public class TransactionOwnerListEditingSupport extends ColumnEditingSupport
     @Override
     public boolean canEdit(Object element)
     {
-        return getCrossEntry(element) != null;
+        var crossEntry = getCrossEntry(element);
+        return crossEntry != null && !(crossEntry instanceof DividendReversalEntry);
     }
 
     @Override

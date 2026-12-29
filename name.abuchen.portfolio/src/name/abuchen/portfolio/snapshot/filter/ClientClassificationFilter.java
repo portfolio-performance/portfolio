@@ -327,6 +327,14 @@ public class ClientClassificationFilter implements ClientFilter
                         addSecurityRelatedAccountT(state, account, t);
                     break;
 
+                case DIVIDEND_REVERSAL:
+                    if (!state.isCategorized(t.getSecurity()))
+                        state.asReadOnly(account).internalAddTransaction(
+                                        copyWithNote(t, amount, AccountTransaction.Type.REMOVAL));
+                    else
+                        addSecurityRelatedAccountT(state, account, t);
+                    break;
+
                 case FEES_REFUND:
                     if (t.getSecurity() != null && state.isCategorized(t.getSecurity()))
                         addSecurityRelatedAccountT(state, account, t);
@@ -409,7 +417,7 @@ public class ClientClassificationFilter implements ClientFilter
                         t.getSecurity(), t.getType());
         copy.setNote(t.getNote());
         t.getUnits().filter(u -> u.getType() != Unit.Type.TAX).forEach(u -> copy.addUnit(value(u, securityWeight)));
-        state.asReadOnly(account).internalAddTransaction(copy);
+        state.asReadOnly(account).internalAddCopy(t, copy);
 
         long accountAmount = value(t.getAmount(), accountWeight);
 
@@ -504,6 +512,7 @@ public class ClientClassificationFilter implements ClientFilter
             switch (t.getType())
             {
                 case DIVIDENDS:
+                case DIVIDEND_REVERSAL:
                     long taxes = value(t.getUnitSum(Unit.Type.TAX).getAmount(), weight);
                     long amount = value(t.getAmount(), weight);
 
@@ -513,9 +522,10 @@ public class ClientClassificationFilter implements ClientFilter
 
                     t.getUnits().filter(u -> u.getType() != Unit.Type.TAX).forEach(u -> copy.addUnit(value(u, weight)));
 
-                    readOnlyAccount.internalAddTransaction(copy);
+                    readOnlyAccount.internalAddCopy(t, copy);
                     readOnlyAccount.internalAddTransaction(new AccountTransaction(t.getDateTime(), t.getCurrencyCode(),
-                                    amount + taxes, null, AccountTransaction.Type.REMOVAL));
+                                    amount + taxes, null, t.getType().isDebit() ? AccountTransaction.Type.DEPOSIT
+                                                    : AccountTransaction.Type.REMOVAL));
                     break;
                 case FEES:
                     AccountTransaction feeCopy = new AccountTransaction(t.getDateTime(), t.getCurrencyCode(),

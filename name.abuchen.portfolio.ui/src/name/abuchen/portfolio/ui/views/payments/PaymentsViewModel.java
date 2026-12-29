@@ -40,21 +40,22 @@ public class PaymentsViewModel
 {
     public enum Mode
     {
-        DIVIDENDS(Messages.LabelDividends, AccountTransaction.Type.DIVIDENDS), //
+        DIVIDENDS(Messages.LabelDividends, AccountTransaction.Type.DIVIDENDS,
+                        AccountTransaction.Type.DIVIDEND_REVERSAL), //
         INTEREST(Messages.LabelInterest, AccountTransaction.Type.INTEREST, AccountTransaction.Type.INTEREST_CHARGE), //
-        EARNINGS(Messages.LabelEarnings, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST,
-                        AccountTransaction.Type.INTEREST_CHARGE), //
-        TAXES(Messages.ColumnTaxes, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST,
-                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.TAXES,
-                        AccountTransaction.Type.TAX_REFUND), //
-        FEES(Messages.ColumnFees, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST,
-                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.FEES,
-                        AccountTransaction.Type.FEES_REFUND), //
+        EARNINGS(Messages.LabelEarnings, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.DIVIDEND_REVERSAL,
+                        AccountTransaction.Type.INTEREST, AccountTransaction.Type.INTEREST_CHARGE), //
+        TAXES(Messages.ColumnTaxes, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.DIVIDEND_REVERSAL,
+                        AccountTransaction.Type.INTEREST, AccountTransaction.Type.INTEREST_CHARGE,
+                        AccountTransaction.Type.TAXES, AccountTransaction.Type.TAX_REFUND), //
+        FEES(Messages.ColumnFees, AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.DIVIDEND_REVERSAL,
+                        AccountTransaction.Type.INTEREST, AccountTransaction.Type.INTEREST_CHARGE,
+                        AccountTransaction.Type.FEES, AccountTransaction.Type.FEES_REFUND), //
         TRADES(Messages.LabelPaymentsTradeProfitLoss, null), //
-        ALL("\u2211", AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST, //$NON-NLS-1$
-                        AccountTransaction.Type.INTEREST_CHARGE, AccountTransaction.Type.TAXES,
-                        AccountTransaction.Type.TAX_REFUND, AccountTransaction.Type.FEES,
-                        AccountTransaction.Type.FEES_REFUND), //
+        ALL("\u2211", AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.DIVIDEND_REVERSAL, //$NON-NLS-1$
+                        AccountTransaction.Type.INTEREST, AccountTransaction.Type.INTEREST_CHARGE,
+                        AccountTransaction.Type.TAXES, AccountTransaction.Type.TAX_REFUND,
+                        AccountTransaction.Type.FEES, AccountTransaction.Type.FEES_REFUND), //
         SAVING(Messages.LabelSaving, AccountTransaction.Type.DEPOSIT, AccountTransaction.Type.REMOVAL);
 
         private String label;
@@ -493,6 +494,8 @@ public class PaymentsViewModel
                         {
                             value -= transaction.getUnitSum(Unit.Type.TAX).with(converter.at(transaction.getDateTime()))
                                             .getAmount();
+                            if (transaction.getType() == AccountTransaction.Type.DIVIDEND_REVERSAL)
+                                value *= -1;
                         }
                         break;
                     case FEES:
@@ -508,6 +511,8 @@ public class PaymentsViewModel
                         {
                             value -= transaction.getUnitSum(Unit.Type.FEE).with(converter.at(transaction.getDateTime()))
                                             .getAmount();
+                            if (transaction.getType() == AccountTransaction.Type.DIVIDEND_REVERSAL)
+                                value *= -1;
                         }
                         break;
                     case TRADES:

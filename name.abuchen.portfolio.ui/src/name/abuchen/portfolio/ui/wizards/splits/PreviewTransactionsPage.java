@@ -74,7 +74,7 @@ public class PreviewTransactionsPage extends AbstractWizardPage
                 case 2:
                     return Values.Share.format(t.getShares());
                 case 3:
-                    if (model.isChangeTransactions() && t.getDateTime().toLocalDate().isBefore(model.getExDate()))
+                    if (model.isChangeTransactions() && model.isAffected(t))
                         return Values.Share.format(model.calculateNewStock(t.getShares()));
                     return null;
                 case 4:

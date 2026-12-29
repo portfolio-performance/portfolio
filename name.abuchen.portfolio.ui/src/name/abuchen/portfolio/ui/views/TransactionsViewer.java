@@ -32,10 +32,12 @@ import org.eclipse.swt.widgets.Menu;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
+import name.abuchen.portfolio.model.TransactionOwner;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Images;
@@ -354,11 +356,12 @@ public final class TransactionsViewer implements ModificationListener
                         .portfolioTransactionOrSelf(((TransactionPair<?>) e).getTransaction()).getShares())
                         .attachTo(column);
         new ValueEditingSupport(Transaction.class, "shares", Values.Share) //$NON-NLS-1$
-                        .setCanEditCheck(e -> ((TransactionPair<?>) e).getTransaction() instanceof PortfolioTransaction
-                                        || (((TransactionPair<?>) e).getTransaction() instanceof AccountTransaction
-                                                        && ((AccountTransaction) ((TransactionPair<?>) e)
-                                                                        .getTransaction())
-                                                                                        .getType() == AccountTransaction.Type.DIVIDENDS))
+                        .setCanEditCheck(e -> {
+                            var tx = ((TransactionPair<?>) e).getTransaction();
+                            if (tx instanceof AccountTransaction atx)
+                                return atx.getType() == AccountTransaction.Type.DIVIDENDS;
+                            return tx instanceof PortfolioTransaction;
+                        }) //
                         .addListener(this).attachTo(column);
         support.addColumn(column);
 
@@ -427,10 +430,7 @@ public final class TransactionsViewer implements ModificationListener
 
         column = new Column("9", Messages.ColumnOffsetAccount, SWT.None, 120); //$NON-NLS-1$
         column.setLabelProvider(new TransactionLabelProvider(
-                        t -> t.getCrossEntry() != null ? t.getCrossEntry().getCrossOwner(t).toString() : null,
-                        t -> t.getTransaction().getCrossEntry() != null
-                                        ? t.getTransaction().getCrossEntry().getCrossOwner(t.getTransaction())
-                                        : null) // NOSONAR
+                        t -> Objects.toString(getOffsetOwner(t), null), t -> getOffsetOwner(t.getTransaction())) // NOSONAR
         {
             @Override
             protected Color colorFor(Transaction tx)
@@ -444,10 +444,10 @@ public final class TransactionsViewer implements ModificationListener
         });
         new TransactionOwnerListEditingSupport(owner.getClient(),
                         TransactionOwnerListEditingSupport.EditMode.CROSSOWNER).addListener(this).attachTo(column);
-        ColumnViewerSorter.createIgnoreCase(e -> {
-            Transaction t = ((TransactionPair<?>) e).getTransaction();
-            return t.getCrossEntry() != null ? t.getCrossEntry().getCrossOwner(t).toString() : null;
-        }).attachTo(column);
+        ColumnViewerSorter
+                        .createIgnoreCase(e -> Objects
+                                        .toString(getOffsetOwner(((TransactionPair<?>) e).getTransaction()), null))
+                        .attachTo(column);
         support.addColumn(column);
 
         column = new Column("10", Messages.ColumnNote, SWT.None, 200); //$NON-NLS-1$
@@ -480,7 +480,8 @@ public final class TransactionsViewer implements ModificationListener
             }
         });
         ColumnViewerSorter.createIgnoreCase(e -> ((TransactionPair<?>) e).getTransaction().getNote()).attachTo(column);
-        new StringEditingSupport(Transaction.class, "note").addListener(this).attachTo(column); //$NON-NLS-1$
+        new StringEditingSupport(Transaction.class, "note") //$NON-NLS-1$
+                        .setCanEditCheck(this::isNoReversal).addListener(this).attachTo(column);
         support.addColumn(column);
 
         column = new Column("exdate", Messages.ColumnExDate, SWT.None, 80); //$NON-NLS-1$
@@ -501,8 +502,21 @@ public final class TransactionsViewer implements ModificationListener
         column.setLabelProvider(new TransactionLabelProvider(Transaction::getSource));
         ColumnViewerSorter.createIgnoreCase(e -> ((TransactionPair<?>) e).getTransaction().getSource())
                         .attachTo(column);
-        new StringEditingSupport(Transaction.class, "source").addListener(this).attachTo(column); //$NON-NLS-1$
+        new StringEditingSupport(Transaction.class, "source") //$NON-NLS-1$
+                        .setCanEditCheck(this::isNoReversal).addListener(this).attachTo(column);
         support.addColumn(column);
+    }
+
+    private boolean isNoReversal(Object element)
+    {
+        return !DividendReversalEntry.isReversal(((TransactionPair<?>) element).getTransaction());
+    }
+
+    private TransactionOwner<?> getOffsetOwner(Transaction t)
+    {
+        // a dividend and its reversal are always booked in the same account
+        var crossEntry = t.getCrossEntry();
+        return crossEntry == null || crossEntry instanceof DividendReversalEntry ? null : crossEntry.getCrossOwner(t);
     }
 
     public ShowHideColumnHelper getColumnSupport()

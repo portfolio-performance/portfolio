@@ -25,11 +25,17 @@ public interface TransactionOwner<T extends Transaction>
     /**
      * Deletes the transaction from the transaction owner ({@link Portfolio} or
      * {@link Account}). Deleting a transactions also removes a possible cross
-     * entry and removing the transaction from an {@link InvestmentPlan}.
+     * entry and removing the transaction from an {@link InvestmentPlan}. An
+     * exception is the reversal of a dividend: the dividend is kept and valid
+     * again.
      */
     default void deleteTransaction(T transaction, Client client)
     {
-        if (transaction.getCrossEntry() != null)
+        if (DividendReversalEntry.isReversal(transaction))
+        {
+            ((DividendReversalEntry) transaction.getCrossEntry()).unlink();
+        }
+        else if (transaction.getCrossEntry() != null)
         {
             Transaction other = transaction.getCrossEntry().getCrossTransaction(transaction);
             @SuppressWarnings("unchecked")

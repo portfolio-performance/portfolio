@@ -16,6 +16,7 @@ import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
@@ -33,6 +34,7 @@ import name.abuchen.portfolio.ui.views.actions.ConvertBuySellToDeliveryAction;
 import name.abuchen.portfolio.ui.views.actions.ConvertDeliveryToBuySellAction;
 import name.abuchen.portfolio.ui.views.actions.ConvertTransferToDepositRemovalAction;
 import name.abuchen.portfolio.ui.views.actions.CreateRemovalForDividendAction;
+import name.abuchen.portfolio.ui.views.actions.ReversedDividendConfirmation;
 
 public class TransactionContextMenu
 {
@@ -71,6 +73,10 @@ public class TransactionContextMenu
             manager.add(new Separator());
 
             manager.add(new SimpleAction(Messages.MenuTransactionDelete, a -> {
+                var transactions = selection.stream().map(tx -> ((TransactionPair<?>) tx).getTransaction()).toList();
+                if (!ReversedDividendConfirmation.confirmDelete(a.getText(), transactions))
+                    return;
+
                 for (Object tx : selection.toArray())
                     ((TransactionPair<?>) tx).deleteTransaction(owner.getClient());
 
@@ -224,6 +230,13 @@ public class TransactionContextMenu
             return new OpenDialogAction(owner, Messages.MenuEditTransaction) //
                             .type(AccountTransferDialog.class, d -> d.setEntry(entry));
         }
+        else if (DividendReversalEntry.isReversal(tx.getTransaction()))
+        {
+            var entry = (DividendReversalEntry) tx.getTransaction().getCrossEntry();
+            return new OpenDialogAction(owner, Messages.MenuEditTransaction) //
+                            .type(AccountTransactionDialog.class, d -> d.setDividendReversalEntry(entry)) //
+                            .parameters(entry.getDividend().getType());
+        }
         else
         {
             return new OpenDialogAction(owner, Messages.MenuEditTransaction) //
@@ -246,6 +259,13 @@ public class TransactionContextMenu
         {
             return new OpenDialogAction(owner, Messages.MenuDuplicateTransaction) //
                             .type(AccountTransferDialog.class, d -> d.presetEntry(entry));
+        }
+        else if (tx.getTransaction().getCrossEntry() instanceof DividendReversalEntry entry)
+        {
+            return new OpenDialogAction(owner, Messages.MenuDuplicateTransaction) //
+                            .type(AccountTransactionDialog.class,
+                                            d -> d.presetTransaction(entry.getAccount(), entry.getDividend())) //
+                            .parameters(entry.getDividend().getType());
         }
         else
         {

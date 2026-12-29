@@ -154,6 +154,7 @@ public class WithoutTaxesFilter implements ClientFilter
                     pseudoAccount.internalAddTransaction(convertTo(t, AccountTransaction.Type.REMOVAL));
                     break;
                 case DIVIDENDS:
+                case DIVIDEND_REVERSAL:
                 case INTEREST:
                     stripTaxes(t, pseudoAccount);
                     break;
@@ -183,7 +184,9 @@ public class WithoutTaxesFilter implements ClientFilter
 
     private void stripTaxes(AccountTransaction t, ReadOnlyAccount readOnlyAccount)
     {
-        if (t.getType() != AccountTransaction.Type.DIVIDENDS && t.getType() != AccountTransaction.Type.INTEREST)
+        if (t.getType() != AccountTransaction.Type.DIVIDENDS
+                        && t.getType() != AccountTransaction.Type.DIVIDEND_REVERSAL
+                        && t.getType() != AccountTransaction.Type.INTEREST)
             throw new UnsupportedOperationException();
 
         Money taxes = t.getUnitSum(Unit.Type.TAX);
@@ -206,13 +209,13 @@ public class WithoutTaxesFilter implements ClientFilter
         // move fees over to dividend tx
         t.getUnits().filter(u -> u.getType() != Unit.Type.TAX).forEach(copy::addUnit);
 
-        readOnlyAccount.internalAddTransaction(copy);
+        readOnlyAccount.internalAddCopy(t, copy);
 
-        AccountTransaction removal = new AccountTransaction();
-        removal.setType(AccountTransaction.Type.REMOVAL);
-        removal.setDateTime(t.getDateTime());
-        removal.setMonetaryAmount(taxes);
-        readOnlyAccount.internalAddTransaction(removal);
+        AccountTransaction offset = new AccountTransaction();
+        offset.setType(t.getType().isDebit() ? AccountTransaction.Type.DEPOSIT : AccountTransaction.Type.REMOVAL);
+        offset.setDateTime(t.getDateTime());
+        offset.setMonetaryAmount(taxes);
+        readOnlyAccount.internalAddTransaction(offset);
     }
 
     private AccountTransaction convertTo(AccountTransaction t, AccountTransaction.Type type)

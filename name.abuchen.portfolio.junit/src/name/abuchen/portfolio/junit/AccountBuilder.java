@@ -10,6 +10,7 @@ import name.abuchen.portfolio.model.AccountTransaction.Type;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Classification.Assignment;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Transaction.Unit;
@@ -116,6 +117,13 @@ public class AccountBuilder
     public AccountBuilder dividend(String date, long amount, long taxes, Security security)
     {
         return transaction(Type.DIVIDENDS, date, amount, taxes, security);
+    }
+
+    /** reverses the dividend that has been added last */
+    public AccountBuilder dividend_reversal(String date)
+    {
+        new DividendReversalEntry(account, account.getTransactions().getLast(), LocalDate.parse(date)).insert();
+        return this;
     }
 
     private AccountBuilder transaction(Type type, String date, long amount)

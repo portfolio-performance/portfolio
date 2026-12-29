@@ -278,4 +278,31 @@ public interface PTransactionOrBuilder extends
    * <code>optional .name.abuchen.portfolio.PLocalDateTime exDate = 18;</code>
    */
   name.abuchen.portfolio.model.proto.v1.PLocalDateTimeOrBuilder getExDateOrBuilder();
+
+  /**
+   * <pre>
+   * only for dividends; the reversal is identified by otherUuid
+   * </pre>
+   *
+   * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+   * @return Whether the reversalDate field is set.
+   */
+  boolean hasReversalDate();
+  /**
+   * <pre>
+   * only for dividends; the reversal is identified by otherUuid
+   * </pre>
+   *
+   * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+   * @return The reversalDate.
+   */
+  name.abuchen.portfolio.model.proto.v1.PLocalDateTime getReversalDate();
+  /**
+   * <pre>
+   * only for dividends; the reversal is identified by otherUuid
+   * </pre>
+   *
+   * <code>optional .name.abuchen.portfolio.PLocalDateTime reversalDate = 19;</code>
+   */
+  name.abuchen.portfolio.model.proto.v1.PLocalDateTimeOrBuilder getReversalDateOrBuilder();
 }

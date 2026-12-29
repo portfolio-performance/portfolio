@@ -23,6 +23,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.taxes;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.withFailureMessage;
 import static name.abuchen.portfolio.datatransfer.csv.CSVExtractorTestUtil.buildField2Column;
+import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.hasItem;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
@@ -1085,5 +1086,26 @@ public class CSVAccountTransactionExtractorTest
         assertThat(dividendTransaction.getType(), is(Type.DIVIDENDS));
         assertThat(dividendTransaction.getMonetaryAmount(), is(Money.of("USD", Values.Amount.factorize(100))));
         assertThat(dividendTransaction.getUnit(Unit.Type.GROSS_VALUE).isPresent(), is(false));
+    }
+
+    @Test
+    public void testDividendReversalIsRejected()
+    {
+        var extractor = new CSVAccountTransactionExtractor(new Client());
+
+        var errors = new ArrayList<Exception>();
+        var results = extractor.extract(0, List.<String[]>of(
+                        new String[] { "2025-06-01", "DE0007164600", "75", "DIVIDENDS" },
+                        new String[] { "2025-09-01", "DE0007164600", "-75", "DIVIDEND_REVERSAL" },
+                        new String[] { "2025-09-01", "US0378331005", "-75", "DIVIDEND_REVERSAL" }),
+                        buildField2Column(extractor, new String[] { FieldCode.DATE, FieldCode.ISIN, FieldCode.VALUE,
+                                        FieldCode.TYPE }),
+                        errors);
+
+        // the other rows are imported, but no security only used by a reversal
+        assertThat(results.stream().filter(TransactionItem.class::isInstance).count(), is(1L));
+        assertThat(results.stream().filter(SecurityItem.class::isInstance).count(), is(1L));
+        assertThat(errors.size(), is(2));
+        assertThat(errors.get(0).getMessage(), containsString(Messages.CSVImportDividendReversalUnsupported));
     }
 }

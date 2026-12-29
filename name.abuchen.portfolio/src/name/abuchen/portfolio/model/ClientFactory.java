@@ -976,6 +976,8 @@ public class ClientFactory
                 // added exDate date field
             case 69: // NOSONAR
                 // add (optional) weight to client filter
+            case 70: // NOSONAR
+                // added reversal of dividends
 
                 client.setVersion(Client.CURRENT_VERSION);
                 break;
@@ -1946,6 +1948,7 @@ public class ClientFactory
 
         xstream.alias("buysell", BuySellEntry.class);
         xstream.alias("account-transfer", AccountTransferEntry.class);
+        xstream.alias("dividend-reversal", DividendReversalEntry.class);
         xstream.alias("portfolio-transfer", PortfolioTransferEntry.class);
 
         xstream.alias("taxonomy", Taxonomy.class);

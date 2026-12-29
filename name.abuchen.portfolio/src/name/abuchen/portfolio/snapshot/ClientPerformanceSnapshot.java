@@ -449,6 +449,7 @@ public class ClientPerformanceSnapshot
                 switch (t.getType())
                 {
                     case DIVIDENDS:
+                    case DIVIDEND_REVERSAL:
                     case INTEREST:
                         addEarningTransaction(account, t, mEarnings, earningsBySecurity, mFees, mTaxes, feesBySecurity,
                                         taxesBySecurity);
@@ -576,13 +577,16 @@ public class ClientPerformanceSnapshot
                     Map<Security, MutableMoney> earningsBySecurity, MutableMoney mFees, MutableMoney mTaxes,
                     Map<Security, MutableMoney> feesBySecurity, Map<Security, MutableMoney> taxesBySecurity)
     {
-        Money earned = transaction.getGrossValue().with(converter.at(transaction.getDateTime()));
+        int sign = transaction.getType().isDebit() ? -1 : 1;
+
+        Money earned = transaction.getGrossValue().with(converter.at(transaction.getDateTime())).multiply(sign);
         mEarnings.add(earned);
         this.earnings.add(new TransactionPair<AccountTransaction>(account, transaction));
         earningsBySecurity.computeIfAbsent(transaction.getSecurity(), k -> MutableMoney.of(converter.getTermCurrency()))
                         .add(earned);
 
-        Money fee = transaction.getUnitSum(Unit.Type.FEE, converter).with(converter.at(transaction.getDateTime()));
+        Money fee = transaction.getUnitSum(Unit.Type.FEE, converter).with(converter.at(transaction.getDateTime()))
+                        .multiply(sign);
         if (!fee.isZero())
         {
             mFees.add(fee);
@@ -591,7 +595,8 @@ public class ClientPerformanceSnapshot
                             .add(fee);
         }
 
-        Money tax = transaction.getUnitSum(Unit.Type.TAX, converter).with(converter.at(transaction.getDateTime()));
+        Money tax = transaction.getUnitSum(Unit.Type.TAX, converter).with(converter.at(transaction.getDateTime()))
+                        .multiply(sign);
         if (!tax.isZero())
         {
             mTaxes.add(tax);
@@ -635,6 +640,7 @@ public class ClientPerformanceSnapshot
                     case REMOVAL:
                     case FEES:
                     case INTEREST_CHARGE:
+                    case DIVIDEND_REVERSAL:
                     case TAXES:
                     case BUY:
                         value.add(t.getMonetaryAmount().with(converter.at(t.getDateTime())));

@@ -1,12 +1,14 @@
 package name.abuchen.portfolio.ui.views.panes;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 
 import jakarta.inject.Inject;
@@ -40,9 +42,11 @@ import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.Adaptor;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.DividendReversalEntry;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
+import name.abuchen.portfolio.model.TransactionOwner;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.MutableMoney;
@@ -83,6 +87,7 @@ import name.abuchen.portfolio.ui.views.AccountContextMenu;
 import name.abuchen.portfolio.ui.views.AccountListView;
 import name.abuchen.portfolio.ui.views.actions.ConvertTransferToDepositRemovalAction;
 import name.abuchen.portfolio.ui.views.actions.CreateRemovalForDividendAction;
+import name.abuchen.portfolio.ui.views.actions.ReversedDividendConfirmation;
 import name.abuchen.portfolio.ui.views.columns.CalculatedQuoteColumn;
 import name.abuchen.portfolio.ui.views.columns.IsinColumn;
 import name.abuchen.portfolio.ui.views.columns.NoteColumn;
@@ -346,7 +351,7 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
                 {
                     return entry.getPortfolioTransaction().getShares();
                 }
-                else if (t.getType() == Type.DIVIDENDS && t.getShares() != 0)
+                else if (isDividendOrReversal(t) && t.getShares() != 0)
                 {
                     return t.getShares();
                 }
@@ -380,7 +385,7 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
                 PortfolioTransaction pt = entry.getPortfolioTransaction();
                 return pt.getGrossPricePerShare();
             }
-            else if (t.getType() == Type.DIVIDENDS && t.getShares() != 0)
+            else if (isDividendOrReversal(t) && t.getShares() != 0)
             {
                 long perShare = Math.round(t.getGrossValueAmount() * Values.Share.divider()
                                 * Values.Quote.factorToMoney() / t.getShares());
@@ -399,8 +404,7 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
             @Override
             public String getText(Object e)
             {
-                AccountTransaction t = (AccountTransaction) e;
-                return t.getCrossEntry() != null ? t.getCrossEntry().getCrossOwner(t).toString() : null;
+                return Objects.toString(getOffsetOwner((AccountTransaction) e), null);
             }
 
             @Override
@@ -416,21 +420,21 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
             @Override
             public Image getImage(Object e)
             {
-                AccountTransaction t = (AccountTransaction) e;
-                return t.getCrossEntry() != null ? LogoManager.instance()
-                                .getDefaultColumnImage(t.getCrossEntry().getCrossOwner(t), client.getSettings()) : null;
+                var offsetOwner = getOffsetOwner((AccountTransaction) e);
+                return offsetOwner != null
+                                ? LogoManager.instance().getDefaultColumnImage(offsetOwner, client.getSettings())
+                                : null;
             }
         });
         new TransactionOwnerListEditingSupport(client, TransactionOwnerListEditingSupport.EditMode.CROSSOWNER)
                         .addListener(this).attachTo(column);
-        ColumnViewerSorter.createIgnoreCase(e -> {
-            var t = (AccountTransaction) e;
-            return t.getCrossEntry() != null ? t.getCrossEntry().getCrossOwner(t).toString() : null;
-        }).attachTo(column);
+        ColumnViewerSorter.createIgnoreCase(e -> Objects.toString(getOffsetOwner((AccountTransaction) e), null))
+                        .attachTo(column);
         transactionsColumns.addColumn(column);
 
         column = new NoteColumn("8"); //$NON-NLS-1$
-        column.getEditingSupport().addListener(this);
+        new StringEditingSupport(Transaction.class, "note") //$NON-NLS-1$
+                        .setCanEditCheck(this::isNoReversal).addListener(this).attachTo(column);
         transactionsColumns.addColumn(column);
 
         column = new Column("exdate", Messages.ColumnExDate, SWT.None, 80); //$NON-NLS-1$
@@ -470,7 +474,8 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
             }
         });
         ColumnViewerSorter.createIgnoreCase(e -> ((AccountTransaction) e).getSource()).attachTo(column);
-        new StringEditingSupport(Transaction.class, "source").addListener(this).attachTo(column); //$NON-NLS-1$
+        new StringEditingSupport(Transaction.class, "source") //$NON-NLS-1$
+                        .setCanEditCheck(this::isNoReversal).addListener(this).attachTo(column);
         transactionsColumns.addColumn(column);
 
         transactionsColumns.createColumns(true);
@@ -522,6 +527,23 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
     public void notifyModelUpdated()
     {
         onRecalculationNeeded();
+    }
+
+    private boolean isDividendOrReversal(AccountTransaction t)
+    {
+        return t.getType() == Type.DIVIDENDS || t.getType() == Type.DIVIDEND_REVERSAL;
+    }
+
+    private boolean isNoReversal(Object element)
+    {
+        return !DividendReversalEntry.isReversal((AccountTransaction) element);
+    }
+
+    private TransactionOwner<?> getOffsetOwner(AccountTransaction t)
+    {
+        // a dividend and its reversal are always booked in the same account
+        var crossEntry = t.getCrossEntry();
+        return crossEntry == null || crossEntry instanceof DividendReversalEntry ? null : crossEntry.getCrossOwner(t);
     }
 
     private Color colorFor(AccountTransaction t)
@@ -600,6 +622,10 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
                     if (selection == null || selection.length == 0 || account == null)
                         return;
 
+                    var selected = Arrays.stream(selection).map(AccountTransaction.class::cast).toList();
+                    if (!ReversedDividendConfirmation.confirmDelete(getText(), selected))
+                        return;
+
                     for (Object transaction : selection)
                         account.deleteTransaction((AccountTransaction) transaction, client);
 
@@ -667,6 +693,13 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
             return new OpenDialogAction(view, Messages.MenuEditTransaction) //
                             .type(AccountTransferDialog.class, d -> d.setEntry(entry));
         }
+        else if (DividendReversalEntry.isReversal(transaction))
+        {
+            var entry = (DividendReversalEntry) transaction.getCrossEntry();
+            return new OpenDialogAction(view, Messages.MenuEditTransaction) //
+                            .type(AccountTransactionDialog.class, d -> d.setDividendReversalEntry(entry)) //
+                            .parameters(entry.getDividend().getType());
+        }
         else
         {
             return new OpenDialogAction(view, Messages.MenuEditTransaction) //
@@ -688,6 +721,13 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
         {
             return new OpenDialogAction(view, Messages.MenuDuplicateTransaction) //
                             .type(AccountTransferDialog.class, d -> d.presetEntry(entry));
+        }
+        else if (transaction.getCrossEntry() instanceof DividendReversalEntry entry)
+        {
+            return new OpenDialogAction(view, Messages.MenuDuplicateTransaction) //
+                            .type(AccountTransactionDialog.class,
+                                            d -> d.presetTransaction(entry.getAccount(), entry.getDividend())) //
+                            .parameters(entry.getDividend().getType());
         }
         else
         {

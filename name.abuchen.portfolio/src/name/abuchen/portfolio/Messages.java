@@ -84,6 +84,7 @@ public class Messages extends NLS
     public static String CSVFormatYYYYMMDDSlashes;
     public static String CSVFormatYYYYMMDDTHHMM;
     public static String CSVImportedSecurityLabel;
+    public static String CSVImportDividendReversalUnsupported;
     public static String CSVImportGenericColumnLabel;
     public static String CSVImportMissingField;
     public static String CSVImportMissingSecurity;

@@ -13,7 +13,7 @@ public class AccountTransaction extends Transaction
     {
         DEPOSIT(false), REMOVAL(true), //
         INTEREST(false), INTEREST_CHARGE(true), //
-        DIVIDENDS(false), //
+        DIVIDENDS(false), DIVIDEND_REVERSAL(true), //
         FEES(true), FEES_REFUND(false), //
         TAXES(true), TAX_REFUND(false), //
         BUY(true), SELL(false), //
@@ -112,7 +112,10 @@ public class AccountTransaction extends Transaction
     public long getGrossValueAmount()
     {
         long taxAndFees = getUnitSum(Unit.Type.FEE, Unit.Type.TAX).getAmount();
-        return getAmount() + (type.isCredit() ? taxAndFees : -taxAndFees);
+
+        // a reversal takes back taxes and fees, too: only the net is debited
+        boolean isNetAmount = type.isCredit() || type == Type.DIVIDEND_REVERSAL;
+        return getAmount() + (isNetAmount ? taxAndFees : -taxAndFees);
     }
 
     /**

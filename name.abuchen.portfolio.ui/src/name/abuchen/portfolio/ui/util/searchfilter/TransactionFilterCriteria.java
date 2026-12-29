@@ -15,7 +15,9 @@ public enum TransactionFilterCriteria
         if (tx instanceof PortfolioTransaction)
             return true;
         else if (tx instanceof AccountTransaction atx)
-            return atx.getType() == AccountTransaction.Type.DIVIDENDS || atx.getType() == AccountTransaction.Type.BUY
+            return atx.getType() == AccountTransaction.Type.DIVIDENDS
+                            || atx.getType() == AccountTransaction.Type.DIVIDEND_REVERSAL
+                            || atx.getType() == AccountTransaction.Type.BUY
                             || atx.getType() == AccountTransaction.Type.SELL;
         else
             return false;
@@ -46,7 +48,8 @@ public enum TransactionFilterCriteria
     }), //
     DIVIDEND(Messages.TransactionFilterDividend, 1, tx -> {
         if (tx instanceof AccountTransaction atx)
-            return atx.getType() == AccountTransaction.Type.DIVIDENDS;
+            return atx.getType() == AccountTransaction.Type.DIVIDENDS
+                            || atx.getType() == AccountTransaction.Type.DIVIDEND_REVERSAL;
         else
             return false;
     }), //
