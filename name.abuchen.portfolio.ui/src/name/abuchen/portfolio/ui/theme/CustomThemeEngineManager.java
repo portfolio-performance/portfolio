@@ -7,8 +7,6 @@ import org.eclipse.e4.ui.css.swt.theme.IThemeEngine;
 import org.eclipse.e4.ui.css.swt.theme.IThemeManager;
 import org.eclipse.swt.widgets.Display;
 
-import name.abuchen.portfolio.ui.PortfolioPlugin;
-
 /**
  * Copied from
  * {@link org.eclipse.e4.ui.css.swt.internal.theme.ThemeEngineManager} because
@@ -39,13 +37,7 @@ public class CustomThemeEngineManager implements IThemeManager
         if (cssEngine != null)
             return cssEngine;
         cssEngine = new CSSSWTEngineImpl(display, true);
-        cssEngine.setErrorHandler(e -> logError(e.getMessage(), e));
         WidgetElement.setEngine(display, cssEngine);
         return cssEngine;
-    }
-
-    private static void logError(String message, Throwable e)
-    {
-        PortfolioPlugin.log(message, e);
     }
 }

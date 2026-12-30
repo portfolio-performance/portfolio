@@ -76,19 +76,26 @@ public class ColorAndFontProviderImpl implements IColorAndFontProvider, EventHan
     @Override
     public FontData[] getFont(String symbolicName)
     {
-        return fonts.computeIfAbsent(symbolicName, name -> {
-            PortfolioPlugin.log("Missing font for symbolic name " + name); //$NON-NLS-1$
-            return null;
-        });
+        // containsKey, not computeIfAbsent, so the cached null logs once per theme
+        if (fonts.containsKey(symbolicName))
+            return fonts.get(symbolicName);
+
+        PortfolioPlugin.log("Missing font for symbolic name " + symbolicName); //$NON-NLS-1$
+        fonts.put(symbolicName, null);
+        return null;
     }
 
     @Override
     public RGB getColor(String symbolicName)
     {
-        return colors.computeIfAbsent(symbolicName, name -> {
-            PortfolioPlugin.log("Missing color for symbolic name " + name); //$NON-NLS-1$
-            return new RGB(0, 0, 0);
-        });
+        if (colors.containsKey(symbolicName))
+            return colors.get(symbolicName);
+
+        PortfolioPlugin.log("Missing color for symbolic name " + symbolicName); //$NON-NLS-1$
+        // null lets the CSS engine treat the property as unset instead of
+        // painting it black; cached so each missing name logs once per theme
+        colors.put(symbolicName, null);
+        return null;
     }
 
 }

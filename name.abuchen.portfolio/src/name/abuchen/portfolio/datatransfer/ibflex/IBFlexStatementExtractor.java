@@ -57,6 +57,7 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
+import name.abuchen.portfolio.money.CurrencySubunits;
 import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.ExchangeRate;
 import name.abuchen.portfolio.money.Money;
@@ -194,6 +195,21 @@ public class IBFlexStatementExtractor implements Extractor
 
     private static record TransactionTaxesPair(Item transaction, Item tax)
     {
+    }
+
+    /**
+     * Key to match a dividend with its taxes. The currency is part of the key
+     * because IB may book a dividend and its withholding tax in one currency,
+     * then reverse both and rebook them in another currency. The tax refund of
+     * the reversal and the rebooked dividend then share date and security.
+     */
+    private static record DividendTaxKey(LocalDate date, Security security, String currencyCode)
+    {
+        static DividendTaxKey of(Item item)
+        {
+            return new DividendTaxKey(item.getDate().toLocalDate(), item.getSecurity(),
+                            ((AccountTransaction) item.getSubject()).getCurrencyCode());
+        }
     }
 
     public Client getClient()
@@ -353,13 +369,6 @@ public class IBFlexStatementExtractor implements Extractor
         private static final String ASSETKEY_CERTIFICATE = "IOPT";
         private static final String ASSETKEY_FUTURE_OPTION = "FOP";
         private static final String ASSETKEY_WARRANTS = "WAR";
-
-        private static final Map<String, String> MINOR_TO_MAJOR_CURRENCY = Map.of(
-            "GBX", "GBP",
-            "ILA", "ILS",
-            "ZAC", "ZAR"
-        );
-        private static final BigDecimal MINOR_UNIT_RATE = new BigDecimal("0.01");
 
         private Element statement;
         private List<Exception> errors = new ArrayList<>();
@@ -1051,7 +1060,7 @@ public class IBFlexStatementExtractor implements Extractor
 
                 // Before trying accountCurrency conversion, check if toCurrency is a minor unit
                 // (e.g., GBX is minor unit of GBP). If so, convert to the major unit first.
-                String toMajorUnit = findMajorUnitCurrency(toCurrency);
+                String toMajorUnit = CurrencySubunits.getParent(toCurrency).orElse(null);
                 if (toMajorUnit != null)
                 {
                     // Convert fromCurrency -> toMajorUnit via accountCurrency
@@ -1080,7 +1089,8 @@ public class IBFlexStatementExtractor implements Extractor
                         BigDecimal toMajorUnitRate = fromRate.divide(majorUnitRate, 10, RoundingMode.HALF_DOWN);
                         // Apply minor unit conversion: toMajorUnitRate / minorUnitRate
                         // (e.g., USD->GBP / GBX->GBP = USD->GBX)
-                        BigDecimal minorUnitRate = getWellKnownFixedExchangeRate(toCurrency, toMajorUnit);
+                        BigDecimal minorUnitRate = CurrencySubunits.getExchangeRate(toCurrency, toMajorUnit)
+                                        .orElse(null);
                         if (minorUnitRate != null)
                         {
                             return toMajorUnitRate.divide(minorUnitRate, 10, RoundingMode.HALF_DOWN);
@@ -1089,12 +1099,13 @@ public class IBFlexStatementExtractor implements Extractor
                 }
 
                 // Check if fromCurrency is a minor unit (e.g., GBX -> USD)
-                String fromMajorUnit = findMajorUnitCurrency(fromCurrency);
+                String fromMajorUnit = CurrencySubunits.getParent(fromCurrency).orElse(null);
                 if (fromMajorUnit != null)
                 {
                     // First convert fromCurrency (minor) -> fromMajorUnit (major)
                     // Then convert fromMajorUnit -> toCurrency via accountCurrency
-                    BigDecimal minorToMajorRate = getWellKnownFixedExchangeRate(fromCurrency, fromMajorUnit);
+                    BigDecimal minorToMajorRate = CurrencySubunits.getExchangeRate(fromCurrency, fromMajorUnit)
+                                    .orElse(null);
                     if (minorToMajorRate != null)
                     {
                         Pair<String, String> fromKey = new Pair<>(dateStr, fromMajorUnit + "-" + accountCurrency);
@@ -1137,27 +1148,9 @@ public class IBFlexStatementExtractor implements Extractor
             }
 
             // Check if there's a fixed exchange rate (e.g. GBP/GBX)
-            BigDecimal fixedRate = getWellKnownFixedExchangeRate(fromCurrency, toCurrency);
+            BigDecimal fixedRate = CurrencySubunits.getExchangeRate(fromCurrency, toCurrency).orElse(null);
             if (fixedRate != null)
                 return fixedRate;
-
-            return null;
-        }
-
-        private String findMajorUnitCurrency(String minorUnitCurrency)
-        {
-            return MINOR_TO_MAJOR_CURRENCY.get(minorUnitCurrency);
-        }
-
-        private BigDecimal getWellKnownFixedExchangeRate(String fromCurrency, String toCurrency)
-        {
-            var majorUnit = MINOR_TO_MAJOR_CURRENCY.get(fromCurrency);
-            if (majorUnit != null && majorUnit.equals(toCurrency))
-                return MINOR_UNIT_RATE;
-
-            majorUnit = MINOR_TO_MAJOR_CURRENCY.get(toCurrency);
-            if (majorUnit != null && majorUnit.equals(fromCurrency))
-                return BigDecimal.ONE.divide(MINOR_UNIT_RATE, 10, RoundingMode.HALF_UP);
 
             return null;
         }
@@ -1561,13 +1554,14 @@ public class IBFlexStatementExtractor implements Extractor
     public void postProcessing(List<Item> items)
     {
         // Filter transactions by taxes treatment's
+        //
+        // Tax refunds are left out: merging one into a dividend would
+        // subtract it as a tax. They are imported as separate items.
         List<Item> taxesTreatmentList = items.stream() //
                         .filter(TransactionItem.class::isInstance)
                         .filter(i -> i.getSubject() instanceof AccountTransaction) //
-                        .filter(i -> {
-                            var type = ((AccountTransaction) i.getSubject()).getType(); //
-                            return type == AccountTransaction.Type.TAXES || type == AccountTransaction.Type.TAX_REFUND; //
-                        }) //
+                        .filter(i -> AccountTransaction.Type.TAXES //
+                                        .equals(((AccountTransaction) i.getSubject()).getType())) //
                         .toList();
 
         // Filter transactions by dividend transactions
@@ -1617,11 +1611,11 @@ public class IBFlexStatementExtractor implements Extractor
 
     /**
      * @formatter:off
-     * Matches transactions and taxes treatment's, ensuring unique pairs based on date and security.
+     * Matches transactions and taxes treatment's, ensuring unique pairs based on date, security and currency.
      *
-     * This method matches transactions and taxes treatment's by creating a Pair consisting of the transaction's
-     * date and security. It uses a Set called 'keys' to prevent duplicates based on these Pair keys,
-     * ensuring that the same combination of date and security is not processed multiple times.
+     * This method matches transactions and taxes treatment's by creating a key consisting of the transaction's
+     * date, security and currency. It uses a Set called 'keys' to prevent duplicates based on these keys,
+     * ensuring that the same combination of date, security and currency is not processed multiple times.
      * Duplicate transactions for the same security on the same day are avoided.
      *
      * @param transactionList      A list of transactions to be matched.
@@ -1632,13 +1626,13 @@ public class IBFlexStatementExtractor implements Extractor
     private Collection<TransactionTaxesPair> matchTransactionPair(List<Item> transactionList, List<Item> taxesTreatmentList)
     {
         // Use a Set to prevent duplicates
-        Set<Pair<LocalDate, Security>> keys = new HashSet<>();
-        Map<Pair<LocalDate, Security>, TransactionTaxesPair> pairs = new HashMap<>();
+        Set<DividendTaxKey> keys = new HashSet<>();
+        Map<DividendTaxKey, TransactionTaxesPair> pairs = new HashMap<>();
 
         // Match identified transactions and taxes treatment's
         transactionList.forEach( //
                         transaction -> {
-                            var key = new Pair<>(transaction.getDate().toLocalDate(), transaction.getSecurity());
+                            var key = DividendTaxKey.of(transaction);
 
                             // Prevent duplicates
                             if (keys.add(key))
@@ -1653,8 +1647,8 @@ public class IBFlexStatementExtractor implements Extractor
                             if (tax.getSecurity() == null)
                                 return;
 
-                            // Create a key based on the taxes treatment date and security
-                            var key = new Pair<>(tax.getDate().toLocalDate(), tax.getSecurity());
+                            // Create a key based on the taxes treatment date, security and currency
+                            var key = DividendTaxKey.of(tax);
 
                             // Retrieve the TransactionTaxesPair associated with this key, if it exists
                             var pair = pairs.get(key);

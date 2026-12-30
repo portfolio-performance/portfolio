@@ -98,7 +98,9 @@ public final class Risk
                     maxDDDuration = currentDrawdownDuration;
             }
 
-            if (currentRecoveryTime != null && currentRecoveryTime.isLongerThan(recoveryTime))
+            // the last value can be a new low, which restarts the recovery
+            currentRecoveryTime = Interval.of(lastBottomDate, dates[dates.length - 1]);
+            if (currentRecoveryTime.isLongerThan(recoveryTime))
                 recoveryTime = currentRecoveryTime;
         }
 

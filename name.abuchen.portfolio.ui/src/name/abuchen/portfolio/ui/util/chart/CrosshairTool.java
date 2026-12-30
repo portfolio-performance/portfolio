@@ -80,8 +80,9 @@ class CrosshairTool implements ChartTool
             textPoint.x = p.x - txtXExtend.x - 1;
         }
 
-        e.gc.setBackground(Colors.brighter(color));
-        e.gc.setForeground(Colors.getTextColor(color));
+        var background = Colors.brighter(color);
+        e.gc.setBackground(background);
+        e.gc.setForeground(Colors.getTextColor(background));
 
         e.gc.fillRoundRectangle(rectPoint.x, rectPoint.y, txtXExtend.x, txtXExtend.y, ChartToolsManager.PADDING,
                         ChartToolsManager.PADDING);
@@ -112,8 +113,9 @@ class CrosshairTool implements ChartTool
             textPoint.y = p.y - txtYExtend.y - 1;
         }
 
-        e.gc.setBackground(Colors.brighter(color));
-        e.gc.setForeground(Colors.getTextColor(color));
+        var background = Colors.brighter(color);
+        e.gc.setBackground(background);
+        e.gc.setForeground(Colors.getTextColor(background));
 
         e.gc.fillRoundRectangle(rectPoint.x, rectPoint.y, txtYExtend.x, txtYExtend.y, ChartToolsManager.PADDING,
                         ChartToolsManager.PADDING);
@@ -153,8 +155,9 @@ class CrosshairTool implements ChartTool
             textPoint.y = p.y - txtYExtend.y - 1;
         }
 
-        e.gc.setBackground(Colors.brighter(color));
-        e.gc.setForeground(Colors.getTextColor(color));
+        var background = Colors.brighter(color);
+        e.gc.setBackground(background);
+        e.gc.setForeground(Colors.getTextColor(background));
 
         e.gc.fillRoundRectangle(rectPoint.x, rectPoint.y, txtYExtend.x, txtYExtend.y, ChartToolsManager.PADDING,
                         ChartToolsManager.PADDING);

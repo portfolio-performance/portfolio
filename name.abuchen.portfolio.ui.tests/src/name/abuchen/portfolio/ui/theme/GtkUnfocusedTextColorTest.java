@@ -13,7 +13,7 @@ public class GtkUnfocusedTextColorTest
     /**
      * The SWT version against which the workaround was last checked.
      */
-    private static final Version CHECKED_SWT_VERSION = new Version(3, 134, 0);
+    private static final Version CHECKED_SWT_VERSION = new Version(3, 136, 0);
 
     @Test
     public void testWorkaroundCheckedAgainstCurrentSwtVersion()

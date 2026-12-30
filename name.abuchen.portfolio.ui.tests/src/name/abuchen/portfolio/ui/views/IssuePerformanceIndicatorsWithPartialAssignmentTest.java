@@ -16,11 +16,16 @@ import org.eclipse.jface.preference.PreferenceStore;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import name.abuchen.portfolio.junit.PortfolioBuilder;
+import name.abuchen.portfolio.junit.SecurityBuilder;
+import name.abuchen.portfolio.junit.TaxonomyBuilder;
 import name.abuchen.portfolio.junit.TestCurrencyConverter;
+import name.abuchen.portfolio.model.Classification.Assignment;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
 import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.TaxesAndFees;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.Money;
@@ -60,6 +65,10 @@ public class IssuePerformanceIndicatorsWithPartialAssignmentTest
     private Function<Stream<Object>, Object> sum = objects -> objects.map(e -> (Money) e)
                     .collect(MoneyCollectors.sum(SNAPSHOT.getCurrencyConverter().getTermCurrency()));
 
+    private ElementValueProvider function_market_value = new ElementValueProvider(
+                    LazySecurityPerformanceRecord::getMarketValue, sum);
+    private ElementValueProvider function_purchase_value = new ElementValueProvider(
+                    record -> record.getCost(CostMethod.FIFO, TaxesAndFees.INCLUDED), sum);
     private ElementValueProvider function_delta = new ElementValueProvider( //
                     LazySecurityPerformanceRecord::getDelta, sum);
     private ElementValueProvider function_capital_gains = new ElementValueProvider(
@@ -99,15 +108,15 @@ public class IssuePerformanceIndicatorsWithPartialAssignmentTest
         // check that element has only partial values
 
         checkValue(model.getElements().stream().map(Element.class::cast).filter(Element::isGroupByTaxonomy).findFirst()
-                        .orElseThrow(IllegalArgumentException::new), 262.26, 355.26, 262.26, null);
+                        .orElseThrow(IllegalArgumentException::new), 4556.07, 262.26, 355.26, 262.26, null);
 
         checkValue(model.getElements().stream().map(Element.class::cast).filter(Element::isCategory)
                         .filter(e -> e.getCategory().getClassification().getName().equals("Europa")).findFirst() //$NON-NLS-1$
-                        .orElseThrow(IllegalArgumentException::new), 62.94, 85.26, 62.94, null);
+                        .orElseThrow(IllegalArgumentException::new), 1093.46, 62.94, 85.26, 62.94, null);
 
         checkValue(model.getElements().stream().map(Element.class::cast).filter(Element::isSecurity).filter(
                         e -> e.getValuation().equals(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(1156.40))))
-                        .findFirst().orElseThrow(IllegalArgumentException::new), 62.94, 85.26, 62.94, 0.0576);
+                        .findFirst().orElseThrow(IllegalArgumentException::new), 1093.46, 62.94, 85.26, 62.94, 0.0576);
     }
 
     @Test
@@ -126,19 +135,74 @@ public class IssuePerformanceIndicatorsWithPartialAssignmentTest
         // check that element has full values
 
         checkValue(model.getElements().stream().map(Element.class::cast).filter(Element::isGroupByTaxonomy).findFirst()
-                        .orElseThrow(IllegalArgumentException::new), 262.26, 355.26, 262.26, null);
+                        .orElseThrow(IllegalArgumentException::new), 4556.07, 262.26, 355.26, 262.26, null);
 
         checkValue(model.getElements().stream().map(Element.class::cast).filter(Element::isCategory)
                         .filter(e -> e.getCategory().getClassification().getName().equals("Welt")).findFirst() //$NON-NLS-1$
-                        .orElseThrow(IllegalArgumentException::new), 262.26, 355.26, 262.26, null);
+                        .orElseThrow(IllegalArgumentException::new), 4556.07, 262.26, 355.26, 262.26, null);
 
         checkValue(model.getElements().stream().map(Element.class::cast).filter(Element::isSecurity).findFirst()
-                        .orElseThrow(IllegalArgumentException::new), 262.26, 355.26, 262.26, 0.0576);
+                        .orElseThrow(IllegalArgumentException::new), 4556.07, 262.26, 355.26, 262.26, 0.0576);
     }
 
-    private void checkValue(Element element, double profitLoss, double delta, double capital_gains,
-                    Double capital_gains_percent)
+    /**
+     * 200,000 shares with a gain of 40,000.00, assigned to two classifications
+     * with 75% and 25%. With 8 decimal places for shares, the product of amount
+     * and shares does not fit into a long.
+     */
+    @Test
+    public void testPartialAssignmentOfManyShares()
     {
+        Client client = new Client();
+
+        Security security = new SecurityBuilder() //
+                        .addPrice("2018-01-02", Values.Quote.factorize(0.1)) //$NON-NLS-1$
+                        .addPrice("2018-07-13", Values.Quote.factorize(0.3)) //$NON-NLS-1$
+                        .addTo(client);
+
+        new PortfolioBuilder() //
+                        .buy(security, "2018-01-02", Values.Share.factorize(200000), Values.Amount.factorize(20000)) //$NON-NLS-1$
+                        .addTo(client);
+
+        Taxonomy taxonomy = new TaxonomyBuilder().addClassification("A").addClassification("B").addTo(client); //$NON-NLS-1$ //$NON-NLS-2$
+        taxonomy.getClassificationById("A").addAssignment(new Assignment(security, 75 * Values.Weight.factor())); //$NON-NLS-1$
+        taxonomy.getClassificationById("B").addAssignment(new Assignment(security, 25 * Values.Weight.factor())); //$NON-NLS-1$
+
+        TestCurrencyConverter converter = new TestCurrencyConverter();
+
+        StatementOfAssetsViewer.Model model = new StatementOfAssetsViewer.Model(new PreferenceStore(), client,
+                        ClientFilter.NO_FILTER, converter, REPORTING_PERIOD.getEnd(), taxonomy);
+
+        LazySecurityPerformanceRecord performance = LazySecurityPerformanceSnapshot
+                        .create(client, converter, REPORTING_PERIOD).getRecord(security)
+                        .orElseThrow(IllegalArgumentException::new);
+
+        model.getElements().stream().map(Element.class::cast).filter(Element::isSecurity)
+                        .forEach(e -> e.setPerformance(CurrencyUnit.EUR, REPORTING_PERIOD, performance));
+
+        checkValue(model.getElements().stream().map(Element.class::cast).filter(Element::isCategory)
+                        .filter(e -> "A".equals(e.getCategory().getClassification().getId())).findFirst() //$NON-NLS-1$
+                        .orElseThrow(IllegalArgumentException::new), 15000, 30000, 30000, 30000, null);
+
+        checkValue(model.getElements().stream().map(Element.class::cast).filter(Element::isCategory)
+                        .filter(e -> "B".equals(e.getCategory().getClassification().getId())).findFirst() //$NON-NLS-1$
+                        .orElseThrow(IllegalArgumentException::new), 5000, 10000, 10000, 10000, null);
+
+        checkValue(model.getElements().stream().map(Element.class::cast).filter(Element::isGroupByTaxonomy).findFirst()
+                        .orElseThrow(IllegalArgumentException::new), 20000, 40000, 40000, 40000, null);
+    }
+
+    private void checkValue(Element element, double purchaseValue, double profitLoss, double delta,
+                    double capital_gains, Double capital_gains_percent)
+    {
+        Money market = (Money) function_market_value.getValue(element, CurrencyUnit.EUR, REPORTING_PERIOD);
+        Money purchase = (Money) function_purchase_value.getValue(element, CurrencyUnit.EUR, REPORTING_PERIOD);
+
+        assertThat(purchase, is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(purchaseValue))));
+
+        // profit/loss is the market value minus the purchase value
+        assertThat(market.subtract(purchase),
+                        is(Money.of(CurrencyUnit.EUR, Values.Amount.factorize(profitLoss))));
 
         // includes dividend payments
         assertThat((Money) function_delta.getValue(element, CurrencyUnit.EUR, REPORTING_PERIOD),

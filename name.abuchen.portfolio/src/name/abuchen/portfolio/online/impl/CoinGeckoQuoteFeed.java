@@ -21,8 +21,6 @@ import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.JSONValue;
 
-import com.google.common.util.concurrent.RateLimiter;
-
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.PortfolioLog;
 import name.abuchen.portfolio.model.LatestSecurityPrice;
@@ -34,8 +32,10 @@ import name.abuchen.portfolio.online.QuoteFeedData;
 import name.abuchen.portfolio.online.QuoteFeedException;
 import name.abuchen.portfolio.online.RateLimitExceededException;
 import name.abuchen.portfolio.online.SecuritySearchProvider.ResultItem;
+import name.abuchen.portfolio.util.RetryAfter;
 import name.abuchen.portfolio.util.WebAccess;
 import name.abuchen.portfolio.util.WebAccess.WebAccessException;
+import name.abuchen.portfolio.util.WindowRateLimiter;
 
 /**
  * Load prices from CoinGecko.
@@ -83,30 +83,36 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     private static class ResponseData
     {
         long days;
+        String url;
         String json;
     }
 
     public static final String ID = "COINGECKO"; //$NON-NLS-1$
     public static final String COINGECKO_COIN_ID = "COINGECKOCOINID"; //$NON-NLS-1$
 
-    // Even though the CoinGecko documentation states that the free version
-    // allows 5 to 10 requests per minute depending on the global use of the
-    // API. We still see errors on 9.5 calls per minute, but we retry anyway
-    private static final double RATE_LIMIT_FREE = 9.5 / 60;
+    // Without an API key, CoinGecko permits about 5 calls per minute and IP
+    // address, see https://docs.coingecko.com/docs/keyless-public-api
+    private static final int RATE_LIMIT_KEYLESS = 5;
 
-    // The CoinGecko web site reads: To get a stable rate limit of 30 calls per
-    // minute, please register a demo account.
-    private static final double RATE_LIMIT_DEMO = 30.0 / 60;
+    // stay below the limit of 100 calls per minute for demo accounts
+    private static final int RATE_LIMIT_DEMO = 90;
 
-    // According to the web page, the rate limit for paid subscriptions starts
-    // with 500 calls per minute. From the experience with the rate limit of the
-    // free version, we define a conservative limit
-    private static final double RATE_LIMIT_PLAN = 250.0 / 60;
+    // stay below the limit of 300 calls per minute for the Basic plan
+    private static final int RATE_LIMIT_PLAN = 250;
+
+    private static final Duration RATE_LIMIT_WINDOW = Duration.ofMinutes(1).plus(RetryAfter.MARGIN);
+
+    private static final int MAX_DAYS_WITHOUT_PLAN = 365;
+
+    // The smallest paid plan (Basic) is limited to the past two years.
+    private static final int MAX_DAYS_BASIC_PLAN = 730;
+
+    private static final int ERROR_CODE_TIME_RANGE_EXCEEDED = 10012;
 
     private String apiKey;
     private String demoApiKey;
 
-    private RateLimiter rateLimiter = RateLimiter.create(RATE_LIMIT_FREE);
+    private WindowRateLimiter rateLimiter = new WindowRateLimiter(RATE_LIMIT_KEYLESS, RATE_LIMIT_WINDOW);
 
     private final PageCache<ResponseData> cache = new PageCache<>(Duration.ofMinutes(1));
 
@@ -127,25 +133,25 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     public void setApiKey(String apiKey)
     {
         this.apiKey = apiKey;
-
-        if (hasPlan())
-            rateLimiter = RateLimiter.create(RATE_LIMIT_PLAN);
-        else if (hasDemoAccount())
-            rateLimiter = RateLimiter.create(RATE_LIMIT_DEMO);
-        else
-            rateLimiter = RateLimiter.create(RATE_LIMIT_FREE);
+        updateRateLimiter();
     }
 
     public void setDemoApiKey(String demoApiKey)
     {
         this.demoApiKey = demoApiKey;
+        updateRateLimiter();
+    }
+
+    private void updateRateLimiter()
+    {
+        int permits = RATE_LIMIT_KEYLESS;
 
         if (hasPlan())
-            rateLimiter = RateLimiter.create(RATE_LIMIT_PLAN);
+            permits = RATE_LIMIT_PLAN;
         else if (hasDemoAccount())
-            rateLimiter = RateLimiter.create(RATE_LIMIT_DEMO);
-        else
-            rateLimiter = RateLimiter.create(RATE_LIMIT_FREE);
+            permits = RATE_LIMIT_DEMO;
+
+        rateLimiter = new WindowRateLimiter(permits, RATE_LIMIT_WINDOW);
     }
 
     /**
@@ -173,12 +179,6 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     public String getGroupingCriterion(Security security)
     {
         return getHost();
-    }
-
-    @Override
-    public int getMaxRateLimitAttempts()
-    {
-        return 30;
     }
 
     @Override
@@ -309,23 +309,11 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
                 // a coin ID
                 coinGeckoId = getCoinGeckoIdForTicker(security.getTickerSymbol().toLowerCase());
 
-            String endpoint = "/api/v3/coins/" + coinGeckoId + "/market_chart"; //$NON-NLS-1$ //$NON-NLS-2$
-
             long days = ChronoUnit.DAYS.between(start, LocalDate.now()) + 1;
 
             // the free API only allows for 1 year of historical data (daily).
-            if (!hasPlan() && days > 365)
-                days = 365;
-
-            WebAccess webaccess = new WebAccess(getHost(), endpoint)
-                            .addParameter("vs_currency", security.getCurrencyCode()) //$NON-NLS-1$
-                            .addParameter("days", Long.toString(days)) //$NON-NLS-1$
-                            .addParameter("interval", "daily"); //$NON-NLS-1$ //$NON-NLS-2$
-
-            if (hasPlan())
-                webaccess.addHeader("x-cg-pro-api-key", this.apiKey); //$NON-NLS-1$
-            else if (hasDemoAccount())
-                webaccess.addHeader("x-cg-demo-api-key", this.demoApiKey); //$NON-NLS-1$
+            if (!hasPlan() && days > MAX_DAYS_WITHOUT_PLAN)
+                days = MAX_DAYS_WITHOUT_PLAN;
 
             ResponseData response = cache.lookup(coinGeckoId + security.getCurrencyCode());
 
@@ -333,20 +321,29 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
             {
                 // acquire a rate limit only in case we have a cache miss
 
-                if (!rateLimiter.tryAcquire(Duration.ofSeconds(30)))
-                    throw new RateLimitExceededException(Duration.ofSeconds(10),
-                                    MessageFormat.format(Messages.MsgRateLimitExceeded, getName()));
+                try
+                {
+                    response = fetchMarketChart(coinGeckoId, security.getCurrencyCode(), days);
+                }
+                catch (WebAccessException e)
+                {
+                    // the API key does not tell which plan it belongs to
+                    if (days <= MAX_DAYS_BASIC_PLAN || !exceedsTimeRange(e))
+                        throw e;
 
-                response = new ResponseData();
-                response.days = days;
-                response.json = webaccess.get();
+                    response = fetchMarketChart(coinGeckoId, security.getCurrencyCode(), MAX_DAYS_BASIC_PLAN);
+
+                    // keep the requested days, otherwise the next cache lookup
+                    // misses and repeats both requests
+                    response.days = days;
+                }
 
                 if (response.json != null)
                     cache.put(coinGeckoId + security.getCurrencyCode(), response);
             }
 
             if (collectRawResponse)
-                data.addResponse(webaccess.getURL(), response.json);
+                data.addResponse(response.url, response.json);
 
             JSONObject marketChartObject = (JSONObject) JSONValue.parse(response.json);
 
@@ -359,7 +356,7 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
         catch (WebAccessException e)
         {
             if (e.getHttpErrorCode() == HttpStatus.SC_TOO_MANY_REQUESTS)
-                throw new RateLimitExceededException(Duration.ofSeconds(30),
+                throw new RateLimitExceededException(RetryAfter.from(e).orElse(Duration.ofSeconds(30)),
                                 MessageFormat.format(Messages.MsgRateLimitExceeded, getName()));
 
             data.addError(e);
@@ -370,6 +367,58 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
         }
 
         return data;
+    }
+
+    private ResponseData fetchMarketChart(String coinGeckoId, String currencyCode, long days)
+                    throws QuoteFeedException, IOException, URISyntaxException
+    {
+        var retryAfter = rateLimiter.tryAcquire();
+        if (retryAfter.isPositive())
+            throw new RateLimitExceededException(retryAfter,
+                            MessageFormat.format(Messages.MsgRateLimitExceeded, getName()));
+
+        String endpoint = "/api/v3/coins/" + coinGeckoId + "/market_chart"; //$NON-NLS-1$ //$NON-NLS-2$
+
+        WebAccess webaccess = new WebAccess(getHost(), endpoint) //
+                        .addParameter("vs_currency", currencyCode) //$NON-NLS-1$
+                        .addParameter("days", Long.toString(days)) //$NON-NLS-1$
+                        .addParameter("interval", "daily"); //$NON-NLS-1$ //$NON-NLS-2$
+
+        if (hasPlan())
+            webaccess.addHeader("x-cg-pro-api-key", this.apiKey); //$NON-NLS-1$
+        else if (hasDemoAccount())
+            webaccess.addHeader("x-cg-demo-api-key", this.demoApiKey); //$NON-NLS-1$
+
+        ResponseData response = new ResponseData();
+        response.days = days;
+        response.url = webaccess.getURL();
+        response.json = requestMarketChart(webaccess);
+        return response;
+    }
+
+    /* package */ String requestMarketChart(WebAccess webaccess) throws IOException
+    {
+        return webaccess.get();
+    }
+
+    /**
+     * CoinGecko reports a time range not included in the plan with the same
+     * HTTP status as an invalid API key. Only the error code differs.
+     */
+    /* package */ static boolean exceedsTimeRange(WebAccessException e)
+    {
+        if (e.getHttpErrorCode() != HttpStatus.SC_UNAUTHORIZED || e.getBody() == null)
+            return false;
+
+        if (!(JSONValue.parse(e.getBody()) instanceof JSONObject body))
+            return false;
+
+        // the status is not wrapped into an error object for all error codes
+        var parent = body.get("error") instanceof JSONObject error ? error : body; //$NON-NLS-1$
+
+        return parent.get("status") instanceof JSONObject status //$NON-NLS-1$
+                        && status.get("error_code") instanceof Number code //$NON-NLS-1$
+                        && code.intValue() == ERROR_CODE_TIME_RANGE_EXCEEDED;
     }
 
     /**
@@ -401,6 +450,9 @@ public class CoinGeckoQuoteFeed implements QuoteFeed
     {
         if (coins == null)
         {
+            // counts towards the limit, but must not fail the instrument search
+            rateLimiter.record();
+
             var extracted = extractCoins(requestCoinList());
 
             // do not cache a rejected response - for example the error object

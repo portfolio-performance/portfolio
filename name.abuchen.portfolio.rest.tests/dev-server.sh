@@ -26,7 +26,7 @@ for bundle in "${BUNDLES[@]}"; do
     classes="$REPO/$bundle/target/classes"
     if [[ ! -d "$classes" ]]; then
         echo "missing $classes - compile first:" >&2
-        echo "  mvn -f portfolio-app/pom.xml compile -Plocal-dev -pl :portfolio-target-definition,\\" >&2
+        echo "  ./mvnw -f portfolio-app/pom.xml compile -Plocal-dev -pl :portfolio-target-definition,\\" >&2
         echo "    :name.abuchen.portfolio.pdfbox1,:name.abuchen.portfolio.pdfbox3,:name.abuchen.portfolio,\\" >&2
         echo "    :name.abuchen.portfolio.bootstrap,:name.abuchen.portfolio.ui,:name.abuchen.portfolio.rest,\\" >&2
         echo "    :name.abuchen.portfolio.rest.tests -am -amd" >&2
@@ -42,7 +42,7 @@ CP="$CP:$REPO/name.abuchen.portfolio.rest"
 
 if [[ ! -d "$PLUGINS" ]]; then
     echo "missing $PLUGINS - build the product once to resolve the target platform:" >&2
-    echo "  mvn -f portfolio-app/pom.xml verify -Plocal-dev" >&2
+    echo "  ./mvnw -f portfolio-app/pom.xml verify -Plocal-dev" >&2
     exit 1
 fi
 

@@ -29,6 +29,7 @@ import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.editor.FilePathHelper;
 import name.abuchen.portfolio.ui.editor.PortfolioPart;
+import name.abuchen.portfolio.ui.util.FlatpakDocumentPortal;
 import name.abuchen.portfolio.ui.wizards.datatransfer.ImportExtractedItemsWizard;
 import name.abuchen.portfolio.ui.wizards.datatransfer.ImportWizardDialog;
 
@@ -81,6 +82,9 @@ public class ImportIBHandler
             if (filenames.length == 0)
                 return;
 
+            if (!FlatpakDocumentPortal.checkSelectedFiles(shell, fileDialog.getFilterPath(), filenames))
+                return;
+
             List<Extractor.InputFile> files = new ArrayList<>();
             for (String filename : filenames)
                 files.add(new Extractor.InputFile(new File(fileDialog.getFilterPath(), filename)));
@@ -103,10 +107,11 @@ public class ImportIBHandler
             Dialog dialog = new ImportWizardDialog(Display.getDefault().getActiveShell(), wizard);
             dialog.open();
         }
-        catch (IllegalArgumentException e)
+        catch (RuntimeException e)
         {
             PortfolioPlugin.log(e);
-            MessageDialog.openError(shell, Messages.LabelError, e.getMessage());
+            String message = e.getMessage() != null ? e.getMessage() : e.getClass().getName();
+            MessageDialog.openError(shell, Messages.LabelError, message);
         }
     }
 }

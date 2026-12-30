@@ -22,8 +22,8 @@ import name.abuchen.portfolio.snapshot.filter.ClientFilter;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.util.Colors;
-import name.abuchen.portfolio.ui.util.chart.CircularChart;
 import name.abuchen.portfolio.ui.util.chart.CircularChartToolTip;
+import name.abuchen.portfolio.ui.util.chart.PieColors;
 import name.abuchen.portfolio.ui.views.dashboard.ClientFilterConfig;
 import name.abuchen.portfolio.ui.views.dashboard.DashboardData;
 
@@ -77,17 +77,18 @@ public class HoldingsChartWidget extends CircularChartWidget<ClientSnapshot>
         circularSeries.setSliceColor(getChart().getPlotArea().getBackground());
         Node rootNode = circularSeries.getRootNode();
 
-        CircularChart.PieColors colorWheel = new CircularChart.PieColors();
+        var colors = new PieColors();
 
         snapshot.getAssetPositions() //
                         .filter(p -> p.getValuation().getAmount() > 0) //
                         .sorted((l, r) -> Long.compare(r.getValuation().getAmount(), l.getValuation().getAmount())) //
                         .forEach(p -> {
                             String nodeId = p.getInvestmentVehicle().getUUID();
-                            Node node = rootNode.addChild(nodeId,
-                                            p.getValuation().getAmount() / Values.Amount.divider());
+                            // Unlike addChild, no model update per node
+                            Node node = new Node(nodeId, p.getValuation().getAmount() / Values.Amount.divider(),
+                                            rootNode);
                             node.setData(p);
-                            id2color.put(nodeId, colorWheel.next());
+                            id2color.put(nodeId, Colors.getColor(colors.next()));
                         });
 
         // no assets found; set an error message
@@ -95,6 +96,11 @@ public class HoldingsChartWidget extends CircularChartWidget<ClientSnapshot>
         {
             circularSeries.setSeries(new String[] { Messages.LabelErrorNoHoldings }, new double[] { 100 });
             circularSeries.setColor(Messages.LabelErrorNoHoldings, Colors.LIGHT_GRAY);
+        }
+        else
+        {
+            // Update once for all nodes, before the colors: it overwrites them
+            circularSeries.getNodeDataModel().update();
         }
 
         id2color.forEach(circularSeries::setColor);

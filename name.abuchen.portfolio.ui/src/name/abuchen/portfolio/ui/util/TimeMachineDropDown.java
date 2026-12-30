@@ -52,7 +52,7 @@ public final class TimeMachineDropDown extends DropDown implements IMenuListener
         var action = new SimpleAction(Messages.LabelToday, a -> {
             snapshotDate = Optional.empty();
             updateListener.accept(snapshotDate);
-            setImage(Images.CALENDAR_OFF);
+            updateIndicator();
         });
         action.setEnabled(snapshotDate.isPresent());
         manager.add(action);
@@ -65,7 +65,7 @@ public final class TimeMachineDropDown extends DropDown implements IMenuListener
         var action = new SimpleAction(Messages.LabelPreviousTradingDay, a -> {
             snapshotDate = Optional.of(actionDate);
             updateListener.accept(snapshotDate);
-            setImage(Images.CALENDAR_ON);
+            updateIndicator();
         });
 
         snapshotDate.ifPresent(date -> action.setEnabled(!date.equals(actionDate)));
@@ -84,8 +84,15 @@ public final class TimeMachineDropDown extends DropDown implements IMenuListener
             snapshotDate = LocalDate.now().equals(dialog.getSelection()) ? Optional.empty()
                             : Optional.of(dialog.getSelection());
             updateListener.accept(snapshotDate);
-            setImage(snapshotDate.isPresent() ? Images.CALENDAR_ON : Images.CALENDAR_OFF);
+            updateIndicator();
         }));
+    }
+
+    private void updateIndicator()
+    {
+        setImage(snapshotDate.isPresent() ? Images.CALENDAR_ON : Images.CALENDAR_OFF);
+        setToolTip(snapshotDate.map(date -> getLabel() + "\n" + Values.Date.format(date)) //$NON-NLS-1$
+                        .orElse(getLabel()));
     }
 
     private LocalDate findPreviousTradingDay()

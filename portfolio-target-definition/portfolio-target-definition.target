@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <?pde version="3.8"?>
-<target name="portfolio-target-definition" sequenceNumber="28">
+<target name="portfolio-target-definition" sequenceNumber="29">
 <locations>
 	<location includeAllPlatforms="false" includeConfigurePhase="false" includeMode="planner" includeSource="true" type="InstallableUnit">
-		<repository location="https://download.eclipse.org/tools/orbit/simrel/orbit-aggregation/2026-06"/>
+		<repository location="https://download.eclipse.org/tools/orbit/simrel/orbit-aggregation/release/4.42.0"/>
 		<unit id="org.junit" version="4.13.2.v20240929-1000"/>
 		<unit id="org.junit.source" version="4.13.2.v20240929-1000"/>
-		<unit id="bcpg" version="1.84.0"/>
-		<unit id="bcpg.source" version="1.84.0"/>
-		<unit id="bcpkix" version="1.84.0"/>
-		<unit id="bcpkix.source" version="1.84.0"/>
-		<unit id="net.bytebuddy.byte-buddy" version="1.18.8"/>
-		<unit id="net.bytebuddy.byte-buddy.source" version="1.18.8"/>
-		<unit id="net.bytebuddy.byte-buddy-agent" version="1.18.8"/>
-		<unit id="net.bytebuddy.byte-buddy-agent.source" version="1.18.8"/>
+		<unit id="bcpg" version="1.87.0"/>
+		<unit id="bcpg.source" version="1.87.0"/>
+		<unit id="bcpkix" version="1.87.0"/>
+		<unit id="bcpkix.source" version="1.87.0"/>
+		<unit id="net.bytebuddy.byte-buddy" version="1.18.17"/>
+		<unit id="net.bytebuddy.byte-buddy.source" version="1.18.17"/>
+		<unit id="net.bytebuddy.byte-buddy-agent" version="1.18.17"/>
+		<unit id="net.bytebuddy.byte-buddy-agent.source" version="1.18.17"/>
 		<unit id="org.apache.commons.math3" version="3.6.1"/>
 		<unit id="org.apache.commons.math3.source" version="3.6.1"/>
 		<unit id="org.hamcrest.core" version="2.2.0.v20230809-1000"/>
 		<unit id="org.hamcrest.core.source" version="2.2.0.v20230809-1000"/>
 		<unit id="org.hamcrest.library" version="2.2.0.v20230809-1000"/>
 		<unit id="org.hamcrest.library.source" version="2.2.0.v20230809-1000"/>
-		<unit id="org.mockito.mockito-core" version="5.23.0"/>
-		<unit id="org.mockito.mockito-core.source" version="5.23.0"/>
-		<unit id="slf4j.api" version="2.0.18"/>
-		<unit id="slf4j.api.source" version="2.0.18"/>
-		<unit id="slf4j.nop" version="2.0.18"/>
-		<unit id="slf4j.nop.source" version="2.0.18"/>
+		<unit id="org.mockito.mockito-core" version="5.24.0"/>
+		<unit id="org.mockito.mockito-core.source" version="5.24.0"/>
+		<unit id="slf4j.api" version="2.0.20"/>
+		<unit id="slf4j.api.source" version="2.0.20"/>
+		<unit id="slf4j.nop" version="2.0.20"/>
+		<unit id="slf4j.nop.source" version="2.0.20"/>
 	</location>
 	<location includeAllPlatforms="false" includeConfigurePhase="false" includeMode="planner" includeSource="true" type="InstallableUnit">
 		<repository location="https://download.eclipse.org/nebula/updates/release/3.4.0/"/>
@@ -59,12 +59,12 @@
 		<unit id="org.eclipse.swtchart.source" version="1.1.0.202511241716"/>
 	</location>
 	<location includeAllPlatforms="false" includeConfigurePhase="false" includeMode="planner" includeSource="true" type="InstallableUnit">
-		<repository location="https://download.eclipse.org/eclipse/updates/4.40/R-4.40-202606010713/"/>
-		<unit id="org.eclipse.e4.rcp.feature.group" version="4.40.0.v20260516-1214"/>
-		<unit id="org.eclipse.equinox.executable.feature.group" version="3.8.3300.v20260414-2255"/>
-		<unit id="org.eclipse.platform.feature.group" version="4.40.0.v20260601-0955"/>
+		<repository location="https://download.eclipse.org/eclipse/updates/4.42/R-4.42-202611252300/"/>
+		<unit id="org.eclipse.e4.rcp.feature.group" version="4.42.0.v20261118-0924"/>
+		<unit id="org.eclipse.equinox.executable.feature.group" version="3.8.3500.v20261112-0743"/>
+		<unit id="org.eclipse.platform.feature.group" version="4.42.0.v20261125-2300"/>
 		<unit id="org.osgi.service.component.annotations" version="1.5.1.202212101352"/>
-		<unit id="org.eclipse.osgi.services" version="3.12.300.v20250707-1221"/>
+		<unit id="org.apache.commons.commons-io" version="2.22.0"/>
 	</location>
 	<location includeDependencyDepth="none" includeDependencyScopes="compile" includeSource="true" label="Apache PDFBox 1.8" missingManifest="generate" type="Maven">
 		<dependencies>

@@ -1,9 +1,11 @@
 package name.abuchen.portfolio.datatransfer.actions;
 
+import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.datatransfer.ImportAction;
@@ -12,6 +14,7 @@ import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Named;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.PortfolioTransferEntry;
@@ -30,13 +33,13 @@ public class DetectDuplicatesAction implements ImportAction
     @Override
     public Status process(AccountTransaction transaction, Account account)
     {
-        return check(transaction, account.getTransactions());
+        return toStatus(findDuplicate(transaction, account.getTransactions()));
     }
 
     @Override
     public Status process(PortfolioTransaction transaction, Portfolio portfolio)
     {
-        return check(transaction, portfolio.getTransactions());
+        return toStatus(findDuplicate(transaction, portfolio.getTransactions()));
     }
 
     @Override
@@ -60,22 +63,38 @@ public class DetectDuplicatesAction implements ImportAction
             }
         }
 
-        Status status = check(entry.getAccountTransaction(), account.getTransactions());
+        var status = toStatus(findDuplicate(entry.getAccountTransaction(), account.getTransactions()));
         if (status.getCode() != Status.Code.OK)
             return status;
-        return check(entry.getPortfolioTransaction(), portfolio.getTransactions());
+        return toStatus(findDuplicate(entry.getPortfolioTransaction(), portfolio.getTransactions()));
     }
 
     @Override
     public Status process(AccountTransferEntry entry, Account source, Account target)
     {
-        return check(entry.getSourceTransaction(), source.getTransactions());
+        // one side may already exist on its own, e.g. as a deposit
+        var inSource = findDuplicate(entry.getSourceTransaction(), source.getTransactions());
+        var inTarget = findDuplicate(entry.getTargetTransaction(), target.getTransactions());
+
+        if (inSource.isPresent() && inTarget.isEmpty())
+            return oneSideExists(inSource.get().getType(), source);
+        if (inTarget.isPresent() && inSource.isEmpty())
+            return oneSideExists(inTarget.get().getType(), target);
+        return toStatus(inSource);
     }
 
     @Override
     public Status process(PortfolioTransferEntry entry, Portfolio source, Portfolio target)
     {
-        return check(entry.getTargetTransaction(), source.getTransactions());
+        // one side may already exist on its own, e.g. as a delivery
+        var inSource = findDuplicate(entry.getSourceTransaction(), source.getTransactions());
+        var inTarget = findDuplicate(entry.getTargetTransaction(), target.getTransactions());
+
+        if (inSource.isPresent() && inTarget.isEmpty())
+            return oneSideExists(inSource.get().getType(), source);
+        if (inTarget.isPresent() && inSource.isEmpty())
+            return oneSideExists(inTarget.get().getType(), target);
+        return toStatus(inSource);
     }
 
     public Transaction findInvestmentPlanTransaction(Transaction subject, List<Transaction> transactions)
@@ -89,7 +108,20 @@ public class DetectDuplicatesAction implements ImportAction
         return null;
     }
 
-    private Status check(AccountTransaction subject, List<AccountTransaction> transactions)
+    private Status toStatus(Optional<? extends Transaction> duplicate)
+    {
+        return duplicate.isPresent() ? new Status(Status.Code.WARNING, Messages.LabelPotentialDuplicate)
+                        : Status.OK_STATUS;
+    }
+
+    private Status oneSideExists(Enum<?> type, Named owner)
+    {
+        return new Status(Status.Code.WARNING,
+                        MessageFormat.format(Messages.LabelPotentialDuplicateOneSide, type, owner.getName()));
+    }
+
+    private Optional<AccountTransaction> findDuplicate(AccountTransaction subject,
+                    List<AccountTransaction> transactions)
     {
         var equivalentTypes = equivalentTypesOf(subject.getType());
 
@@ -99,10 +131,10 @@ public class DetectDuplicatesAction implements ImportAction
                 continue;
 
             if (isPotentialDuplicate(subject, t))
-                return new Status(Status.Code.WARNING, Messages.LabelPotentialDuplicate);
+                return Optional.of(t);
         }
 
-        return Status.OK_STATUS;
+        return Optional.empty();
     }
 
     private static EnumSet<AccountTransaction.Type> equivalentTypesOf(AccountTransaction.Type type)
@@ -117,7 +149,8 @@ public class DetectDuplicatesAction implements ImportAction
         };
     }
 
-    private Status check(PortfolioTransaction subject, List<PortfolioTransaction> transactions)
+    private Optional<PortfolioTransaction> findDuplicate(PortfolioTransaction subject,
+                    List<PortfolioTransaction> transactions)
     {
         var equivalentTypes = equivalentTypesOf(subject.getType());
 
@@ -127,21 +160,26 @@ public class DetectDuplicatesAction implements ImportAction
                 continue;
 
             if (isPotentialDuplicate(subject, t))
-                return new Status(Status.Code.WARNING, Messages.LabelPotentialDuplicate);
+                return Optional.of(t);
         }
 
-        return Status.OK_STATUS;
+        return Optional.empty();
     }
 
     private static EnumSet<PortfolioTransaction.Type> equivalentTypesOf(PortfolioTransaction.Type type)
     {
         return switch (type)
         {
-            case BUY, DELIVERY_INBOUND -> EnumSet.of(PortfolioTransaction.Type.BUY,
+            case BUY -> EnumSet.of(PortfolioTransaction.Type.BUY, PortfolioTransaction.Type.DELIVERY_INBOUND);
+            case SELL -> EnumSet.of(PortfolioTransaction.Type.SELL, PortfolioTransaction.Type.DELIVERY_OUTBOUND);
+            case TRANSFER_IN -> EnumSet.of(PortfolioTransaction.Type.TRANSFER_IN,
                             PortfolioTransaction.Type.DELIVERY_INBOUND);
-            case SELL, DELIVERY_OUTBOUND -> EnumSet.of(PortfolioTransaction.Type.SELL,
+            case TRANSFER_OUT -> EnumSet.of(PortfolioTransaction.Type.TRANSFER_OUT,
                             PortfolioTransaction.Type.DELIVERY_OUTBOUND);
-            default -> EnumSet.of(type);
+            case DELIVERY_INBOUND -> EnumSet.of(PortfolioTransaction.Type.DELIVERY_INBOUND,
+                            PortfolioTransaction.Type.BUY, PortfolioTransaction.Type.TRANSFER_IN);
+            case DELIVERY_OUTBOUND -> EnumSet.of(PortfolioTransaction.Type.DELIVERY_OUTBOUND,
+                            PortfolioTransaction.Type.SELL, PortfolioTransaction.Type.TRANSFER_OUT);
         };
     }
 

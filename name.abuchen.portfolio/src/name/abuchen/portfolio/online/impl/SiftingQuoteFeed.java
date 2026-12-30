@@ -34,6 +34,7 @@ import name.abuchen.portfolio.online.QuoteFeed;
 import name.abuchen.portfolio.online.QuoteFeedData;
 import name.abuchen.portfolio.online.QuoteFeedException;
 import name.abuchen.portfolio.online.RateLimitExceededException;
+import name.abuchen.portfolio.util.RetryAfter;
 import name.abuchen.portfolio.util.WebAccess;
 import name.abuchen.portfolio.util.WebAccess.WebAccessException;
 
@@ -214,12 +215,6 @@ public class SiftingQuoteFeed implements QuoteFeed
     public Optional<String> getHelpURL()
     {
         return Optional.of("https://sifting.io/docs"); //$NON-NLS-1$
-    }
-
-    @Override
-    public int getMaxRateLimitAttempts()
-    {
-        return 10;
     }
 
     @Override
@@ -501,14 +496,15 @@ public class SiftingQuoteFeed implements QuoteFeed
         return e.getMessage();
     }
 
-    private Duration extractRetryAfter(WebAccessException e)
+    /* package */ static Duration extractRetryAfter(WebAccessException e)
     {
-        Object response = JSONValue.parse(e.getBody());
+        Optional<Duration> retryAfter = Optional.empty();
 
-        if (response instanceof JSONObject json && json.get("retry_after") instanceof Number seconds) //$NON-NLS-1$
-            return Duration.ofSeconds(seconds.longValue());
+        if (e.getBody() != null && JSONValue.parse(e.getBody()) instanceof JSONObject json
+                        && json.get("retry_after") instanceof Number seconds) //$NON-NLS-1$
+            retryAfter = RetryAfter.ofSeconds(seconds.longValue());
 
-        return Duration.ofSeconds(30);
+        return retryAfter.or(() -> RetryAfter.from(e)).orElse(Duration.ofSeconds(30));
     }
 
     private LocalDate asDate(Object number)

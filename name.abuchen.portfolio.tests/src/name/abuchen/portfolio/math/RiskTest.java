@@ -229,4 +229,35 @@ public class RiskTest
         assertThat(drawdown.getLongestRecoveryTime(), is(expectedRecoveryTime));
     }
 
+    /** nothing has recovered yet from a low that is the last value */
+    @Test
+    public void testRecoveryTimeIfLastValueIsNewLow()
+    {
+        LocalDate[] dates = getDates(5);
+
+        Drawdown drawdown = new Drawdown(new double[] { 0, -0.1, -0.05, -0.05, -0.15 }, dates, 0);
+
+        assertThat(drawdown.getLongestRecoveryTime().getDays(), is(0L));
+    }
+
+    @Test
+    public void testRecoveryTimeKeepsCompletedRecoveryIfLastValueIsNewLow()
+    {
+        LocalDate[] dates = getDates(8);
+
+        Drawdown drawdown = new Drawdown(new double[] { 0, -0.1, -0.05, 0.1, 0, 0.05, 0.05, -0.1 }, dates, 0);
+
+        assertThat(drawdown.getLongestRecoveryTime(), is(Interval.of(dates[1], dates[3])));
+    }
+
+    @Test
+    public void testRecoveryTimeOfOngoingRecovery()
+    {
+        LocalDate[] dates = getDates(5);
+
+        Drawdown drawdown = new Drawdown(new double[] { 0, -0.1, -0.05, -0.05, -0.02 }, dates, 0);
+
+        assertThat(drawdown.getLongestRecoveryTime(), is(Interval.of(dates[1], dates[4])));
+    }
+
 }

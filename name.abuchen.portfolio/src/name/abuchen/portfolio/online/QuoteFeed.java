@@ -93,11 +93,6 @@ public interface QuoteFeed // NOSONAR
         return matcher.matches() ? matcher.group(1) : getId();
     }
 
-    default int getMaxRateLimitAttempts()
-    {
-        return 3;
-    }
-
     /**
      * Returns the help URL to be shown to the user.
      */
