@@ -22,6 +22,10 @@ Eclipse is the preferred IDE for launching the RCP app and JUnit Plug-in Tests.
 
 Follow the existing Eclipse formatter and organize imports automatically. Use Java 21 features conservatively; prefer `var` for obvious local types. Keep package names lowercase and mirror the existing bundle structure. Name tests `*Test.java`; PDF importer pairs should follow `BankNamePDFExtractor.java` and `BankNamePDFExtractorTest.java`. Do not mass-reformat unrelated files. For PDF extractor sources, preserve manual alignment and use `@formatter:off` only where necessary.
 
+## Reuse Core Logic
+
+Do not reimplement calculations in the UI. Before calculating or caching something in a widget, view, column, or chart, search `name.abuchen.portfolio` and the neighboring UI classes for an existing method, base class, or result and use it. If the core lacks it or discards the result, add or expose it there with a test. If a similar method defines the figure differently, keep both and say why in a comment.
+
 ## Comments
 
 Comment the *why* the code cannot say: a workaround, a side effect, an ordering constraint, a surprise from SWT, Eclipse, or a bank's document format. One line; link the issue for the rest. Names and types carry the *what*. Write Javadoc only for a contract the signature hides (units, sign, null, threading).
@@ -33,6 +37,7 @@ Leave existing comments alone unless your change makes them wrong. In reviews, f
 ## Externalized Strings
 
 - Externalize user-visible text to `Messages` and translate it into every `messages_xx.properties`, in any bundle. That means labels, columns, menus, dialogs, tooltips, and error messages that reach a dialog or the error log view. This also holds inside a class annotated `@SuppressWarnings("nls")`, where the compiler does not flag it.
+- After adding or renaming keys, run `portfolio-build-tools/sort-messages.sh`; CI fails if the keys in the properties files are not sorted.
 - Mark literals that are not visible: keys, identifiers, regular expressions, formats, log-only diagnostics, messages of internal exceptions. This applies in `name.abuchen.portfolio`, `.ui`, and `.bootstrap`, where the compiler warns. `rest` exposes an API and does not translate keys.
   - Up to about three literals: `//$NON-NLS-n$` on each line.
   - More: `@SuppressWarnings("nls")` on the narrowest method, field, or class that covers them.
@@ -45,3 +50,11 @@ Leave existing comments alone unless your change makes them wrong. In reviews, f
 Add or update tests for any business logic change, especially in `name.abuchen.portfolio`. Core coverage belongs in `name.abuchen.portfolio.tests`; UI behavior belongs in `name.abuchen.portfolio.ui.tests`. Prefer focused regression tests over broad fixture churn. If changing importers, include realistic sanitized samples and matching extractor tests.
 
 Rules for importers: PDF importers follow `.claude/rules/pdfextractors.md`, CSV broker importers (e.g. `TradeRepublicCSVExtractor`) follow `.claude/rules/csvextractors.md`; the generic CSV import in `datatransfer/csv/` has no rules file. Read the matching file before changing or reviewing an importer.
+
+## Performance
+
+Before changing a calculation (performance figures, valuations, snapshots, currency conversion) or adding a feature that iterates over transactions, prices, or reporting periods, read `.claude/skills/performance/SKILL.md`.
+
+## Pull Requests
+
+Before preparing a pull request, read "Submitting Changes" in `CONTRIBUTING.md`; it lists the evidence needed for visible changes.
