@@ -1,7 +1,5 @@
 package name.abuchen.portfolio.ui.util.chart;
 
-import java.time.LocalDate;
-
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.PaintEvent;
 import org.eclipse.swt.graphics.Color;
@@ -9,7 +7,6 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swtchart.IAxis;
 
-import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.chart.ChartToolsManager.ChartTool;
 import name.abuchen.portfolio.ui.util.chart.ChartToolsManager.Spot;
@@ -59,8 +56,9 @@ class CrosshairTool implements ChartTool
 
     private void drawCrosshairDateTextbox(PaintEvent e, Spot spot, Point p)
     {
-        LocalDate date = spot.date();
-        String xText = Values.Date.format(date);
+        // use the same format as the tool tip because the chart might not show
+        // real calendar dates
+        String xText = chart.getToolTip().formatXAxisData(spot.date());
 
         // Add margin to text
         Point txtXExtend = e.gc.textExtent(xText);

@@ -392,7 +392,7 @@ public class TimelineChartToolTip extends AbstractChartToolTip
         return values;
     }
 
-    private String formatXAxisData(Object obj)
+    /* package */ String formatXAxisData(Object obj)
     {
         if (xAxisFormat != null)
             return xAxisFormat.apply(obj);
