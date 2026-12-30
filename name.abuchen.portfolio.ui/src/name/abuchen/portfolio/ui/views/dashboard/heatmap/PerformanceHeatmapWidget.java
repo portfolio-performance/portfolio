@@ -49,32 +49,21 @@ public class PerformanceHeatmapWidget extends AbstractHeatmapWidget<Double>
 
         var actualInterval = performanceIndex.getActualInterval();
 
-        // build functions to calculate performance and sum values
-
-        ToDoubleFunction<YearMonth> calculatePerformance = month -> getPerformanceFor(performanceIndex, month);
-        ToDoubleFunction<Year> calculateSum = year -> getSumPerformance(performanceIndex, year);
-
+        ToDoubleFunction<Interval> calculatePerformance = performanceIndex::getPerformance;
         DataSeries benchmark = get(ExcessReturnDataSeriesConfig.class).getDataSeries();
         if (benchmark != null)
         {
-            // When an excess return baseline is configured, restrict the
-            // display interval to start from the first date the primary series
-            // has actual holdings. Without this, months before the first
-            // transaction show a spurious excess return (0 - benchmarkReturn !=
-            // 0).
-            actualInterval = performanceIndex.getFirstHoldingInterval();
-
             PerformanceIndex benchmarkIndex = getDashboardData().calculate(benchmark, calcInterval);
+            Interval commonInterval = intersection(performanceIndex.getFirstHoldingInterval(),
+                            benchmarkIndex.getFirstHoldingInterval());
+            actualInterval = commonInterval;
 
             DoubleBinaryOperator operator = get(ExcessReturnOperatorConfig.class).getValue().getOperator();
-            var notBefore = actualInterval.getStart();
-            calculatePerformance = month -> operator.applyAsDouble( //
-                            getPerformanceFor(performanceIndex, month),
-                            getPerformanceFor(benchmarkIndex, month, notBefore));
-
-            calculateSum = year -> operator.applyAsDouble( //
-                            getSumPerformance(performanceIndex, year),
-                            getSumPerformance(benchmarkIndex, year, notBefore));
+            calculatePerformance = period -> {
+                Interval comparisonInterval = intersection(commonInterval, period);
+                return operator.applyAsDouble(performanceIndex.getPerformance(comparisonInterval),
+                                benchmarkIndex.getPerformance(comparisonInterval));
+            };
         }
 
         boolean showSum = get(HeatmapOrnamentConfig.class).getValues().contains(HeatmapOrnament.SUM);
@@ -101,15 +90,19 @@ public class PerformanceHeatmapWidget extends AbstractHeatmapWidget<Double>
                  month.getYear() == year.getValue();
                  month = month.plusMonths(1))
             {
-                if (actualInterval.intersects(Interval.of(month.atDay(1).minusDays(1), month.atEndOfMonth())))
-                    row.addData(calculatePerformance.applyAsDouble(month));
+                Interval period = Interval.of(month.atDay(1).minusDays(1), month.atEndOfMonth());
+                if (actualInterval.intersects(period))
+                    row.addData(calculatePerformance.applyAsDouble(period));
                 else
                     row.addData(null);
             }
 
             // sum
             if (showSum)
-                row.addData(calculateSum.applyAsDouble(year));
+            {
+                Interval period = Interval.of(year.atDay(1).minusDays(1), year.atMonth(12).atEndOfMonth());
+                row.addData(calculatePerformance.applyAsDouble(period));
+            }
 
             if (showStandardDeviation)
                 row.addData(standardDeviation(row.getDataSubList(0, 12)));
@@ -130,43 +123,10 @@ public class PerformanceHeatmapWidget extends AbstractHeatmapWidget<Double>
         return model;
     }
 
-    private double getPerformanceFor(PerformanceIndex index, YearMonth month)
+    private static Interval intersection(Interval first, Interval second)
     {
-        return index.getPerformance(Interval.of(month.atDay(1).minusDays(1),
-                                                month.atEndOfMonth()));
-    }
-
-    private double getPerformanceFor(PerformanceIndex index, YearMonth month, LocalDate notBefore)
-    {
-        var start = month.atDay(1).minusDays(1);
-        var end = month.atEndOfMonth();
-
-        if (notBefore.isAfter(end))
-            return 0;
-
-        return index.getPerformance(Interval.of(notBefore.isAfter(start) ? notBefore : start, end));
-    }
-
-    private double getSumPerformance(PerformanceIndex index, Year year)
-    {
-        return index.getPerformance(Interval.of(year.atDay(1).minusDays(1),
-                                                year.atDay(1).with(TemporalAdjusters.lastDayOfYear())));
-    }
-
-    /**
-     * Returns the performance for the given year, but never reaching further
-     * back than {@code notBefore}. Used for the excess return sum so that the
-     * activation year only compares the period in which the primary series
-     * actually held assets.
-     */
-    private double getSumPerformance(PerformanceIndex index, Year year, LocalDate notBefore)
-    {
-        var start = year.atDay(1).minusDays(1);
-        var end = year.atDay(1).with(TemporalAdjusters.lastDayOfYear());
-
-        if (notBefore.isAfter(end))
-            return 0;
-
-        return index.getPerformance(Interval.of(notBefore.isAfter(start) ? notBefore : start, end));
+        var start = first.getStart().isAfter(second.getStart()) ? first.getStart() : second.getStart();
+        var end = first.getEnd().isBefore(second.getEnd()) ? first.getEnd() : second.getEnd();
+        return Interval.of(start.isAfter(end) ? end : start, end);
     }
 }
