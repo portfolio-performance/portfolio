@@ -67,13 +67,6 @@ public class PerformancePerYearWidgetTest
             assertThat(projected[ii - 1].isBefore(projected[ii]), is(true));
     }
 
-    @Test
-    public void testYearWithoutHoldingsIsDetected()
-    {
-        assertThat(PerformancePerYearWidget.hasNoHoldings(new long[] { 0, 0, 0 }), is(true));
-        assertThat(PerformancePerYearWidget.hasNoHoldings(new long[] { 0, 0, 100_00 }), is(false));
-    }
-
     private LocalDate[] fullYear(int year)
     {
         var start = LocalDate.of(year - 1, 12, 31);

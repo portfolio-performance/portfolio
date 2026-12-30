@@ -52,7 +52,7 @@ public class PerformancePerYearWidget extends WidgetDelegate<List<PerformancePer
 
     // the reference year is an implementation detail and must not be shown
     private static final DateTimeFormatter AXIS_FORMAT = DateTimeFormatter.ofPattern("LLL"); //$NON-NLS-1$
-    private static final DateTimeFormatter TOOLTIP_FORMAT = DateTimeFormatter.ofPattern("d. LLLL"); //$NON-NLS-1$
+    private static final DateTimeFormatter TOOLTIP_FORMAT = DateTimeFormatter.ofLocalizedPattern("MMMMd"); //$NON-NLS-1$
 
     private Label title;
     private TimelineChart chart;
@@ -79,20 +79,6 @@ public class PerformancePerYearWidget extends WidgetDelegate<List<PerformancePer
         for (int ii = 0; ii < dates.length; ii++)
             answer[ii] = dates[ii].withYear(REFERENCE_YEAR + dates[ii].getYear() - year);
         return answer;
-    }
-
-    /**
-     * Returns true if no assets are held on any day of the period. Such years
-     * are skipped because they would only add a flat line at 0%.
-     */
-    /* package */ static boolean hasNoHoldings(long[] totals)
-    {
-        for (long total : totals)
-        {
-            if (total != 0)
-                return false;
-        }
-        return true;
     }
 
     @Override
@@ -150,7 +136,9 @@ public class PerformancePerYearWidget extends WidgetDelegate<List<PerformancePer
                 PerformanceIndex index = getDashboardData().calculate(series,
                                 new ReportingPeriod.YearX(year).toInterval(now));
 
-                if (hasNoHoldings(index.getTotals()))
+                // skip years without holdings because they would only add a flat
+                // line at 0%
+                if (index.getFirstDataPoint().isEmpty())
                     continue;
 
                 answer.add(new YearSeries(year, project(index.getDates(), year),
