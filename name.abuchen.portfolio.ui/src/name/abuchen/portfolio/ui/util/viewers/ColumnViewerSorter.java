@@ -230,11 +230,20 @@ public final class ColumnViewerSorter
             else if (v2 == null)
                 return 1;
 
+            // The viewer would otherwise reverse NaN to the top.
+            if (SortingContext.getSortDirection() == SWT.DOWN && (isNaN(v1) || isNaN(v2)))
+                return v2.compareTo(v1);
+
             // note: values maybe of type string. Test for this using
             // v1#getClass. And then use ColumnViewerSorter#createIgnoreCase
             // instead
 
             return v1.compareTo(v2);
+        }
+
+        private static boolean isNaN(Object value)
+        {
+            return value instanceof Double number && number.isNaN();
         }
     }
 
