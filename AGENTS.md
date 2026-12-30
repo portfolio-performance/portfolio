@@ -37,6 +37,7 @@ Leave existing comments alone unless your change makes them wrong. In reviews, f
 ## Externalized Strings
 
 - Externalize user-visible text to `Messages` and translate it into every `messages_xx.properties`, in any bundle. That means labels, columns, menus, dialogs, tooltips, and error messages that reach a dialog or the error log view. This also holds inside a class annotated `@SuppressWarnings("nls")`, where the compiler does not flag it.
+- After adding or renaming keys, run `portfolio-build-tools/sort-messages.sh`; CI fails if the keys in the properties files are not sorted.
 - Mark literals that are not visible: keys, identifiers, regular expressions, formats, log-only diagnostics, messages of internal exceptions. This applies in `name.abuchen.portfolio`, `.ui`, and `.bootstrap`, where the compiler warns. `rest` exposes an API and does not translate keys.
   - Up to about three literals: `//$NON-NLS-n$` on each line.
   - More: `@SuppressWarnings("nls")` on the narrowest method, field, or class that covers them.
