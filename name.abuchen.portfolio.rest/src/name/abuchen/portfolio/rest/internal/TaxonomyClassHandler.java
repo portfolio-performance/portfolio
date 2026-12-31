@@ -1,17 +1,22 @@
 package name.abuchen.portfolio.rest.internal;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.rest.WriteApprovals;
+import name.abuchen.portfolio.rest.spi.WriteDetail.Kind;
 
 /**
  * Changes one class of a taxonomy: its target weight, its name and its place in
@@ -214,6 +219,61 @@ public final class TaxonomyClassHandler
         json.addProperty("created", true); //$NON-NLS-1$
         json.addProperty("changed", true); //$NON-NLS-1$
         return json;
+    }
+
+    /**
+     * What a deletion takes with it: the classes below. The vehicles in them
+     * stay in the file and are not listed, or they would read as deleted.
+     */
+    public static WriteApprovals.Facts describeDeletion(Client client, String taxonomyParam, String classParam,
+                    String fileLabel)
+    {
+        var doomed = resolveForDeletion(client, taxonomyParam, classParam);
+        var classification = doomed.classification();
+
+        return new WriteApprovals.Facts(null, fileLabel, "classification", //$NON-NLS-1$
+                        ApprovalDetail.path(doomed.taxonomy(), classification), doomed.taxonomy().getName(),
+                        classification.getTreeElements().stream()
+                                        .map(below -> ApprovalDetail.item(Kind.DELETED_CLASS, ApprovalDetail.pathOf(below)))
+                                        .toList());
+    }
+
+    /** removes the class with everything below it, and answers what that was */
+    public static JsonObject delete(Client client, String taxonomyParam, String classParam)
+    {
+        var doomed = resolveForDeletion(client, taxonomyParam, classParam);
+        var classification = doomed.classification();
+
+        var json = classJson(classification);
+        json.addProperty("taxonomy", doomed.taxonomy().getId()); //$NON-NLS-1$
+        json.addProperty("classesBelow", classification.getTreeElements().size()); //$NON-NLS-1$
+        json.addProperty("vehiclesUnassigned", vehiclesBelow(classification).size()); //$NON-NLS-1$
+
+        classification.getParent().getChildren().remove(classification);
+        client.markDirty();
+        return json;
+    }
+
+    private record Doomed(Taxonomy taxonomy, Classification classification)
+    {
+    }
+
+    private static Doomed resolveForDeletion(Client client, String taxonomyParam, String classParam)
+    {
+        var errors = new ArrayList<ApiException.FieldError>();
+        var taxonomy = TaxonomiesHandler.resolve(taxonomyParam, client, errors);
+        var classification = TaxonomiesHandler.resolveClassBelowRoot(classParam, taxonomy, client, errors);
+        if (!errors.isEmpty())
+            throw ApiException.badRequest(errors);
+        return new Doomed(taxonomy, classification);
+    }
+
+    private static Set<InvestmentVehicle> vehiclesBelow(Classification classification)
+    {
+        return Stream.concat(Stream.of(classification), classification.getTreeElements().stream())
+                        .flatMap(c -> c.getAssignments().stream())
+                        .map(Classification.Assignment::getInvestmentVehicle)
+                        .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /** everything one POST asks for, valid; the parent defaults to the tree's root */

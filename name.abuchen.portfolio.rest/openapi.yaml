@@ -2745,8 +2745,8 @@ paths:
 
         The user is asked before anything is created, naming the new class and
         the tree it joins: `403 write-declined`, `423 write-unanswered`, `429
-        write-pending`. Nothing is saved to disk, and there is no undo - this
-        API creates classes and never removes one.
+        write-pending`. Nothing is saved to disk; `deleteClass` is the way
+        back.
       parameters:
         - $ref: "#/components/parameters/File"
         - name: taxonomy
@@ -2945,6 +2945,57 @@ paths:
                     type: number
                   changed:
                     type: boolean
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: deleteClass
+      tags: [Taxonomies]
+      summary: Delete a class of a taxonomy
+      description: |
+        Removes the class together with every class below it. The vehicles
+        assigned to them stay in the file and only lose their place in this
+        taxonomy. The root cannot be deleted. The user is asked first, naming
+        the classes that go: `403 write-declined`, `423 write-unanswered`, `429
+        write-pending`.
+      parameters:
+        - $ref: "#/components/parameters/File"
+        - name: taxonomy
+          in: path
+          required: true
+          description: The taxonomy's `id`, from the `items` of `GET /v1/files/{file}/taxonomies`.
+          schema:
+            type: string
+        - name: classification
+          in: path
+          required: true
+          description: The class's `id`, unique only inside its taxonomy.
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The class is gone; the file has unsaved changes.
+          headers:
+            X-Portfolio-Changed:
+              description: Always `true`.
+              schema:
+                type: string
+                enum: ["true"]
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":

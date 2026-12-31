@@ -70,7 +70,7 @@ public class McpToolsDriftTest
      */
     private static final Set<String> ONCE_ONLY_WRITES = Set.of("pp_unassign_vehicle", "pp_create_watchlist", //$NON-NLS-1$ //$NON-NLS-2$
                     "pp_create_instrument", "pp_update_quotes", "pp_delete_watchlist", "pp_create_cash_account", //$NON-NLS-1$ //$NON-NLS-2$
-                    "pp_create_investment_account", "pp_create_class"); //$NON-NLS-1$
+                    "pp_create_investment_account", "pp_create_class", "pp_delete_class"); //$NON-NLS-1$
 
     /** the one tool that contacts something outside the application */
     private static final Set<String> OPEN_WORLD_TOOLS = Set.of("pp_update_quotes"); //$NON-NLS-1$
@@ -93,8 +93,8 @@ public class McpToolsDriftTest
     @Test
     public void testTheToolsAreServed()
     {
-        assertThat(McpTools.all(), hasSize(34));
-        assertThat(McpTools.listPayload().size(), is(34));
+        assertThat(McpTools.all(), hasSize(35));
+        assertThat(McpTools.listPayload().size(), is(35));
     }
 
     @Test
@@ -312,7 +312,7 @@ public class McpToolsDriftTest
         }
 
         assertThat(writes, is(new TreeSet<>(Set.of("pp_update_instrument", "pp_delete_instrument", //
-                        "pp_assign_vehicle", "pp_unassign_vehicle", "pp_update_class", "pp_create_class", //
+                        "pp_assign_vehicle", "pp_unassign_vehicle", "pp_update_class", "pp_create_class", "pp_delete_class", //
                         "pp_create_watchlist", "pp_update_watchlist", "pp_delete_watchlist", //
                         "pp_create_instrument", "pp_update_quotes", //
                         "pp_create_cash_account", "pp_create_investment_account")))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$

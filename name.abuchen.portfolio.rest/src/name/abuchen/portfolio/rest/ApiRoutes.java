@@ -554,6 +554,17 @@ public final class ApiRoutes
                             return wrote(Response.json(201, fresh), true);
                         }));
 
+        router.add("DELETE", "/v1/files/{file}/taxonomies/{taxonomy}/classes/{classification}", //$NON-NLS-1$ //$NON-NLS-2$
+                        write(resolver, ui, approvals, "pp_delete_class", //$NON-NLS-1$
+                                        (file, req) -> TaxonomyClassHandler.describeDeletion(file.getClient(),
+                                                        req.pathParam("taxonomy"), req.pathParam("classification"), //$NON-NLS-1$ //$NON-NLS-2$
+                                                        file.getLabel()),
+                                        (file, req) -> {
+                            var removed = TaxonomyClassHandler.delete(file.getClient(), req.pathParam("taxonomy"), //$NON-NLS-1$
+                                            req.pathParam("classification")); //$NON-NLS-1$
+                            return wrote(Response.noContent().withInProcess("class", removed), true); //$NON-NLS-1$
+                        }));
+
         // The one write this file's classification tree takes: one vehicle into
         // one class, and back out. A PUT rather than a POST, so that sending it
         // twice has done exactly what sending it once did - which is the property

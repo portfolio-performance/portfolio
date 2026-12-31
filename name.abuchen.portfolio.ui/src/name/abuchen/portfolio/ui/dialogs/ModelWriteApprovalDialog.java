@@ -347,6 +347,8 @@ public class ModelWriteApprovalDialog extends Dialog
                 return Messages.ApiWriteOpDelete;
             case "pp_delete_watchlist": //$NON-NLS-1$
                 return Messages.ApiWriteOpDeleteWatchlist;
+            case "pp_delete_class": //$NON-NLS-1$
+                return Messages.ApiWriteOpDeleteClass;
             default:
                 return request.getOperation();
         }

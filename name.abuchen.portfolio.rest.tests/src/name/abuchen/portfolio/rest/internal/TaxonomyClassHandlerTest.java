@@ -18,6 +18,7 @@ import name.abuchen.portfolio.junit.TaxonomyBuilder;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.rest.spi.WriteDetail.Kind;
 
 /**
  * Changing one class: its target weight, where zero and more than a whole are
@@ -319,6 +320,30 @@ public class TaxonomyClassHandlerTest
         typo.addProperty("colour", "red");
         assertThat(capture(() -> TaxonomyClassHandler.patch(client, assets.getId(), equity, typo)).getErrors().get(0)
                         .code(), is("unknown-field"));
+    }
+
+    @Test
+    public void aDeletedClassTakesTheClassesBelowAndLeavesTheVehicles()
+    {
+        var client = new Client();
+        var assets = assetClasses(client);
+        var security = new SecurityBuilder().addTo(client);
+        security.setName("ACME");
+        classification(assets, "growth").addAssignment(new Classification.Assignment(security));
+        var equity = classId(assets, "equity");
+
+        assertThat(TaxonomyClassHandler.describeDeletion(client, assets.getId(), equity, "f").details(),
+                        is(List.of(ApprovalDetail.item(Kind.DELETED_CLASS, "equity / growth"))));
+
+        var removed = TaxonomyClassHandler.delete(client, assets.getId(), equity);
+
+        assertThat(removed.get("classesBelow").getAsInt(), is(1));
+        assertThat(removed.get("vehiclesUnassigned").getAsInt(), is(1));
+        assertThat(assets.getAllClassifications().stream().noneMatch(c -> "growth".equals(c.getName())), is(true));
+        assertThat(client.getSecurities().contains(security), is(true));
+
+        assertThat(capture(() -> TaxonomyClassHandler.delete(client, assets.getId(), assets.getRoot().getId()))
+                        .getErrors().get(0).field(), is("class"));
     }
 
     private static JsonObject weight(JsonElement value)
