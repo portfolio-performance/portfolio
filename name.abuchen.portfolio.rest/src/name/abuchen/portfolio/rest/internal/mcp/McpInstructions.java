@@ -26,8 +26,9 @@ public final class McpInstructions
                     There is no default file. An empty list is not an error: only the \
                     user can share a file, under Preferences → MCP Server & REST API.
 
-                    **Writes are not saved to disk.** The user is asked before a change is applied. It then sits in the \
-                    open file, unsaved, like an edit the user made by hand. There is no save operation here — tell the \
+                    **Writes are not saved to disk.** The user is asked before a change is applied; the \
+                    call waits for the answer, and a refusal says whether to try again. The change then sits in the open \
+                    file, unsaved, like an edit made by hand. There is no save operation here — tell the \
                     user to save, or to close without saving to discard.
 
                     **Rates and weights are fractions, never percentages.** A `ttwror` of 0.0723 is 7.23%; a `weight` of \
