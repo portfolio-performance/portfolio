@@ -582,9 +582,22 @@ public interface Extractor
     {
         private Security security;
 
+        /** Null unless the security is a placeholder. */
+        private SecurityCache.Ambiguity ambiguity;
+
         public SecurityItem(Security security)
         {
             this.security = security;
+        }
+
+        public SecurityCache.Ambiguity getAmbiguity()
+        {
+            return ambiguity;
+        }
+
+        public void setAmbiguity(SecurityCache.Ambiguity ambiguity)
+        {
+            this.ambiguity = ambiguity;
         }
 
         @Override
@@ -632,7 +645,7 @@ public interface Extractor
 
     public static class SecurityUpdateItem extends Item
     {
-        private final Security security;
+        private Security security;
         private final List<SecurityUpdate> updates;
 
         public SecurityUpdateItem(Security security, List<SecurityUpdate> updates)
@@ -674,7 +687,7 @@ public interface Extractor
         @Override
         public void setSecurity(Security security)
         {
-            throw new UnsupportedOperationException();
+            this.security = security;
         }
 
         @Override
@@ -698,11 +711,19 @@ public interface Extractor
     {
         private Security security;
         private SecurityPrice price;
+        private final String extractedCurrency;
 
-        public SecurityPriceItem(Security security, SecurityPrice price)
+        public SecurityPriceItem(Security security, SecurityPrice price, String extractedCurrency)
         {
             this.security = security;
             this.price = price;
+            this.extractedCurrency = extractedCurrency;
+        }
+
+        /** Rows with different currencies can share an ambiguous security. */
+        public String getExtractedCurrency()
+        {
+            return extractedCurrency;
         }
 
         @Override
@@ -738,7 +759,7 @@ public interface Extractor
         @Override
         public void setSecurity(Security security)
         {
-            throw new UnsupportedOperationException();
+            this.security = security;
         }
 
         @Override

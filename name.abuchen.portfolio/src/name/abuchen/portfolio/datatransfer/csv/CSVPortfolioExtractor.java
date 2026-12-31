@@ -109,6 +109,7 @@ import name.abuchen.portfolio.money.CurrencyUnit;
         // check if the data contains price
 
         getSecurityPrice(FieldCode.DATE_QUOTE, rawValues, field2column)
-                        .ifPresent(price -> items.add(new SecurityPriceItem(security, price)));
+                        .ifPresent(price -> items.add(
+                                        new SecurityPriceItem(security, price, valuation.getCurrencyCode())));
     }
 }

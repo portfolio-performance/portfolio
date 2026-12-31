@@ -3,6 +3,7 @@ package name.abuchen.portfolio.ui.wizards.datatransfer;
 import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -107,15 +108,19 @@ public final class ImportExtractedItemsWizard extends Wizard
         // the client; these are the only securities a manual transaction can
         // newly introduce, and they double as the candidate list for detecting
         // which new securities need price-feed configuration after import
-        additionalSecurities = collectAdditionalSecurities();
+        additionalSecurities = collectAdditionalSecurities(client, result.values());
     }
 
-    private List<Security> collectAdditionalSecurities()
+    /* package */ static List<Security> collectAdditionalSecurities(Client client, Collection<List<Item>> result)
     {
         var seen = new HashSet<>(client.getSecurities());
         var additional = new ArrayList<Security>();
 
-        for (var items : result.values())
+        // must not become a new security, see AmbiguousSecurityCheck
+        result.stream().flatMap(List::stream).filter(AmbiguousSecurityCheck::isNewSecurityBlocked)
+                        .map(Item::getSecurity).forEach(seen::add);
+
+        for (var items : result)
         {
             for (var item : items)
             {
