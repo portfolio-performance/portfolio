@@ -73,6 +73,14 @@ public class PickFileFormatDialog extends Dialog
         Label xmlTooltip = new Label(editArea, SWT.WRAP);
         xmlTooltip.setText(translate("%command.saveAs.xml.tooltip")); //$NON-NLS-1$
 
+        Button xmlWithId = new Button(editArea, SWT.RADIO);
+        xmlWithId.setText(translate("%command.saveAs.xml_id")); //$NON-NLS-1$
+        xmlWithId.setData(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.HEADING2);
+        xmlWithId.addSelectionListener(
+                        SelectionListener.widgetSelectedAdapter(e -> this.fileType = ClientFileType.XML_ID));
+        Label xmlWithIdTooltip = new Label(editArea, SWT.WRAP);
+        xmlWithIdTooltip.setText(translate("%command.saveAs.xml_id.tooltip")); //$NON-NLS-1$
+
         FormDataFactory.startingWith(passwordProtected).top(new FormAttachment(0, 10)).left(new FormAttachment(5))
                         .right(new FormAttachment(100, 5)) //
                         .thenBelow(passwordProtectedTooltip).left(new FormAttachment(15)).width(300)
@@ -81,7 +89,10 @@ public class PickFileFormatDialog extends Dialog
                         .thenBelow(binaryTooltip).left(new FormAttachment(15)).width(300)
 
                         .thenBelow(xml).left(passwordProtected) //
-                        .thenBelow(xmlTooltip).left(new FormAttachment(15)).width(300);
+                        .thenBelow(xmlTooltip).left(new FormAttachment(15)).width(300)
+
+                        .thenBelow(xmlWithId).left(passwordProtected) //
+                        .thenBelow(xmlWithIdTooltip).left(new FormAttachment(15)).width(300);
 
         return composite;
 
