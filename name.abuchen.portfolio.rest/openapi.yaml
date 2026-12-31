@@ -4032,6 +4032,11 @@ paths:
                           description: |
                             Present when paging: send it, or `page.nextCursor`, as
                             `cursor` to continue after this booking.
+                        source:
+                          type: string
+                          description: |
+                            Where the booking came from, such as the name of the
+                            imported document. Absent when it was entered by hand.
                   page:
                     $ref: "#/components/schemas/Page"
         "400":

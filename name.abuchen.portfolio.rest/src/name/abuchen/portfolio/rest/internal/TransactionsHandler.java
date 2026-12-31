@@ -213,6 +213,11 @@ public class TransactionsHandler
         if (note != null && !note.isBlank())
             json.addProperty("note", note); //$NON-NLS-1$
 
+        // the document or import a booking came from
+        var source = transaction.getSource();
+        if (source != null && !source.isBlank())
+            json.addProperty("source", source); //$NON-NLS-1$
+
         return json;
     }
 

@@ -184,6 +184,21 @@ public class TransactionsHandlerTest
         assertThat(second.get("page").getAsJsonObject().get("nextCursor").isJsonNull(), is(true));
     }
 
+    @Test
+    public void testTheSourceOfABookingIsNamedWhereThereIsOne()
+    {
+        var client = client();
+        client.getAccounts().get(0).getTransactions().get(0).setSource("statement.pdf");
+
+        var sources = new java.util.ArrayList<String>();
+        items(list(client, null, null, null, null, null, null, null, null)).forEach(item -> {
+            var source = item.getAsJsonObject().get("source");
+            if (source != null)
+                sources.add(source.getAsString());
+        });
+        assertThat(sources, is(java.util.List.of("statement.pdf")));
+    }
+
     /** a cursor of another file would skip bookings without a word */
     @Test
     public void testACursorIsGoodOnlyForItsFileAndPeriod()
