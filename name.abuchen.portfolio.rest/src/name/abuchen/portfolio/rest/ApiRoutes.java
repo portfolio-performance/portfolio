@@ -1,6 +1,7 @@
 package name.abuchen.portfolio.rest;
 
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.concurrent.Callable;
@@ -21,7 +22,6 @@ import java.util.function.BiFunction;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 
 import name.abuchen.portfolio.PortfolioLog;
@@ -50,6 +50,7 @@ import name.abuchen.portfolio.rest.internal.Request;
 import name.abuchen.portfolio.rest.internal.Response;
 import name.abuchen.portfolio.rest.internal.Router;
 import name.abuchen.portfolio.rest.internal.SecuritiesHandler;
+import name.abuchen.portfolio.rest.internal.StrictJson;
 import name.abuchen.portfolio.rest.internal.TaxonomiesHandler;
 import name.abuchen.portfolio.rest.internal.TaxonomyAssignmentHandler;
 import name.abuchen.portfolio.rest.internal.TaxonomyClassHandler;
@@ -1212,14 +1213,18 @@ public final class ApiRoutes
     {
         try
         {
-            var element = JsonParser.parseString(new String(request.body(), StandardCharsets.UTF_8));
+            var element = StrictJson.parse(request.body());
             if (!element.isJsonObject())
                 throw ApiException.badRequest("request body must be a JSON object"); //$NON-NLS-1$
             return element.getAsJsonObject();
         }
-        catch (JsonSyntaxException e)
+        catch (CharacterCodingException e)
         {
-            throw ApiException.badRequest("request body is not valid JSON"); //$NON-NLS-1$
+            throw ApiException.badRequest("request body is not valid UTF-8"); //$NON-NLS-1$
+        }
+        catch (JsonSyntaxException | IOException e)
+        {
+            throw ApiException.badRequest(StrictJson.describeFailure(e));
         }
     }
 }

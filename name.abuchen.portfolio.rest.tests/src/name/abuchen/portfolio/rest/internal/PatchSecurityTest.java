@@ -574,6 +574,41 @@ public class PatchSecurityTest
         assertThat(facts.operation(), is(nullValue()));
     }
 
+    /** a lenient reader would keep the second name, and turn bytes that are no UTF-8 into text nobody sent */
+    @Test
+    public void testABodyIsReadStrictly() throws Exception
+    {
+        var node = InstanceScope.INSTANCE.getNode("rest-test-" + UUID.randomUUID());
+        try
+        {
+            var client = new Client();
+            var security = new SecurityBuilder().addTo(client);
+            security.setName("ACME");
+            var registry = new FileAccessRegistry(node);
+            registry.setEnabled("/tmp/strict.portfolio", true);
+            registry.setAlias("/tmp/strict.portfolio", "strict");
+            var host = new FakeHost(List.of(new FakeHost.FakeOpenFile("/tmp/strict.portfolio", "strict", client)));
+            var router = ApiRoutes.create(registry, host, new PairingService(
+                            new ClientStore(java.nio.file.Path.of("target", "unused-client-store")), host));
+            var path = "/v1/files/strict/instruments/" + security.getUUID();
+
+            for (var body : new byte[][] { "{\"name\":\"A\",\"name\":\"B\"}".getBytes(StandardCharsets.UTF_8),
+                            "{name:\"A\"}".getBytes(StandardCharsets.UTF_8),
+                            "{\"name\":\"M\u00fcller\"}".getBytes(StandardCharsets.ISO_8859_1) })
+            {
+                var match = router.match("PATCH", path);
+                var request = new Request("PATCH", path, match.pathParams(), body);
+                assertThat(org.junit.Assert.assertThrows(ApiException.class, () -> match.handler().handle(request))
+                                .getStatus(), is(400));
+            }
+            assertThat(security.getName(), is("ACME"));
+        }
+        finally
+        {
+            node.removeNode();
+        }
+    }
+
     @Test
     public void testTheQuoteFeedIsReadAndSet()
     {
