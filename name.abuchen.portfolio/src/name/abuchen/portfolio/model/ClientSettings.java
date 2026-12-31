@@ -85,6 +85,8 @@ public class ClientSettings
                         "https://aktienfinder.net/aktien-profil/{isin}")); //$NON-NLS-1$
         answer.add(new Bookmark("aktien.guide (" + Messages.LabelSearchShare + ")", //$NON-NLS-1$ //$NON-NLS-2$
                         "http://aktien.guide/isin/aktien/{isin}")); //$NON-NLS-1$
+        answer.add(new Bookmark("fairvalue-calculator.com (" + Messages.LabelSearchShare + ")", //$NON-NLS-1$ //$NON-NLS-2$
+                        "https://www.fairvalue-calculator.com/aktie/{isin}")); //$NON-NLS-1$
         return answer;
     }
 
