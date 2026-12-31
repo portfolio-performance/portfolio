@@ -22,6 +22,12 @@ import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.CurrencyUnit;
+import name.abuchen.portfolio.online.Factory;
+import name.abuchen.portfolio.online.QuoteFeed;
+import name.abuchen.portfolio.online.impl.CSQuoteFeed;
+import name.abuchen.portfolio.online.impl.GenericJSONQuoteFeed;
+import name.abuchen.portfolio.online.impl.HTMLTableQuoteFeed;
+import name.abuchen.portfolio.online.impl.PortfolioReportQuoteFeed;
 import name.abuchen.portfolio.rest.WriteApprovals;
 import name.abuchen.portfolio.rest.spi.WriteDetail;
 import name.abuchen.portfolio.rest.spi.WriteDetail.Kind;
@@ -139,7 +145,25 @@ public final class SecuritiesHandler
                                     Security::setNote, Security::getNote), //
                     "currencyCode", new WritableField(SecuritiesHandler::allowCurrencyOrNull, // //$NON-NLS-1$
                                     SecuritiesHandler::stringOrNull, Security::setCurrencyCode,
-                                    Security::getCurrencyCode));
+                                    Security::getCurrencyCode), //
+                    "quoteFeed", new WritableField(SecuritiesHandler::allowFeed, JsonElement::getAsString, //$NON-NLS-1$
+                                    Security::setFeed, Security::getFeed), //
+                    "latestQuoteFeed", new WritableField(SecuritiesHandler::allowLatestFeedOrNull, //$NON-NLS-1$
+                                    SecuritiesHandler::stringOrNull, Security::setLatestFeed,
+                                    Security::getLatestFeed));
+
+    /**
+     * Feeds that load from an address given per instrument. The address is not
+     * writable: it would let a client have the application call any host.
+     */
+    private static final Set<String> FEEDS_WITH_URL = Set.of(GenericJSONQuoteFeed.ID, HTMLTableQuoteFeed.ID,
+                    CSQuoteFeed.ID);
+
+    /** the adjusted close differs from the close for historical quotes only, the application does not offer it */
+    private static final String FEED_WITHOUT_LATEST = "YAHOO-ADJUSTEDCLOSE"; //$NON-NLS-1$
+
+    /** what a creation leaves to the change tool, as no quote is fetched for a new instrument */
+    private static final Set<String> NOT_ON_CREATION = Set.of("quoteFeed", "latestQuoteFeed"); //$NON-NLS-1$ //$NON-NLS-2$
 
     private SecuritiesHandler()
     {
@@ -653,6 +677,13 @@ public final class SecuritiesHandler
      */
     private static void creationRules(Client client, JsonObject body, List<ApiException.FieldError> errors)
     {
+        for (var field : NOT_ON_CREATION)
+        {
+            if (body.has(field))
+                errors.add(new ApiException.FieldError(field, "unknown-field", //$NON-NLS-1$
+                                "a new instrument has no quote feed; set it once the instrument exists")); //$NON-NLS-1$
+        }
+
         if (!body.has("name")) //$NON-NLS-1$
             errors.add(new ApiException.FieldError("name", "required", "name is required to create an instrument")); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
@@ -977,6 +1008,48 @@ public final class SecuritiesHandler
     {
         if (!value.isJsonNull() && !isString(value))
             return new ApiException.FieldError(field, "invalid-type", field + " must be a string or null"); //$NON-NLS-1$ //$NON-NLS-2$
+        return null;
+    }
+
+    private static ApiException.FieldError allowFeed(Client client, Security security, String field, JsonElement value)
+    {
+        if (value.isJsonNull())
+            return new ApiException.FieldError(field, "required", //$NON-NLS-1$
+                            field + " cannot be cleared; MANUAL is the feed that loads nothing"); //$NON-NLS-1$
+        return checkFeed(security, field, value, security.getFeed(), security.getFeedURL());
+    }
+
+    private static ApiException.FieldError allowLatestFeedOrNull(Client client, Security security, String field,
+                    JsonElement value)
+    {
+        return value.isJsonNull() ? null
+                        : checkFeed(security, field, value, security.getLatestFeed(), security.getLatestFeedURL());
+    }
+
+    private static ApiException.FieldError checkFeed(Security security, String field, JsonElement value,
+                    String stored, String url)
+    {
+        if (!isString(value))
+            return new ApiException.FieldError(field, "invalid-type", field + " must be a string"); //$NON-NLS-1$ //$NON-NLS-2$
+
+        var id = value.getAsString();
+        if (id.equals(stored))
+            return null;
+
+        var latest = "latestQuoteFeed".equals(field); //$NON-NLS-1$
+        var offered = Factory.getQuoteFeedProvider().stream().map(QuoteFeed::getId)
+                        .filter(feed -> !latest || !FEED_WITHOUT_LATEST.equals(feed))
+                        // works only for instruments found through that service
+                        .filter(feed -> security.getOnlineId() != null || !PortfolioReportQuoteFeed.ID.equals(feed))
+                        .sorted().toList();
+        if (!offered.contains(id))
+            return new ApiException.FieldError(field, "invalid-value", //$NON-NLS-1$
+                            field + " must be one of " + String.join(", ", offered)); //$NON-NLS-1$ //$NON-NLS-2$
+
+        if (FEEDS_WITH_URL.contains(id) && (url == null || url.isBlank()))
+            return new ApiException.FieldError(field, "invalid-value", //$NON-NLS-1$
+                            id + " loads from an address that only the user can enter, in the application"); //$NON-NLS-1$
+
         return null;
     }
 

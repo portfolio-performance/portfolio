@@ -4910,6 +4910,17 @@ components:
         note:
           type: string
           description: Omitted when not set or blank.
+        quoteFeed:
+          type: string
+          description: |
+            The id of the provider the historical quotes come from; `MANUAL` for
+            none. Omitted when not set. The address some providers load from is
+            not reported, as it can hold the user's API key.
+        latestQuoteFeed:
+          type: string
+          description: |
+            The id of the provider of the latest quote. Omitted when it is the
+            one of the historical quotes.
         attributes:
           type: object
           description: |
@@ -4931,8 +4942,8 @@ components:
         A JSON Merge Patch (RFC 7386) over an instrument. Every field is optional;
         an omitted field is left untouched. Fields typed `["string","null"]` accept
         an explicit `null` to clear them. Custom attributes are patched through the
-        nested `attributes` object. Everything else — prices, quote feeds, events,
-        the retired flag — is read-only in v1.
+        nested `attributes` object. Everything else — prices, events, the retired
+        flag — is read-only in v1.
       additionalProperties: false
       properties:
         name:
@@ -4963,6 +4974,18 @@ components:
           type: [string, "null"]
         note:
           type: [string, "null"]
+        quoteFeed:
+          type: string
+          description: |
+            The id of a provider the application knows, or `MANUAL` for none;
+            an unknown one is refused naming those it knows. A provider that
+            loads from an address can only be chosen where the user has entered
+            that address: it is not writable.
+        latestQuoteFeed:
+          type: [string, "null"]
+          description: |
+            As `quoteFeed`, for the latest quote; `null` to use the provider of
+            the historical quotes.
         attributes:
           type: object
           description: |

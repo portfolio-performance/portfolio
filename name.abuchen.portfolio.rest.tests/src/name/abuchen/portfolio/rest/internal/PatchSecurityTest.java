@@ -574,6 +574,47 @@ public class PatchSecurityTest
         assertThat(facts.operation(), is(nullValue()));
     }
 
+    @Test
+    public void testTheQuoteFeedIsReadAndSet()
+    {
+        var client = new Client();
+        var security = new name.abuchen.portfolio.junit.SecurityBuilder().addTo(client);
+        security.setFeed("MANUAL");
+
+        var patched = SecuritiesHandler.patch(client, security.getUUID(),
+                        JsonParser.parseString("{\"quoteFeed\":\"YAHOO\",\"latestQuoteFeed\":\"YAHOO\"}").getAsJsonObject());
+        assertThat(patched.entity().getAsJsonObject().get("quoteFeed").getAsString(), is("YAHOO"));
+        assertThat(security.getLatestFeed(), is("YAHOO"));
+
+        SecuritiesHandler.patch(client, security.getUUID(),
+                        JsonParser.parseString("{\"latestQuoteFeed\":null}").getAsJsonObject());
+        assertThat(security.getLatestFeed() == null, is(true));
+    }
+
+    /** an address would let a client have the application call any host */
+    @Test
+    public void testAFeedThatNeedsAnAddressIsLeftToTheUser()
+    {
+        var client = new Client();
+        var security = new name.abuchen.portfolio.junit.SecurityBuilder().addTo(client);
+
+        for (var refused : new String[] { "{\"quoteFeed\":\"GENERIC-JSON\"}", "{\"quoteFeed\":\"NO-SUCH-FEED\"}",
+                        "{\"quoteFeed\":null}", "{\"latestQuoteFeed\":\"YAHOO-ADJUSTEDCLOSE\"}",
+                        "{\"quoteFeedUrl\":\"http://192.168.0.1/\"}" })
+        {
+            var body = JsonParser.parseString(refused).getAsJsonObject();
+            var e = org.junit.Assert.assertThrows(ApiException.class,
+                            () -> SecuritiesHandler.patch(client, security.getUUID(), body));
+            assertThat(refused, e.getErrors().size(), is(1));
+        }
+
+        security.setFeedURL("https://example.com/quotes.json?key=secret");
+        SecuritiesHandler.patch(client, security.getUUID(),
+                        JsonParser.parseString("{\"quoteFeed\":\"GENERIC-JSON\"}").getAsJsonObject());
+        assertThat(security.getFeed(), is("GENERIC-JSON"));
+        assertThat(SecuritiesHandler.get(client, security.getUUID()).toString().contains("secret"), is(false));
+    }
+
     /**
      * The prompt shows what each field becomes, next to what it was: a list of
      * field names alone would have the user approve values they never saw. A

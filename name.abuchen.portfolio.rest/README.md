@@ -226,8 +226,11 @@ curl -s -X PATCH -H "Authorization: Bearer $TOKEN" \
 Writable: `name` (non-empty), `isin`, `wkn`, `tickerSymbol`, `note` (string or `null`), and
 `currencyCode` (a known currency; **rejected while the instrument has transactions**, matching the
 UI's own rule), and `attributes` — a nested merge patch over the custom attributes keyed by
-attribute id (`null` clears one; see `openapi.yaml`). Everything else — prices, quote feeds,
-events — is read-only in v1.
+attribute id (`null` clears one; see `openapi.yaml`). `quoteFeed` and
+`latestQuoteFeed` take the id of a provider the application knows; the address some providers load from
+is neither writable, so that no client can have the application call an arbitrary host, nor reported,
+as it can hold an API key. Everything else —
+prices, events — is read-only in v1.
 
 An `isin` is checked as the application's ISIN column checks it — twelve characters and a matching
 check digit after trimming, or `422 invalid-isin`; a blank value clears it like `null`. As there,

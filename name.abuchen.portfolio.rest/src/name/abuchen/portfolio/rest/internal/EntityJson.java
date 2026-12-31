@@ -100,6 +100,9 @@ public final class EntityJson
         addUnlessBlank(json, "wkn", security.getWkn()); //$NON-NLS-1$
         addUnlessBlank(json, "tickerSymbol", security.getTickerSymbol()); //$NON-NLS-1$
         addUnlessBlank(json, "note", security.getNote()); //$NON-NLS-1$
+        // without the address of the feed, which can hold the user's API key
+        addUnlessBlank(json, "quoteFeed", security.getFeed()); //$NON-NLS-1$
+        addUnlessBlank(json, "latestQuoteFeed", security.getLatestFeed()); //$NON-NLS-1$
 
         var attributes = attributesJson(client, security);
         if (attributes.size() > 0)
