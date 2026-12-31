@@ -4631,6 +4631,8 @@ components:
         the whole walk comes exactly once. An item added before the cursor comes
         only with a new walk from the first page; an item whose key changes, such
         as a trade that is closed meanwhile, may then come twice or not at all.
+        So may a watchlist or a class when one before it is added, removed or
+        moved: their place in the file is part of the key.
         Trades opened by transactions of the
         file are told apart by the id of that transaction, so removing one of
         several alike lots cannot hide the others from a cursor that has passed

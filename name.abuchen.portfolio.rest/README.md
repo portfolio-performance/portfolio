@@ -158,7 +158,8 @@ shares, amount and id of the opening transaction; for every other list the OpenA
 so an item added or removed between two pages does not shift the others: every item that stays in the
 list for the whole walk comes exactly once. An item added before the cursor comes only with a new walk
 from the first page, and an item whose key changes, such as a trade that is closed meanwhile, gets a
-new place. Trades opened by transactions of the file are told apart by the id of that transaction, so
+new place. A watchlist or a class changes its key when one before it is added, removed or moved, because
+its place in the file is part of it; it may then come twice or not at all. Trades opened by transactions of the file are told apart by the id of that transaction, so
 removing one of several alike lots cannot hide the others from a cursor that has passed them. A cursor
 is good only for its own list — the same file, for one instrument's trades that instrument, and the
 same parameters that decide which items the list holds, such as `query`, `from` and `to`; what only
@@ -264,6 +265,36 @@ result names what was removed: `pp_delete_instrument` reads the instrument befor
 {"uuid": "d9f0…", "name": "Broker", "referenceCashAccount": "c4b2…", "note": "…"}
 ```
 
+### Everything else
+
+`openapi.yaml` describes each of these in full; it is served at `GET /v1/openapi.yaml`. Paths are
+below `/v1/files/{file}`.
+
+| Read | What it answers |
+|---|---|
+| `GET /info` | base currency, currencies in use, how many of each kind of thing the file holds |
+| `GET /holdings` | the statement of assets on a date, of the file or of one account |
+| `GET /performance` | return and value change of the file between two dates |
+| `GET /performance/series` | assets, deposits and return over time, per day, week or month |
+| `GET /performance/instruments[/{uuid}]` | the performance of each instrument, or of one |
+| `GET /performance/categories/{classification}` | the performance of one class of a taxonomy |
+| `GET /trades`, `GET /instruments/{uuid}/trades` | purchases matched with the sales that closed them |
+| `GET /transactions` | the bookings as they were recorded |
+| `GET /instruments/{uuid}/prices` | the stored quotes of an instrument |
+| `GET /instruments/attribute-types` | the custom attributes instruments can carry |
+| `GET /taxonomies` | the taxonomies, their classes, target weights and assignments |
+| `GET /watchlists`, `GET /investment-plans` | the watchlists and the savings plans |
+
+| Write | What it does |
+|---|---|
+| `POST /instruments`, `/cash-accounts`, `/investment-accounts` | creates one |
+| `POST`, `PATCH`, `DELETE /watchlists` | creates, changes or deletes a watchlist, named in the body |
+| `POST /taxonomies`, `POST /taxonomies/{taxonomy}/import` | creates a taxonomy, or brings one in line with a document |
+| `POST /taxonomies/{taxonomy}/classes` | creates a class |
+| `PATCH`, `DELETE /taxonomies/{taxonomy}/classes/{classification}` | changes or deletes a class |
+| `PUT`, `DELETE …/classes/{classification}/vehicles/{vehicle}` | assigns to a class, or removes from it |
+| `POST /quotes/update` | starts the application's own quote update |
+
 ## Compatibility
 
 Everything under `/v1` is additive: nothing changes meaning, changes type or disappears, and a
@@ -272,6 +303,13 @@ a client must **ignore properties it does not know**, and must **accept unknown 
 set**: a response field marked `x-extensible-enum` in `openapi.yaml` — problem `type`, `FieldError`
 `code`, trade warning `code`, attribute `type`, holding `type` — can gain values within v1, and each
 says what an unknown value means. A field with a plain `enum` is closed for v1.
+
+## The user is asked before a change
+
+Every write is shown to the user first: which program asks, what it is about to do, and in which file.
+The request waits for the answer, up to two minutes. *Allow for this session* holds for the same
+operation, client and file until the application quits. After a *no*, the client is turned away for a
+minute without a new question (`write-cooldown`). Reads are never asked about.
 
 ## Writes are not saved
 
@@ -298,9 +336,15 @@ save.
 | 403 | `browser-origin-forbidden` | request carries an `Origin` header |
 | 403 | `write-declined` | the user answered *no* to this write in the application — that answer stands, sending it again asks again |
 | 404 | `not-found` | unknown file, **file not enabled**, or unknown entity |
+| 404 | `no-activity-in-period` | the instrument was neither held nor traded in the period |
+| 404 | `not-assigned` | the class does not hold that vehicle |
 | 409 | `file-not-open` | file is enabled but not currently open — a human has to open it |
 | 409 | `ambiguous-alias` | alias matches several records; use the UUID |
 | 409 | `delete-blocked` | instrument is referenced by transactions or plans |
+| 409 | `name-taken` | an account, watchlist, taxonomy or class of that name is already there |
+| 409 | `no-such-watchlist` | no watchlist has that name; `errors` names the ones there are |
+| 409 | `ambiguous-watchlist` | several watchlists share that name |
+| 413 | `request-too-large` | the request body is larger than one megabyte |
 | 422 | `validation` | one or more fields rejected; see `errors` |
 | 423 | `user-interaction` | a dialog is open in the app — **retry**, see `Retry-After` |
 | 423 | `write-unanswered` | the approval question was not answered within two minutes — nothing changed, **retry** |
