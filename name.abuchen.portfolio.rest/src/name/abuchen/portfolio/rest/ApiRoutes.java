@@ -668,7 +668,7 @@ public final class ApiRoutes
                                         req.queryParam("closingDate"), req.queryParam("reportingCurrency"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("costMethod"), req.queryParam("taxesAndFees"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("metrics"), req.queryParam("cursor"), //$NON-NLS-1$
-                                        req.queryParam("limit")))), //$NON-NLS-1$
+                                        req.queryParam("limit"), req.maxChars()))), //$NON-NLS-1$
                         INSTRUMENT_PERFORMANCE_LIST_PARAMS);
         router.add("GET", "/v1/files/{file}/performance/instruments/{uuid}", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, InstrumentPerformanceHandler.get(context.client(),

@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.not;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -906,6 +907,57 @@ public class McpToolCallTest
         assertThat(text(result), containsString("`attributes` values must be"));
         assertThat(text(result), containsString("not an object"));
         assertThat(text(result), containsString("reasonCode: misshapen-argument"));
+    }
+
+    /**
+     * Rows that cannot fit are not computed: the answer has to be the very one
+     * that is cut from the whole report, whatever the number of rows.
+     */
+    @Test
+    public void testAReportEndedEarlyIsTheOneCutFromTheWhole() throws Exception
+    {
+        var tool = McpTools.byName("pp_list_instrument_performance").orElseThrow();
+        var account = new AccountBuilder().addTo(client);
+        var held = 0;
+
+        // all fit with every group, with two groups only, and not even then
+        for (var count : new int[] { 10, 60, 250 })
+        {
+            for (; held < count; held++)
+            {
+                var instrument = new SecurityBuilder() //
+                                .addPrice("2024-01-02", Values.Quote.factorize(100 + held)) //
+                                .addPrice("2024-06-03", Values.Quote.factorize(110 + held)).addTo(client);
+                instrument.setName("Instrument " + held);
+                new PortfolioBuilder(account).buy(instrument, "2024-01-02", Values.Share.factorize(10),
+                                Values.Amount.factorize(1000)).addTo(client);
+            }
+
+            for (var metrics : new String[] { null, "timeWeighted", "valuation,gains,risk" })
+            {
+                var arguments = new JsonObject();
+                arguments.addProperty("file", "sample");
+                arguments.addProperty("openingDate", "2024-01-31");
+                arguments.addProperty("closingDate", "2024-06-30");
+                var query = new HashMap<String, String>();
+                query.put("openingDate", "2024-01-31");
+                query.put("closingDate", "2024-06-30");
+                query.put("cursor", "");
+                if (metrics != null)
+                {
+                    var groups = new JsonArray();
+                    for (var group : metrics.split(","))
+                        groups.add(group);
+                    arguments.add("metrics", groups);
+                    query.put("metrics", metrics);
+                }
+
+                var whole = get("/v1/files/sample/performance/instruments", query);
+
+                assertThat(count + " " + metrics, text(call(tool.name(), arguments.toString())),
+                                is(McpEndpoint.fit(tool, arguments, whole, McpEndpoint.MAX_RESULT_CHARS)));
+            }
+        }
     }
 
     /** substituted into the path, a slash would lead to another endpoint or to none */

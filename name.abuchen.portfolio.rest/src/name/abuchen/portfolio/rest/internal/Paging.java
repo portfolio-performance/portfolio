@@ -266,10 +266,21 @@ public record Paging(boolean given, String scope, String after, Integer limit)
     public <T> void apply(Kind kind, JsonObject response, String listKey, List<T> items, Function<T, String> key,
                     Function<T, JsonElement> render)
     {
+        applyPage(kind, response, listKey, items, key, page -> page.stream().map(render).toList());
+    }
+
+    /**
+     * As above, with the page rendered as a whole. {@code render} may return
+     * fewer rows than it was given, the first ones: the page then ends there,
+     * and the next one continues after them.
+     */
+    public <T> void applyPage(Kind kind, JsonObject response, String listKey, List<T> items, Function<T, String> key,
+                    Function<List<T>, List<JsonElement>> render)
+    {
         var rendered = new JsonArray();
         if (!given)
         {
-            items.forEach(item -> rendered.add(render.apply(item)));
+            render.apply(items).forEach(rendered::add);
             response.add(listKey, rendered);
             return;
         }
@@ -284,16 +295,18 @@ public record Paging(boolean given, String scope, String after, Integer limit)
 
         var end = limit == null ? ordered.size() : (int) Math.min((long) start + limit, ordered.size());
 
-        for (var ii = start; ii < end; ii++)
+        for (var json : render.apply(ordered.subList(start, end)))
         {
-            var item = ordered.get(ii);
-            var json = render.apply(item);
             if (json.isJsonObject())
-                json.getAsJsonObject().addProperty("cursor", encode(kind, scope, key.apply(item))); //$NON-NLS-1$
+                json.getAsJsonObject().addProperty("cursor", //$NON-NLS-1$
+                                encode(kind, scope, key.apply(ordered.get(start + rendered.size()))));
             rendered.add(json);
         }
 
-        var next = end < ordered.size() && end > start ? encode(kind, scope, key.apply(ordered.get(end - 1))) : null;
+        var reached = start + rendered.size();
+        var next = reached < ordered.size() && reached > start
+                        ? encode(kind, scope, key.apply(ordered.get(reached - 1)))
+                        : null;
         response.add("page", describe(limit, items.size(), next)); //$NON-NLS-1$
         response.add(listKey, rendered);
     }

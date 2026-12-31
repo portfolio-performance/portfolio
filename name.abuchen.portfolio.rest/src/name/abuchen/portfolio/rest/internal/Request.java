@@ -25,10 +25,13 @@ import java.util.TreeMap;
  * {@code caller} is the client whose token the request carried, or null when it
  * carried none the server knows. A write is approved for one client and not for
  * whoever happens to hold another token, so the approval has to know who asks.
+ * <p/>
+ * {@code maxChars} is what the caller can take in, or null when it takes
+ * everything: rows past it need not be computed.
  */
 public record Request(String method, String path, Map<String, String> pathParams, Map<String, String> queryParams,
                 byte[] body, Authorization authorization, String userAgent, Map<String, String> headers,
-                Progress progress, Caller caller)
+                Progress progress, Caller caller, Integer maxChars)
 {
     /**
      * The client a valid token belongs to: its id, which outlives a rename, and
@@ -38,6 +41,13 @@ public record Request(String method, String path, Map<String, String> pathParams
     {
         /** a valid token whose client the server cannot name - the tests' fixed token */
         public static final Caller UNNAMED = new Caller("", null); //$NON-NLS-1$
+    }
+
+    public Request(String method, String path, Map<String, String> pathParams, Map<String, String> queryParams,
+                    byte[] body, Authorization authorization, String userAgent, Map<String, String> headers,
+                    Progress progress, Caller caller)
+    {
+        this(method, path, pathParams, queryParams, body, authorization, userAgent, headers, progress, caller, null);
     }
 
     public Request(String method, String path, Map<String, String> pathParams, Map<String, String> queryParams,
@@ -90,7 +100,7 @@ public record Request(String method, String path, Map<String, String> pathParams
     public Request withProgress(Progress newProgress)
     {
         return new Request(method, path, pathParams, queryParams, body, authorization, userAgent, headers,
-                        newProgress, caller);
+                        newProgress, caller, maxChars);
     }
 
     public String pathParam(String name)

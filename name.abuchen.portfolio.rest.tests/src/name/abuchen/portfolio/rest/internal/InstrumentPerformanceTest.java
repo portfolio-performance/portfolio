@@ -1138,6 +1138,15 @@ public class InstrumentPerformanceTest
         assertThat(codeOf(errors, "closingDate"), is("invalid-value"));
     }
 
+    /** the groups named here are what McpEnvelope keeps when it cuts an answer down */
+    @Test
+    public void testTheCheapGroupsAreTheOnesAnAnswerIsCutDownTo()
+    {
+        assertThat(MetricGroup.NARROWED.stream().map(MetricGroup::getWireName).sorted().toList(),
+                        is(name.abuchen.portfolio.rest.internal.mcp.McpEnvelope.NARROWED_METRICS.stream().sorted()
+                                        .toList()));
+    }
+
     /** likewise when the opening date is missing altogether */
     @Test
     public void testMissingOpeningDateYieldsNoRangeError()

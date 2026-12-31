@@ -11,6 +11,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import name.abuchen.portfolio.rest.RestApiLimits;
 import name.abuchen.portfolio.rest.internal.Progress;
 import name.abuchen.portfolio.rest.internal.Request;
 import name.abuchen.portfolio.rest.internal.Response;
@@ -112,13 +113,14 @@ public final class McpDispatch
             query.put("cursor", ""); //$NON-NLS-1$ //$NON-NLS-2$
 
         return route(router, tool.method(), path, query,
-                        takesBody ? body.toString().getBytes(StandardCharsets.UTF_8) : new byte[0], progress, caller);
+                        takesBody ? body.toString().getBytes(StandardCharsets.UTF_8) : new byte[0], progress, caller,
+                        RestApiLimits.mcpMaxResultChars());
     }
 
     /** the shared files, for disambiguating a 404: a call in this process, not an HTTP round trip */
     public static List<McpExplain.FileSummary> listFiles(Router router) throws Exception
     {
-        var response = route(router, "GET", "/v1/files", Map.of(), new byte[0], Progress.NONE, null); //$NON-NLS-1$ //$NON-NLS-2$
+        var response = route(router, "GET", "/v1/files", Map.of(), new byte[0], Progress.NONE, null, null); //$NON-NLS-1$ //$NON-NLS-2$
         var payload = JsonParser.parseString(new String(response.body(), StandardCharsets.UTF_8));
 
         var files = new ArrayList<McpExplain.FileSummary>();
@@ -134,14 +136,14 @@ public final class McpDispatch
     }
 
     private static Response route(Router router, String method, String path, Map<String, String> query, byte[] body,
-                    Progress progress, Request.Caller caller) throws Exception
+                    Progress progress, Request.Caller caller, Integer maxChars) throws Exception
     {
         var match = router.match(method, path);
         // the request counts as authenticated, and a /v1 route never consults
         // the flag anyway. It carries the client that called, because a write is
         // approved for that client and no other
         return match.handler().handle(new Request(method, path, match.pathParams(), query, body,
-                        Request.Authorization.VALID, null, Map.of(), progress, caller));
+                        Request.Authorization.VALID, null, Map.of(), progress, caller, maxChars));
     }
 
     /** the value as the wire wants it, without JSON quoting around a string */

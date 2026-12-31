@@ -4,6 +4,7 @@ import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -50,6 +51,10 @@ public final class InstrumentPerformanceHandler
     /* package */ record Params(LocalDate openingDate, LocalDate closingDate, LocalDate today, String currency,
                     CostMethod costMethod, TaxesAndFees taxesAndFees, Set<MetricGroup> metrics)
     {
+        Params with(Set<MetricGroup> others)
+        {
+            return new Params(openingDate, closingDate, today, currency, costMethod, taxesAndFees, others);
+        }
     }
 
     private InstrumentPerformanceHandler()
@@ -60,11 +65,25 @@ public final class InstrumentPerformanceHandler
                     String openingDateParam, String closingDateParam, String currencyParam, String costMethodParam,
                     String taxesAndFeesParam, String metricsParam, String cursorParam, String limitParam)
     {
+        return list(client, fileId, factory, openingDateParam, closingDateParam, currencyParam, costMethodParam,
+                        taxesAndFeesParam, metricsParam, cursorParam, limitParam, null);
+    }
+
+    /**
+     * @param maxChars
+     *            what the caller can take in, or null for everything: a page
+     *            ends once its rows are certain not to fit
+     */
+    public static JsonElement list(Client client, String fileId, ExchangeRateProviderFactory factory,
+                    String openingDateParam, String closingDateParam, String currencyParam, String costMethodParam,
+                    String taxesAndFeesParam, String metricsParam, String cursorParam, String limitParam,
+                    Integer maxChars)
+    {
         var today = LocalDate.now();
         var conversions = new ConversionRecorder(factory, today);
         var report = list(client, converters(factory, conversions), today, fileId, openingDateParam,
                         closingDateParam, currencyParam, costMethodParam, taxesAndFeesParam, metricsParam,
-                        cursorParam, limitParam)
+                        cursorParam, limitParam, maxChars)
                         .getAsJsonObject();
         FxWarnings.attach(report, conversions);
         return report;
@@ -74,6 +93,15 @@ public final class InstrumentPerformanceHandler
                     LocalDate today, String fileId, String openingDateParam, String closingDateParam,
                     String currencyParam, String costMethodParam, String taxesAndFeesParam, String metricsParam,
                     String cursorParam, String limitParam)
+    {
+        return list(client, converters, today, fileId, openingDateParam, closingDateParam, currencyParam,
+                        costMethodParam, taxesAndFeesParam, metricsParam, cursorParam, limitParam, null);
+    }
+
+    /* package */ static JsonElement list(Client client, Function<String, CurrencyConverter> converters,
+                    LocalDate today, String fileId, String openingDateParam, String closingDateParam,
+                    String currencyParam, String costMethodParam, String taxesAndFeesParam, String metricsParam,
+                    String cursorParam, String limitParam, Integer maxChars)
     {
         var params = parse(client, today, openingDateParam, closingDateParam, currencyParam, costMethodParam,
                         taxesAndFeesParam, metricsParam);
@@ -107,14 +135,79 @@ public final class InstrumentPerformanceHandler
         var progress = Progress.current();
         var rendered = new AtomicInteger();
         var json = EntityJson.instrumentPerformanceContext(params);
-        paging.apply(Paging.Kind.PERFORMANCE, json, "items", sorted, //$NON-NLS-1$
-                        record -> record.getSecurity().getUUID(), record -> {
-                            progress.checkCancelled();
-                            var done = rendered.getAndIncrement();
-                            progress.step(done, sorted.size(), progressLabel(done, sorted.size(), paging.given()));
-                            return EntityJson.instrumentPerformance(record, params);
-                        });
+        Function<LazySecurityPerformanceRecord, JsonElement> render = record -> {
+            progress.checkCancelled();
+            var done = rendered.getAndIncrement();
+            progress.step(done, sorted.size(), progressLabel(done, sorted.size(), paging.given()));
+            return EntityJson.instrumentPerformance(record, params);
+        };
+        paging.applyPage(Paging.Kind.PERFORMANCE, json, "items", sorted, //$NON-NLS-1$
+                        record -> record.getSecurity().getUUID(), page -> maxChars == null || !paging.given()
+                                        ? page.stream().map(render).toList()
+                                        : renderWithin(maxChars, page, render, params, metricsParam == null));
         return json;
+    }
+
+    /**
+     * The first rows of the page, up to where they cannot fit any more. A caller
+     * that named no metrics gets an answer that does not fit without the daily
+     * series: whether that happens is found out first with the cheap groups, so
+     * that no series is computed only to be dropped.
+     */
+    private static List<JsonElement> renderWithin(int maxChars, List<LazySecurityPerformanceRecord> page,
+                    Function<LazySecurityPerformanceRecord, JsonElement> render, Params params, boolean narrows)
+    {
+        var narrowed = new ArrayList<JsonElement>();
+        if (narrows)
+        {
+            var cheap = params.with(MetricGroup.NARROWED);
+            var size = 0;
+            for (var record : page)
+            {
+                Progress.current().checkCancelled();
+                var row = EntityJson.instrumentPerformance(record, cheap);
+                narrowed.add(row);
+                size += minimumSize(row);
+                if (size > maxChars)
+                    return narrowed;
+            }
+        }
+
+        var rows = new ArrayList<JsonElement>();
+        var size = 0;
+        for (var record : page)
+        {
+            var row = render.apply(record);
+            rows.add(row);
+            size += minimumSize(row);
+            if (size > maxChars)
+            {
+                if (narrows)
+                    rows.addAll(narrowed.subList(rows.size(), narrowed.size()));
+                break;
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * What a row takes at least, however compactly it is written: its values
+     * alone, without names, nulls and the currency of an amount.
+     */
+    /* package */ static int minimumSize(JsonElement element)
+    {
+        if (element.isJsonPrimitive())
+            return element.toString().length();
+        if (!element.isJsonObject())
+            return 0;
+
+        var size = 0;
+        for (var entry : element.getAsJsonObject().entrySet())
+        {
+            if (!"currency".equals(entry.getKey())) //$NON-NLS-1$
+                size += minimumSize(entry.getValue());
+        }
+        return size;
     }
 
     /**
