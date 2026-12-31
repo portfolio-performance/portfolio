@@ -98,6 +98,8 @@ public record Paging(boolean given, String scope, String after, Integer limit)
          * per day is stored, so the date alone names an entry of the series
          */
         PRICES("p", Pattern.compile("\\d{4}-\\d{2}-\\d{2}")), //$NON-NLS-1$
+        /** the day of a point: a series has at most one per day */
+        SERIES("s", Pattern.compile("\\d{4}-\\d{2}-\\d{2}")), //$NON-NLS-1$
         /**
          * taxonomy id | the ranks from the root down, each with a counter that
          * tells classes of equal rank apart | class id. The rank path is what puts a page back into the order the

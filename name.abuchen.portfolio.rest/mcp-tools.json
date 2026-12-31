@@ -2056,6 +2056,103 @@
       ]
     },
     {
+      "name": "pp_list_performance_series",
+      "operationId": "listPerformanceSeries",
+      "method": "GET",
+      "pathTemplate": "/v1/files/{file}/performance/series",
+      "description": "How the file developed over a period, point by point: its total assets, the money paid in or taken out since the point before, and the time-weighted return since `openingDate`. This is the series the application's charts draw; pp_get_overall_performance reports only the two ends of it.\n\nThere is one point for the opening day, one for the last day of every `step` and one for the closing day. `totalAssets` is what pp_list_holdings reports for that day, and the last `ttwror` is the one of the overall report. A change in `totalAssets` is not performance: take `netDeposits` out of it, or read `ttwror`. A period in which the file held nothing has no return, so `ttwror` is null.\n\nA long period in days is more than one answer carries and comes in pages, oldest first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "openingDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Start of the period, as YYYY-MM-DD; a transaction on this day counts as part of the starting position."
+          },
+          "closingDate": {
+            "type": "string",
+            "format": "date",
+            "description": "End of the period, as YYYY-MM-DD, after the opening date; defaults to today, where every series ends."
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "default": "month",
+            "description": "How far apart the points are: `month` (the default), `week`, which ends on Sunday, or `day`."
+          },
+          "reportingCurrency": {
+            "type": "string",
+            "description": "Express every amount in this ISO 4217 currency; defaults to the file's base currency. Same currency semantics as on pp_get_overall_performance, including `fxWarnings`."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Continues a page: `page.nextCursor` of the previous call, good for the same file, period and `step`."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "At most this many points; omit it for as many as fit in one answer."
+          }
+        },
+        "required": [
+          "file",
+          "openingDate"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "openingDate",
+          "where": "query",
+          "wire": "openingDate"
+        },
+        {
+          "arg": "closingDate",
+          "where": "query",
+          "wire": "closingDate"
+        },
+        {
+          "arg": "step",
+          "where": "query",
+          "wire": "step"
+        },
+        {
+          "arg": "reportingCurrency",
+          "where": "query",
+          "wire": "reportingCurrency"
+        },
+        {
+          "arg": "cursor",
+          "where": "query",
+          "wire": "cursor"
+        },
+        {
+          "arg": "limit",
+          "where": "query",
+          "wire": "limit"
+        }
+      ]
+    },
+    {
       "name": "pp_list_instrument_performance",
       "operationId": "listInstrumentPerformance",
       "method": "GET",

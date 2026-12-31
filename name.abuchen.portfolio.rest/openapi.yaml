@@ -3503,6 +3503,102 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /v1/files/{file}/performance/series:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: listPerformanceSeries
+      tags: [Performance]
+      summary: The file's assets and return over time
+      description: |
+        The daily series behind `GET .../performance`, thinned out to one point
+        for the opening day, one for the last day of every `step` and one for the
+        closing day, oldest first. The last `ttwror` is the one of that report,
+        and `totalAssets` the one of `GET .../holdings` for the day. Paged, a
+        cursor is good for the same file, period and `step`.
+      parameters:
+        - $ref: "#/components/parameters/OpeningDate"
+        - $ref: "#/components/parameters/ClosingDate"
+        - name: step
+          in: query
+          required: false
+          description: |
+            How far apart the points are (default: `month`). A week ends on
+            Sunday. Echoed in the response.
+          schema:
+            type: string
+            enum: [day, week, month]
+            default: month
+        - $ref: "#/components/parameters/ReportingCurrency"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The series
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [openingDate, closingDate, timeWeightedUntil, reportingCurrency, step, items, fxWarnings, fxStaleRates]
+                properties:
+                  openingDate:
+                    type: string
+                    format: date
+                  closingDate:
+                    type: string
+                    format: date
+                  timeWeightedUntil:
+                    type: string
+                    format: date
+                    description: The last day measured; never after today.
+                  reportingCurrency:
+                    type: string
+                  step:
+                    type: string
+                    enum: [day, week, month]
+                  page:
+                    $ref: "#/components/schemas/Page"
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, totalAssets, netDeposits, ttwror]
+                      properties:
+                        cursor:
+                          type: string
+                          description: Only in a paged list.
+                        date:
+                          type: string
+                          format: date
+                        totalAssets:
+                          $ref: "#/components/schemas/MonetaryValue"
+                        netDeposits:
+                          $ref: "#/components/schemas/MonetaryValue"
+                        ttwror:
+                          type: [number, "null"]
+                          description: |
+                            The time-weighted return since `openingDate`, as a
+                            fraction; `null` when the file held nothing in the
+                            period.
+                  fxWarnings:
+                    $ref: "#/components/schemas/FxWarnings"
+                  fxStaleRates:
+                    $ref: "#/components/schemas/FxStaleRates"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /v1/files/{file}/performance/instruments:
     parameters:
       - $ref: "#/components/parameters/File"

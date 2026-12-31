@@ -41,6 +41,7 @@ import name.abuchen.portfolio.rest.internal.InvestmentPlansHandler;
 import name.abuchen.portfolio.rest.internal.OpenApiHandler;
 import name.abuchen.portfolio.rest.internal.PairingHandler;
 import name.abuchen.portfolio.rest.internal.PerformanceHandler;
+import name.abuchen.portfolio.rest.internal.PerformanceSeriesHandler;
 import name.abuchen.portfolio.rest.internal.PortfoliosHandler;
 import name.abuchen.portfolio.rest.internal.PricesHandler;
 import name.abuchen.portfolio.rest.internal.Progress;
@@ -685,6 +686,14 @@ public final class ApiRoutes
                                         req.queryParam("closingDate"), req.queryParam("reportingCurrency"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("costMethod")))), //$NON-NLS-1$
                         "openingDate", "closingDate", "reportingCurrency", "costMethod"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+
+        router.add("GET", "/v1/files/{file}/performance/series", calc(resolver, ui, calculation, //$NON-NLS-1$ //$NON-NLS-2$
+                        (context, req) -> Response.json(200, PerformanceSeriesHandler.list(context.client(),
+                                        context.fileId(), context.factory(), req.queryParam("openingDate"), //$NON-NLS-1$
+                                        req.queryParam("closingDate"), req.queryParam("step"), //$NON-NLS-1$ //$NON-NLS-2$
+                                        req.queryParam("reportingCurrency"), req.queryParam("cursor"), //$NON-NLS-1$ //$NON-NLS-2$
+                                        req.queryParam("limit")))), //$NON-NLS-1$
+                        "openingDate", "closingDate", "step", "reportingCurrency", "cursor", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$
 
         // the performance report broken down by instrument. Five segments like
         // /files/{file}/instruments/{uuid}, but segment 4 is a literal in both
