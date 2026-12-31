@@ -2722,6 +2722,137 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: createTaxonomy
+      tags: [Taxonomies]
+      summary: Add a taxonomy to the file
+      description: |
+        Adds a taxonomy, empty or with the classes and assignments of `content`,
+        in one change. Instruments the file does not have are not created but
+        listed as `notImported`. Classes made this way start with a target
+        weight of 0. A name another taxonomy carries is refused as `409
+        name-taken`. The user is asked first: `403 write-declined`, `423
+        write-unanswered`, `429 write-pending`.
+      parameters:
+        - $ref: "#/components/parameters/File"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  description: Wins over a name in `content`.
+                content:
+                  $ref: "#/components/schemas/TaxonomyContent"
+      responses:
+        "201":
+          description: The new taxonomy, and what the content brought into it
+          headers:
+            X-Portfolio-Changed:
+              description: Whether this call changed the file.
+              schema:
+                type: string
+                enum: ["true"]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyWritten"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /v1/files/{file}/taxonomies/{taxonomy}/import:
+    post:
+      operationId: importTaxonomy
+      tags: [Taxonomies]
+      summary: Bring a taxonomy in line with a document
+      description: |
+        A class is matched by `key`, else by its name under the same parent;
+        what is not there yet is created. An instrument named in `content` gets
+        exactly the categories given for it. Nothing else is touched unless
+        `removeAbsent` is set.
+
+        The import is tried on a copy first, so an invalid document is refused
+        as a whole. The user is asked before anything changes: `403
+        write-declined`, `423 write-unanswered`, `429 write-pending`.
+      parameters:
+        - $ref: "#/components/parameters/File"
+        - name: taxonomy
+          in: path
+          required: true
+          description: The taxonomy's `id`, from the `items` of `GET /v1/files/{file}/taxonomies`.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              additionalProperties: false
+              properties:
+                content:
+                  $ref: "#/components/schemas/TaxonomyContent"
+                keepNames:
+                  type: boolean
+                  default: false
+                  description: Leave names and descriptions of existing classes alone.
+                removeAbsent:
+                  type: boolean
+                  default: false
+                  description: Also delete classes and assignments `content` does not name.
+      responses:
+        "200":
+          description: The taxonomy, and what the import changed in it
+          headers:
+            X-Portfolio-Changed:
+              description: Whether this call changed the file.
+              schema:
+                type: string
+                enum: ["true", "false"]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyWritten"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/WritePending"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 
   /v1/files/{file}/taxonomies/{taxonomy}/classes:
     post:
@@ -4680,6 +4811,72 @@ components:
             only, and when access was allowed permanently but the application
             could not record it — the token then works until the application
             quits, and pairing has to be repeated after that.
+
+    TaxonomyContent:
+      type: object
+      description: |
+        A taxonomy as the application exports and imports it. Unlike every ratio
+        of this API, `weight` is a percentage from 0 to 100.
+      properties:
+        name:
+          type: string
+        color:
+          type: string
+        categories:
+          type: array
+          description: |
+            The classes: `name`, and optionally `key`, `description`, `color` and
+            `children` of the same form.
+          items:
+            type: object
+        instruments:
+          type: array
+          description: |
+            One entry per instrument: `identifiers` with any of `isin`, `wkn`,
+            `ticker` and `name`, and `categories`, each naming its class by `key`
+            or by `path` (the names from the top class down) with a `weight`.
+          items:
+            type: object
+    TaxonomyWritten:
+      type: object
+      required: [taxonomy, created, changed]
+      properties:
+        taxonomy:
+          type: object
+          required: [id, name, root, classCount]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            root:
+              type: string
+              description: The id of the root class.
+            classCount:
+              type: integer
+              description: How many classes it has, the root among them.
+        created:
+          type: boolean
+        changed:
+          type: boolean
+        changes:
+          type: object
+          description: What the content created, updated and deleted.
+          properties:
+            created:
+              type: integer
+            updated:
+              type: integer
+            deleted:
+              type: integer
+        notImportedCount:
+          type: integer
+          description: How many entries found no match or were ambiguous.
+        notImported:
+          type: array
+          description: The first 20 of them, in words.
+          items:
+            type: string
 
     Instrument:
       type: object

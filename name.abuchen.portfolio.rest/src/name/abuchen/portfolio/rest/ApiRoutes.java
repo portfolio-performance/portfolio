@@ -52,6 +52,7 @@ import name.abuchen.portfolio.rest.internal.SecuritiesHandler;
 import name.abuchen.portfolio.rest.internal.TaxonomiesHandler;
 import name.abuchen.portfolio.rest.internal.TaxonomyAssignmentHandler;
 import name.abuchen.portfolio.rest.internal.TaxonomyClassHandler;
+import name.abuchen.portfolio.rest.internal.TaxonomyWriteHandler;
 import name.abuchen.portfolio.rest.internal.TradesHandler;
 import name.abuchen.portfolio.rest.internal.TransactionsHandler;
 import name.abuchen.portfolio.rest.internal.VersionHandler;
@@ -527,6 +528,23 @@ public final class ApiRoutes
                                         req.queryParam("withPath"), req.queryParam("cursor"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("limit"))), //$NON-NLS-1$
                         "taxonomy", "class", "withAssignments", "withPath", "cursor", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$
+
+        router.add("POST", "/v1/files/{file}/taxonomies", //$NON-NLS-1$ //$NON-NLS-2$
+                        write(resolver, ui, approvals, "pp_create_taxonomy", //$NON-NLS-1$
+                                        (file, req) -> TaxonomyWriteHandler.describeCreate(file.getClient(),
+                                                        parseObject(req), file.getLabel()),
+                                        (file, req) -> wrote(Response.json(201,
+                                                        TaxonomyWriteHandler.create(file.getClient(), parseObject(req))),
+                                                        true)));
+        router.add("POST", "/v1/files/{file}/taxonomies/{taxonomy}/import", //$NON-NLS-1$ //$NON-NLS-2$
+                        write(resolver, ui, approvals, "pp_import_taxonomy", //$NON-NLS-1$
+                                        (file, req) -> TaxonomyWriteHandler.describeImport(file.getClient(),
+                                                        req.pathParam("taxonomy"), parseObject(req), file.getLabel()), //$NON-NLS-1$
+                                        (file, req) -> {
+                            var imported = TaxonomyWriteHandler.importInto(file.getClient(), req.pathParam("taxonomy"), //$NON-NLS-1$
+                                            parseObject(req));
+                            return wrote(Response.json(200, imported), changedOf(imported));
+                        }));
 
         // a PATCH, because no caller should have to describe a class whole
         router.add("PATCH", "/v1/files/{file}/taxonomies/{taxonomy}/classes/{classification}", //$NON-NLS-1$ //$NON-NLS-2$

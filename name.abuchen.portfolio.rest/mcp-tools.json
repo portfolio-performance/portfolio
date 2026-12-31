@@ -1492,6 +1492,128 @@
       ]
     },
     {
+      "name": "pp_create_taxonomy",
+      "operationId": "createTaxonomy",
+      "method": "POST",
+      "pathTemplate": "/v1/files/{file}/taxonomies",
+      "description": "Adds a taxonomy to the file, empty or with everything in it at once: classes and assignments given as `content` cost one question to the user instead of one per class.\n\n`content` is the JSON the application itself exports and imports: `{\"name\": \"Regions\", \"categories\": [{\"name\": \"Europe\", \"key\": \"EU\", \"children\": [{\"name\": \"Germany\", \"key\": \"DE\"}]}], \"instruments\": [{\"identifiers\": {\"isin\": \"DE0007164600\"}, \"categories\": [{\"key\": \"DE\", \"weight\": 100}]}]}`. A category can also carry `description` and `color`. An instrument is found by any of `isin`, `wkn`, `ticker` and `name`, and its category is named by `key` or by `path`, the names from the top class down. **`weight` is a percentage here, 0 to 100**, unlike the fractions everywhere else.\n\nInstruments the file does not have are not created; `notImported` names them, at most 20, and `notImportedCount` counts them. Classes made this way start with a target weight of 0. A name another taxonomy carries is refused as `409 name-taken`.\n\nNothing is saved to disk. The application asks the user before applying: `403 write-declined` (a no that stands), `423 write-unanswered` (nobody answered within two minutes - nothing changed, retry ok), `429 write-pending` (another change still awaits an answer).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the taxonomy is to be called. Required in practice; it wins over a name in `content`."
+          },
+          "content": {
+            "type": "object",
+            "description": "The taxonomy as the application exports it, see the description of this tool."
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "name",
+          "where": "body",
+          "wire": "name"
+        },
+        {
+          "arg": "content",
+          "where": "body",
+          "wire": "content"
+        }
+      ]
+    },
+    {
+      "name": "pp_import_taxonomy",
+      "operationId": "importTaxonomy",
+      "method": "POST",
+      "pathTemplate": "/v1/files/{file}/taxonomies/{taxonomy}/import",
+      "description": "Brings an existing taxonomy in line with `content`, all of it in one change and one question to the user. `content` has the form pp_create_taxonomy describes. A class is matched by `key`, else by its name under the same parent; what is not there yet is created. An instrument named in `content` gets exactly the categories given for it.\n\nBy default nothing else is touched. `removeAbsent` also deletes the classes and assignments that `content` does not name. `keepNames` leaves the names and descriptions of existing classes as they are.\n\nThe import is tried on a copy first: an invalid document is refused as a whole. The answer counts what was created, updated and deleted; `notImported` names what found no match. Nothing is saved to disk, and there is no undo. The application asks the user before applying: `403 write-declined` (a no that stands), `423 write-unanswered` (nobody answered within two minutes - nothing changed, retry ok), `429 write-pending` (another change still awaits an answer).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The `use` value from pp_list_files - exact, no default."
+          },
+          "taxonomy": {
+            "type": "string",
+            "description": "The taxonomy's `id`, from the `items` of pp_list_taxonomies."
+          },
+          "content": {
+            "type": "object",
+            "description": "The taxonomy as the application exports it, see the description of this tool."
+          },
+          "keepNames": {
+            "type": "boolean",
+            "description": "Leave names and descriptions of existing classes alone. Off by default."
+          },
+          "removeAbsent": {
+            "type": "boolean",
+            "description": "Also delete classes and assignments `content` does not name. Off by default."
+          }
+        },
+        "required": [
+          "file",
+          "taxonomy"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "bindings": [
+        {
+          "arg": "file",
+          "where": "path",
+          "wire": "file"
+        },
+        {
+          "arg": "taxonomy",
+          "where": "path",
+          "wire": "taxonomy"
+        },
+        {
+          "arg": "content",
+          "where": "body",
+          "wire": "content"
+        },
+        {
+          "arg": "keepNames",
+          "where": "body",
+          "wire": "keepNames"
+        },
+        {
+          "arg": "removeAbsent",
+          "where": "body",
+          "wire": "removeAbsent"
+        }
+      ]
+    },
+    {
       "name": "pp_assign_vehicle",
       "operationId": "assignVehicle",
       "method": "PUT",

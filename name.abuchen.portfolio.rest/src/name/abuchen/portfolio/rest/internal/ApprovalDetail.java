@@ -87,6 +87,13 @@ public final class ApprovalDetail
         return new WriteDetail(kind, name, null, null, null);
     }
 
+    /** the weight a vehicle gets, has or loses in a class */
+    public static WriteDetail assignment(Kind kind, String vehicle, String path, Integer weight, Integer previous)
+    {
+        return new WriteDetail(kind, vehicle, path, weight == null ? null : weight(weight),
+                        previous == null ? null : weight(previous));
+    }
+
     /**
      * A vehicle by its name and what tells it apart from another of that name:
      * the ISIN, WKN or ticker symbol of an instrument, the currency of an

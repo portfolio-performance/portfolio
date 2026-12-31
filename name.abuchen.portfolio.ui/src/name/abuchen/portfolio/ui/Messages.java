@@ -59,10 +59,12 @@ public class Messages extends NLS
     public static String ApiWriteOpCreateClass;
     public static String ApiWriteOpCreateInstrument;
     public static String ApiWriteOpCreateInvestmentAccount;
+    public static String ApiWriteOpCreateTaxonomy;
     public static String ApiWriteOpCreateWatchlist;
     public static String ApiWriteOpDelete;
     public static String ApiWriteOpDeleteClass;
     public static String ApiWriteOpDeleteWatchlist;
+    public static String ApiWriteOpImportTaxonomy;
     public static String ApiWriteOpUnassign;
     public static String ApiWriteOpUpdate;
     public static String ApiWriteOpUpdateClass;
@@ -75,6 +77,7 @@ public class Messages extends NLS
     public static String ApiWriteTypeInstrument;
     public static String ApiWriteTypeInvestmentAccount;
     public static String ApiWriteTypeQuoteUpdate;
+    public static String ApiWriteTypeTaxonomy;
     public static String ApiWriteTypeWatchlist;
     public static String AttributeSettings;
     public static String AttributeSettings_LimitPrice_ColorSettings;

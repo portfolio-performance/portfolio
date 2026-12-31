@@ -349,6 +349,10 @@ public class ModelWriteApprovalDialog extends Dialog
                 return Messages.ApiWriteOpDeleteWatchlist;
             case "pp_delete_class": //$NON-NLS-1$
                 return Messages.ApiWriteOpDeleteClass;
+            case "pp_create_taxonomy": //$NON-NLS-1$
+                return Messages.ApiWriteOpCreateTaxonomy;
+            case "pp_import_taxonomy": //$NON-NLS-1$
+                return Messages.ApiWriteOpImportTaxonomy;
             default:
                 return request.getOperation();
         }
@@ -387,6 +391,8 @@ public class ModelWriteApprovalDialog extends Dialog
                 return Messages.ApiWriteTypeInvestmentAccount;
             case "classification": //$NON-NLS-1$
                 return Messages.ApiWriteTypeClassification;
+            case "taxonomy": //$NON-NLS-1$
+                return Messages.ApiWriteTypeTaxonomy;
             case "quote-update": //$NON-NLS-1$
                 return Messages.ApiWriteTypeQuoteUpdate;
             default:
