@@ -136,4 +136,19 @@ public class SimpleMovingAverageTest
         assertThat(sma.getDates()[0], is(startDate));
     }
 
+    @Test
+    public void testNoLineIfIntervalEndsBeforeFirstAverage()
+    {
+        LocalDate firstDay = securityTenPrices.getPrices().get(0).getDate();
+
+        // the first average of 5 prices is on the fifth day
+        ChartLineSeriesAxes sma = new SimpleMovingAverage(5, securityTenPrices,
+                        new ChartInterval(firstDay, firstDay.plusDays(3))).getSMA();
+        assertThat(sma.getDates(), is(IsNull.nullValue()));
+        assertThat(sma.getValues(), is(IsNull.nullValue()));
+
+        sma = new SimpleMovingAverage(5, securityTenPrices, new ChartInterval(firstDay, firstDay.plusDays(4))).getSMA();
+        assertThat(sma.getDates().length, is(1));
+    }
+
 }

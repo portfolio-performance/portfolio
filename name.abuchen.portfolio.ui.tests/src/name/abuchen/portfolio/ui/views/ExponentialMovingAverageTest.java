@@ -1,6 +1,7 @@
 package name.abuchen.portfolio.ui.views;
 
 import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.closeTo;
 
@@ -53,6 +54,16 @@ public class ExponentialMovingAverageTest
             assertThat(values.length, is(5 - i));
             assertThat(values[values.length - 1], closeTo(40.625, 0.000001));
         }
+    }
+
+    @Test
+    public void testNoLineIfAllPricesAreAfterTheInterval()
+    {
+        ChartLineSeriesAxes ema = new ExponentialMovingAverage(3, security,
+                        new ChartInterval(FIRST_DAY.minusDays(10), FIRST_DAY.minusDays(1))).getEMA();
+
+        assertThat(ema.getDates(), is(nullValue()));
+        assertThat(ema.getValues(), is(nullValue()));
     }
 
     private double[] calculate(LocalDate start)

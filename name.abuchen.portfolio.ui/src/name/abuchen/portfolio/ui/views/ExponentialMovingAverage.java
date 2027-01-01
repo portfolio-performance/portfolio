@@ -106,6 +106,10 @@ public class ExponentialMovingAverage
             datesEMA.add(date);
         }
 
+        // an empty line lets the chart start in 1970
+        if (datesEMA.isEmpty())
+            return;
+
         result.setDates(datesEMA.toArray(new LocalDate[0]));
         result.setValues(Doubles.toArray(valuesEMA));
     }
