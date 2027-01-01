@@ -2,6 +2,7 @@ package name.abuchen.portfolio.ui.wizards.splits;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.eclipse.core.databinding.DataBindingContext;
 import org.eclipse.core.databinding.beans.typed.BeanProperties;
@@ -74,9 +75,8 @@ public class PreviewTransactionsPage extends AbstractWizardPage
                 case 2:
                     return Values.Share.format(t.getShares());
                 case 3:
-                    if (model.isChangeTransactions() && t.getDateTime().toLocalDate().isBefore(model.getExDate()))
-                        return Values.Share.format(model.calculateNewStock(t.getShares()));
-                    return null;
+                    var shares = newShares.get(t);
+                    return model.isChangeTransactions() && shares != null ? Values.Share.format(shares) : null;
                 case 4:
                     return pair.getOwner().toString();
                 default:
@@ -86,6 +86,7 @@ public class PreviewTransactionsPage extends AbstractWizardPage
     }
 
     private StockSplitModel model;
+    private Map<Transaction, Long> newShares = Map.of();
 
     private TableViewer tableViewer;
 
@@ -105,6 +106,7 @@ public class PreviewTransactionsPage extends AbstractWizardPage
         Security security = model.getSecurity();
         List<TransactionPair<?>> transactions = security.getTransactions(model.getClient());
         Collections.sort(transactions, TransactionPair.BY_DATE);
+        newShares = model.calculateNewShares();
         tableViewer.setInput(transactions);
     }
 
