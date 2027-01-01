@@ -84,27 +84,34 @@ public class QuoteRangeColumn extends Column implements Column.CacheInvalidation
             if (range == null)
                 return;
             Double value = range.getRelLowDistance();
-            if (value == null)
+            if (value == null || !Double.isFinite(value))
                 return;
-
-            double pos = value;
 
             // Leave some space in case 2 such columns go side by side
             int width = getTableColumn().getWidth() - 2;
-            int yOff = (event.height - BAR_HEIGHT) / 2;
+            int left = TICK_WIDTH / 2;
+            int right = width - 1 - (TICK_WIDTH + 1) / 2;
+            if (right < left || event.height <= 0)
+                return;
 
-            event.gc.setForeground(Colors.theme().defaultForeground());
-            event.gc.setLineWidth(TICK_WIDTH);
+            int tickX = Math.clamp((int) (width * value), left, right);
+            int height = Math.min(BAR_HEIGHT, event.height);
+            boolean selected = (event.detail & SWT.SELECTED) != 0;
+            var gc = event.gc;
+            var background = gc.getBackground();
+            try
+            {
+                gc.setBackground(selected ? gc.getForeground() : Colors.theme().grayForeground());
+                gc.fillRectangle(event.x + left, event.y + event.height / 2, right - left + 1, 1);
 
-            int tickX = (int) (width * pos);
-            // When line is drawn, its coordinates are midpoint of its width,
-            // but we don't want to see half a line width or something.
-            if (tickX < TICK_WIDTH / 2)
-                tickX = TICK_WIDTH / 2;
-            else if (tickX > (width - 1 - (TICK_WIDTH + 1) / 2))
-                tickX = width - 1 - (TICK_WIDTH + 1) / 2;
-
-            event.gc.drawLine(event.x + tickX, event.y + yOff, event.x + tickX, event.y + yOff + BAR_HEIGHT - 1);
+                gc.setBackground(selected ? gc.getForeground() : Colors.theme().defaultForeground());
+                gc.fillRectangle(event.x + tickX - TICK_WIDTH / 2, event.y + (event.height - height) / 2, TICK_WIDTH,
+                                height);
+            }
+            finally
+            {
+                gc.setBackground(background);
+            }
         }
     }
 
