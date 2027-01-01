@@ -147,8 +147,10 @@ public class Trade implements Adaptable
         }
 
         // let's sort again because the list might not be sorted anymore due to
-        // transfers
-        Collections.sort(transactions, TransactionPair.BY_DATE);
+        // transfers. Keep the closing transaction last: on the same day, BY_DATE
+        // would sort it first if its amount is lower (#4972)
+        var opening = end != null ? transactions.subList(0, transactions.size() - 1) : transactions;
+        Collections.sort(opening, TransactionPair.BY_DATE);
 
         // re-set start date from first entry after sorting
         this.setStart(transactions.get(0).getTransaction().getDateTime());

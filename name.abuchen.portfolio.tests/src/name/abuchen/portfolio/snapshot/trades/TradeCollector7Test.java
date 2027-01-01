@@ -595,22 +595,53 @@ public class TradeCollector7Test
             assertThat(grouping.name(), trade.isClosed(), is(true));
             assertThat(grouping.name(), trade.getHoldingPeriod(), is(0L));
 
-            // entry and exit values are calculated inside Trade#calculate,
-            // which reads isLong() *before* sorting the transactions, i.e. in
-            // the order in which the collector added them: the lot first
             assertThat(grouping.name(), trade.getEntryValue(), is(Money.of(CurrencyUnit.EUR, amountOf(100))));
             assertThat(grouping.name(), trade.getExitValue(), is(Money.of(CurrencyUnit.EUR, amountOf(200))));
 
-            // Attention: this pins a defect rather than desired behaviour.
-            // isLong() reads the first transaction, and #calculate re-sorts the
-            // transactions by Transaction.BY_DATE, which compares the full date
-            // *and time* (and then the amount). Here the sale has no time and
-            // therefore sorts before the purchase of the same day, so the trade
-            // reports itself as short afterwards and the sign of the profit is
-            // inverted. The defect is independent of the grouping, hence the
-            // assertion for both
-            assertThat(grouping.name(), trade.isLong(), is(false));
-            assertThat(grouping.name(), trade.getProfitLoss(), is(Money.of(CurrencyUnit.EUR, amountOf(-100))));
+            assertThat(grouping.name(), trade.isLong(), is(true));
+            assertThat(grouping.name(), trade.getProfitLoss(), is(Money.of(CurrencyUnit.EUR, amountOf(100))));
+        }
+    }
+
+    @Test
+    public void testSameDayLossWithoutTimeIsReportedAsLoss() throws TradeCollectorException
+    {
+        assertSameDayLoss("2021-06-01");
+    }
+
+    @Test
+    public void testSameDayLossWithIdenticalTimeIsReportedAsLoss() throws TradeCollectorException
+    {
+        assertSameDayLoss("2021-06-01T10:00");
+    }
+
+    private void assertSameDayLoss(String date) throws TradeCollectorException
+    {
+        for (var grouping : TradeGrouping.values())
+        {
+            var client = new Client();
+
+            var security = new SecurityBuilder().addTo(client);
+
+            new PortfolioBuilder(new Account("one")) //
+                            .buy(security, date, sharesOf(10), amountOf(200)) //
+                            .sell(security, date, sharesOf(10), amountOf(150)) //
+                            .addTo(client);
+
+            var trades = collect(client, security, grouping);
+
+            assertThat(grouping.name(), trades.size(), is(1));
+
+            var trade = trades.get(0);
+            var loss = Money.of(CurrencyUnit.EUR, amountOf(-50));
+            assertThat(grouping.name(), trade.isLong(), is(true));
+            assertThat(grouping.name(), trade.isLoss(), is(true));
+            assertThat(grouping.name(), trade.getProfitLoss(), is(loss));
+            assertThat(grouping.name(), trade.getProfitLossWithoutTaxesAndFees(), is(loss));
+            assertThat(grouping.name(), trade.getProfitLossMovingAverage(), is(loss));
+            assertThat(grouping.name(), trade.getReturn(), is(-0.25));
+            assertThat(grouping.name(), trade.getClosingTransaction().orElseThrow().getTransaction().getType(),
+                            is(PortfolioTransaction.Type.SELL));
         }
     }
 
