@@ -89,4 +89,19 @@ public class StockSplitModelTest
         assertThat(model.calculateNewQuote(70L), is(30L));
     }
 
+    @Test
+    public void testLargeValuesKeepFullPrecision()
+    {
+        var model = new StockSplitModel(null, null);
+
+        model.setNewShares(new BigDecimal(8));
+        model.setOldShares(new BigDecimal(9));
+        assertThat(model.calculateNewStock(Values.Share.factorize(1250)), is(111111111111L));
+        assertThat(model.calculateNewStock(Values.Share.factorize(10000)), is(888888888889L));
+
+        model.setNewShares(new BigDecimal(9));
+        model.setOldShares(new BigDecimal(8));
+        assertThat(model.calculateNewQuote(Values.Quote.factorize(1251.23)), is(111220444444L));
+    }
+
 }

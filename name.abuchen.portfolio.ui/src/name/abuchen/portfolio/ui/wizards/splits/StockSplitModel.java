@@ -11,7 +11,6 @@ import name.abuchen.portfolio.model.SecurityEvent;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
-import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.util.BindingHelper;
 
 public class StockSplitModel extends BindingHelper.Model
@@ -95,14 +94,14 @@ public class StockSplitModel extends BindingHelper.Model
 
     public long calculateNewStock(long oldStock)
     {
-        return BigDecimal.valueOf(oldStock).multiply(newShares).divide(oldShares, Values.MC)
-                        .setScale(0, RoundingMode.HALF_EVEN).longValue();
+        return BigDecimal.valueOf(oldStock).multiply(newShares).divide(oldShares, 0, RoundingMode.HALF_EVEN)
+                        .longValue();
     }
 
     public long calculateNewQuote(long oldQuote)
     {
-        return BigDecimal.valueOf(oldQuote).multiply(oldShares).divide(newShares, Values.MC)
-                        .setScale(0, RoundingMode.HALF_EVEN).longValue();
+        return BigDecimal.valueOf(oldQuote).multiply(oldShares).divide(newShares, 0, RoundingMode.HALF_EVEN)
+                        .longValue();
     }
 
     @Override
