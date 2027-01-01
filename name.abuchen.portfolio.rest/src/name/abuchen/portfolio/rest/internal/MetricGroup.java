@@ -26,6 +26,9 @@ public enum MetricGroup
     TIME_WEIGHTED("timeWeighted"), //$NON-NLS-1$
     RISK("risk"); //$NON-NLS-1$
 
+    /** what an answer too large for its caller is cut down to first, see McpEnvelope#NARROWED_METRICS */
+    /* package */ static final Set<MetricGroup> NARROWED = Set.of(VALUATION, GAINS);
+
     private final String wireName;
 
     MetricGroup(String wireName)

@@ -2,6 +2,7 @@ package name.abuchen.portfolio.rest.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertThrows;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -113,6 +114,22 @@ public class CalculationQueryParametersTest
     }
 
     /** the field error names the parameter the client actually sent */
+    /** the engines hold a value for every day: from the year -99999 on, more than fits into the memory */
+    @Test
+    public void testAnOpeningDateBeforeTheYearOneIsRefused()
+    {
+        for (var route : calculationRoutes().entrySet())
+        {
+            if (!route.getValue().containsKey("openingDate"))
+                continue;
+
+            var e = assertThrows("on " + route.getKey(), ApiException.class,
+                            () -> get(route.getKey(), with(route.getValue(), "openingDate", "-99999-01-01")));
+            assertThat(e.getErrors().get(0).field(), is("openingDate"));
+            assertThat(e.getErrors().get(0).code(), is("invalid-value"));
+        }
+    }
+
     @Test
     public void testUnknownCurrencyErrorNamesTheParameter()
     {
