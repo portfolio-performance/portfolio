@@ -655,7 +655,7 @@ public class SecuritiesChart
         for (String period : new String[] { Messages.LabelChartDetailMovingAverage_5days,
                         Messages.LabelChartDetailMovingAverage_20days, Messages.LabelChartDetailMovingAverage_30days,
                         Messages.LabelChartDetailMovingAverage_38days, Messages.LabelChartDetailMovingAverage_50days,
-                        Messages.LabelChartDetailMovingAverage_100days,
+                        Messages.LabelChartDetailMovingAverage_90days, Messages.LabelChartDetailMovingAverage_100days,
                         Messages.LabelChartDetailMovingAverage_200days, })
         {
             toolTip.overrideValueFormat(String.format("%s (%s)", Messages.LabelChartDetailMovingAverageEMA, period), //$NON-NLS-1$

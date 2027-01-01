@@ -86,6 +86,10 @@ public class SimpleMovingAverage
             datesSMA.add(date);
         }
 
+        // an empty line lets the chart start in 1970
+        if (datesSMA.isEmpty())
+            return;
+
         result.setDates(datesSMA.toArray(new LocalDate[0]));
         result.setValues(Doubles.toArray(valuesSMA));
     }

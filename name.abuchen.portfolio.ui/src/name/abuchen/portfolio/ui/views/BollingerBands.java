@@ -133,6 +133,10 @@ public class BollingerBands
             datesBollingerBands.add(date);
         }
 
+        // empty lines let the chart start in 1970
+        if (datesBollingerBands.isEmpty())
+            return;
+
         LocalDate[] tmpDates = datesBollingerBands.toArray(new LocalDate[0]);
 
         this.BollingerBandsLowerBand.setDates(tmpDates);
