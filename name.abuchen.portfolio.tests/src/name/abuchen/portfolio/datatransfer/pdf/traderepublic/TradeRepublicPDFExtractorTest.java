@@ -12915,6 +12915,34 @@ public class TradeRepublicPDFExtractorTest
     }
 
     @Test
+    public void testZinsabrechnung12()
+    {
+        var extractor = new TradeRepublicPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Zinsabrechnung12.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(1));
+        new AssertImportActions().check(results, "EUR");
+
+        // check interest transaction
+        assertThat(results, hasItem(interest( //
+                        hasDate("2027-01-01"), //
+                        hasSource("Zinsabrechnung12.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 0.04), hasGrossValue("EUR", 0.06), //
+                        hasTaxes("EUR", 0.02), hasFees("EUR", 0.00))));
+    }
+
+    @Test
     public void testInterestInvoice_fr02()
     {
         var extractor = new TradeRepublicPDFExtractor(new Client());

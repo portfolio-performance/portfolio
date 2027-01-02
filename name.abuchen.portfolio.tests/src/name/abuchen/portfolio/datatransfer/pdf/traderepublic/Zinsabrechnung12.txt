@@ -1,0 +1,64 @@
+PDFBox Version: 3.0.8
+Portfolio Performance Version: 0.91.0
+System: win32 | x86_64 | 21.0.5+11-LTS | Azul Systems, Inc.
+-----------------------------------------
+TRADE REPUBLIC BANK GMBH  BRUNNENSTRASSE 19-21  10119 BERLIN
+yJraBimA dVSKnTU
+DATUM 01.01.2027
+LkOmAws 270
+VERRECHNUNGSKONTO 1309759151
+38879 GDHjjwlzrGqu
+ABRECHNUNG ZINSEN
+zum 31.12.2026
+ÜBERSICHT
+RATE DATUM
+2,50% 01.12.2026 - 22.12.2026
+2,75% 23.12.2026 - 31.12.2026
+VERMÖGENSWERT EINKOMMENSART GESAMT
+Cash Zinsen 0,06 EUR
+Gesamt 0,06 EUR
+ABRECHNUNG - ZINSEN - CASH
+POSITION BETRAG
+Besteuerungsgrundlage 0,06 EUR
+Kapitalertragsteuer -0,02 EUR
+Solidaritätszuschlag 0,00 EUR
+Gesamt 0,04 EUR
+BUCHUNG
+IBAN BUCHUNGSDATUM GUTSCHRIFT NACH STEUERN
+TJ12512238948026557670 01.01.2027 0,04 EUR
+Trade Republic Bank GmbH www.traderepublic.com Sitz der Gesellschaft: Berlin Geschäftsführer
+Brunnenstraße 19-21 AG Charlottenburg HRB 244347 B Andreas Torner
+10119 Berlin Umsatzsteuer-ID DE307510626 Gernot Mittendorfer
+Christian Hecker
+Thomas Pischke
+Erstellt am 2027-01-01 12:20:05 Europe/Berlin (UTC+01:00) Seite 1 von 2
+TRADE REPUBLIC BANK GMBH  BRUNNENSTRASSE 19-21  10119 BERLIN
+yJraBimA dVSKnTU
+DATUM 01.01.2027
+LkOmAws 270
+VERRECHNUNGSKONTO 1309759151
+38879 GDHjjwlzrGqu
+STEUERLICHE BEHANDLUNG
+Zinsen - Cash
+BERECHNUNG DER STEUERBEMESSUNGSGRUNDLAGE
+BERECHNUNG DER STEUERBEMESSUNGSGRUNDLAGE BETRAG
+Zinsen 0,06 EUR
+Steuerbemessungsgrundlage 0,06 EUR
+BERECHNUNG DER STEUERN
+BERECHNUNG DER STEUERN BETRAG
+Steuerbemessungsgrundlage 0,06 EUR
+Kapitalertragsteuer -0,02 EUR
+Solidaritätszuschlag 0,00 EUR
+Gesamte Steuern -0,02 EUR
+VERRECHNUNGSTÖPFE
+VERRECHNUNGSTÖPFE VORHER VERÄNDERUNG NACHHER
+Verlustverrechnungstopf Aktien 0,00 EUR 0,00 EUR 0,00 EUR
+Verlustverrechnungstopf Allgemein 0,00 EUR 0,00 EUR 0,00 EUR
+Freistellungsauftrag 0,00 EUR 0,00 EUR 0,00 EUR
+Quellensteuertopf 0,00 EUR 0,00 EUR 0,00 EUR
+Trade Republic Bank GmbH www.traderepublic.com Sitz der Gesellschaft: Berlin Geschäftsführer
+Brunnenstraße 19-21 AG Charlottenburg HRB 244347 B Andreas Torner
+10119 Berlin Umsatzsteuer-ID DE307510626 Gernot Mittendorfer
+Christian Hecker
+Thomas Pischke
+Erstellt am 2027-01-01 12:20:05 Europe/Berlin (UTC+01:00) Seite 2 von 2

@@ -3978,7 +3978,7 @@ public class TradeRepublicPDFExtractor extends AbstractPDFExtractor
 
         var pdfTransaction = new Transaction<AccountTransaction>();
 
-        var firstRelevantLine = new Block("^ABRECHNUNG(?: - (ZINSEN|DIVIDENDE))?$");
+        var firstRelevantLine = new Block("^ABRECHNUNG(?: - (ZINSEN(?: - CASH)?|DIVIDENDE))?$");
         type.addBlock(firstRelevantLine);
         firstRelevantLine.set(pdfTransaction);
 
@@ -3994,13 +3994,16 @@ public class TradeRepublicPDFExtractor extends AbstractPDFExtractor
                                         // ABRECHNUNG - ZINSEN
                                         // Gesamt 118,17 EUR
                                         //
+                                        // ABRECHNUNG - ZINSEN - CASH
+                                        // Gesamt 0,04 EUR
+                                        //
                                         // ABRECHNUNG - DIVIDENDE
                                         // Gesamt 2,77 EUR
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("amount", "currency") //
                                                         .documentContext("date") //
-                                                        .find("^ABRECHNUNG(?: - (ZINSEN|DIVIDENDE))?$") //
+                                                        .find("^ABRECHNUNG(?: - (ZINSEN(?: - CASH)?|DIVIDENDE))?$") //
                                                         .match("^Gesamt (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
                                                         .assign((t, v) -> {
                                                             t.setDateTime(asDate(v.get("date")));
