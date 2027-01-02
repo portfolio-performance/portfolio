@@ -12,6 +12,7 @@ import org.eclipse.swtchart.IAxis;
 import org.eclipse.swtchart.ILineSeries;
 import org.eclipse.swtchart.ILineSeries.PlotSymbolType;
 import org.eclipse.swtchart.ISeries.SeriesType;
+import org.eclipse.swtchart.LineStyle;
 
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Messages;
@@ -20,6 +21,7 @@ import name.abuchen.portfolio.ui.util.chart.ChartLineWidth;
 import name.abuchen.portfolio.ui.util.chart.TimelineChartToolTip;
 import name.abuchen.portfolio.ui.util.format.AmountNumberFormat;
 import name.abuchen.portfolio.ui.util.format.ThousandsNumberFormat;
+import name.abuchen.portfolio.ui.views.payments.PaymentsViewModel.Line;
 
 public class PaymentsAccumulatedChartBuilder implements PaymentsChartBuilder
 {
@@ -90,5 +92,75 @@ public class PaymentsAccumulatedChartBuilder implements PaymentsChartBuilder
             }
 
         }
+
+        createExpectedSeries(chart, model);
+    }
+
+    private void createExpectedSeries(Chart chart, PaymentsViewModel model)
+    {
+        if (!model.showsExpectedDividends())
+            return;
+
+        for (int index = 0; index < model.getExpectedSum().getNoOfMonths(); index += 12)
+        {
+            double[] series = accumulateBookedAndExpected(model, index);
+            if (series.length == 0)
+                continue;
+
+            int year = model.getStartYear() + (index / 12);
+
+            var lineSeries = (ILineSeries<?>) chart.getSeriesSet().createSeries(SeriesType.LINE,
+                            PaymentsViewModel.getExpectedLabel(year));
+            lineSeries.setDescription(lineSeries.getId());
+            lineSeries.setYSeries(series);
+
+            lineSeries.setLineColor(PaymentsColors.getColor(year));
+            lineSeries.setLineWidth(ChartLineWidth.get());
+            lineSeries.setLineStyle(LineStyle.DASH);
+            lineSeries.setSymbolType(PlotSymbolType.NONE);
+            lineSeries.setAntialias(SWT.ON);
+
+            // a single data point draws no line
+            if (series.length == 1)
+            {
+                lineSeries.setSymbolSize(2);
+                lineSeries.setSymbolType(PlotSymbolType.SQUARE);
+            }
+        }
+    }
+
+    /**
+     * Returns the accumulated booked and expected payments of the year starting
+     * at the given index, or an empty array if the year has no expected
+     * payments. The values end with the last expected payment, but not before
+     * the line of the booked payments: a payment expected in the previous month
+     * may still be open while payments of the current month are booked.
+     */
+    /* package */ static double[] accumulateBookedAndExpected(PaymentsViewModel model, int index)
+    {
+        Line expected = model.getExpectedSum();
+
+        int length = 0;
+        for (int ii = 0; ii < 12; ii++)
+        {
+            if (expected.getValueOrZero(index + ii) != 0)
+                length = ii + 1;
+        }
+
+        if (length == 0)
+            return new double[0];
+
+        length = Math.max(length, Math.min(12, model.getNoOfMonths() - index));
+
+        double[] series = new double[length];
+
+        long value = 0;
+        for (int ii = 0; ii < series.length; ii++)
+        {
+            value += model.getSum().getValueOrZero(index + ii) + expected.getValueOrZero(index + ii);
+            series[ii] = value / Values.Amount.divider();
+        }
+
+        return series;
     }
 }

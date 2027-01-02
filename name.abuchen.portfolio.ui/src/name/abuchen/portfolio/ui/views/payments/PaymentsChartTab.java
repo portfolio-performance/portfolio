@@ -88,12 +88,15 @@ public class PaymentsChartTab implements PaymentsTab
         {
             chart.suspendUpdate(true);
             chartBuilder.createSeries(chart, model);
-            chart.getAxisSet().adjustRange();
         }
         finally
         {
             chart.suspendUpdate(false);
         }
+
+        // must run after #suspendUpdate(false), otherwise the range ignores the
+        // stacked series
+        chart.getAxisSet().adjustRange();
 
         model.addUpdateListener(this::updateChart);
 
@@ -109,13 +112,15 @@ public class PaymentsChartTab implements PaymentsTab
                 chart.getSeriesSet().deleteSeries(s.getId());
 
             chartBuilder.createSeries(chart, model);
-
-            chart.getAxisSet().adjustRange();
         }
         finally
         {
             chart.suspendUpdate(false);
         }
+
+        // must run after #suspendUpdate(false), otherwise the range ignores the
+        // stacked series
+        chart.getAxisSet().adjustRange();
         chart.redraw();
     }
 }
