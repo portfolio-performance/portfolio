@@ -472,6 +472,46 @@ public class ClientPerformanceSnapshotTest
     }
 
     /**
+     * The bank converts the dividend, fees, and taxes at a rate different from
+     * the daily rate. All of them must use the same rate to add up.
+     */
+    @Test
+    public void testDividendWithFeesAndTaxesInCurrencyOfSecurity()
+    {
+        Client client = new Client();
+
+        Security security = new SecurityBuilder(CurrencyUnit.EUR).addTo(client);
+
+        Account account = new AccountBuilder("USD") //
+                        .deposit_("2015-01-02", 2000_00) //
+                        .addTo(client);
+
+        BigDecimal exchangeRate = new BigDecimal("1.1");
+        AccountTransaction dividend = new AccountTransaction(LocalDateTime.parse("2015-01-06T00:00"), "USD", 93_50,
+                        security, AccountTransaction.Type.DIVIDENDS);
+        dividend.addUnit(new Unit(Unit.Type.GROSS_VALUE, Money.of("USD", 110_00), Money.of(CurrencyUnit.EUR, 100_00),
+                        exchangeRate));
+        dividend.addUnit(new Unit(Unit.Type.TAX, Money.of("USD", 11_00), Money.of(CurrencyUnit.EUR, 10_00),
+                        exchangeRate));
+        dividend.addUnit(new Unit(Unit.Type.FEE, Money.of("USD", 5_50), Money.of(CurrencyUnit.EUR, 5_00),
+                        exchangeRate));
+        account.addTransaction(dividend);
+
+        ClientPerformanceSnapshot snapshot = new ClientPerformanceSnapshot(client, new TestCurrencyConverter(),
+                        LocalDate.parse("2015-01-01"), LocalDate.parse("2015-01-16"));
+
+        // daily rate of 1.1914
+        assertThat(snapshot.getValue(CategoryType.EARNINGS), is(Money.of(CurrencyUnit.EUR, 92_33)));
+        assertThat(snapshot.getValue(CategoryType.TAXES), is(Money.of(CurrencyUnit.EUR, 9_23)));
+        assertThat(snapshot.getValue(CategoryType.FEES), is(Money.of(CurrencyUnit.EUR, 4_62)));
+
+        assertThat(snapshot.getAbsoluteDelta(),
+                        is(snapshot.getValue(CategoryType.FINAL_VALUE)
+                                        .subtract(snapshot.getValue(CategoryType.TRANSFERS))
+                                        .subtract(snapshot.getValue(CategoryType.INITIAL_VALUE))));
+    }
+
+    /**
      * A transfer between two accounts of the client is not a cash flow into
      * or out of the client. If the transfer exchanges currencies at a rate
      * different from the daily rate, the difference is a currency gain and

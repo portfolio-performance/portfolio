@@ -582,7 +582,8 @@ public class ClientPerformanceSnapshot
         earningsBySecurity.computeIfAbsent(transaction.getSecurity(), k -> MutableMoney.of(converter.getTermCurrency()))
                         .add(earned);
 
-        Money fee = transaction.getUnitSum(Unit.Type.FEE, converter).with(converter.at(transaction.getDateTime()));
+        // same exchange rate as the gross value, not the one of the unit
+        Money fee = transaction.getUnitSum(Unit.Type.FEE).with(converter.at(transaction.getDateTime()));
         if (!fee.isZero())
         {
             mFees.add(fee);
@@ -591,7 +592,7 @@ public class ClientPerformanceSnapshot
                             .add(fee);
         }
 
-        Money tax = transaction.getUnitSum(Unit.Type.TAX, converter).with(converter.at(transaction.getDateTime()));
+        Money tax = transaction.getUnitSum(Unit.Type.TAX).with(converter.at(transaction.getDateTime()));
         if (!tax.isZero())
         {
             mTaxes.add(tax);
